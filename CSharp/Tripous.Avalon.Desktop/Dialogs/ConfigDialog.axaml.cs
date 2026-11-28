@@ -1,0 +1,300 @@
+﻿/*
+ * Tripous.Avalon
+ * Copyright (c) Theo Bebekis
+ *
+ * Licensed under the Tripous License.
+ * See License.txt for details.
+ */
+
+namespace Tripous.Avalon.Desktop;
+
+/// <summary>
+/// Displays and edits registered application configuration properties.
+/// </summary>
+public partial class ConfigDialog : Window
+{
+    // ● private fields
+    readonly Dictionary<ConfigPropertyDef, Control> fControls = new();
+    readonly Dictionary<ConfigPropertyDef, IConfigEditor> fEditors = new();
+    readonly UserContext fUserContext;
+    bool fLoading;
+
+    // ● private methods
+    IEnumerable<ConfigScope> GetEditableScopes()
+    {
+        AppUser User = fUserContext?.CurrentUser;
+        if (string.IsNullOrWhiteSpace(User?.Id))
+            yield break;
+
+        yield return ConfigScope.User;
+        if (User.IsAdmin || User.IsGod)
+        {
+            if (!string.IsNullOrWhiteSpace(fUserContext.CompanyId))
+                yield return ConfigScope.Company;
+            yield return ConfigScope.System;
+        }
+    }
+    ConfigScope GetScope()
+    {
+        if (cboScope.SelectedItem is ConfigScope Scope)
+            return Scope;
+        return ConfigScope.User;
+    }
+    string GetOwnerKey(ConfigScope Scope)
+    {
+        if (Scope == ConfigScope.System)
+            return Config.SystemOwnerKey;
+        if (Scope == ConfigScope.Company)
+            return fUserContext?.CompanyId;
+        return fUserContext?.CurrentUser?.Id;
+    }
+    string GetEffectiveValue(ConfigPropertyDef Def)
+    {
+        string Value = Config.GetValue(Def.Name, GetScope(), fUserContext);
+        if (Value == null)
+            Value = Config.GetValue(Def.Name, fUserContext);
+        return Value;
+    }
+    string GetTitle(ConfigPropertyDef Def)
+    {
+        if (!string.IsNullOrWhiteSpace(Def.TitleKey))
+            return Def.TitleKey;
+        return Def.Name;
+    }
+    TextBlock CreateLabel(ConfigPropertyDef Def)
+    {
+        TextBlock Result = new();
+        Result.Text = GetTitle(Def);
+        Result.VerticalAlignment = VerticalAlignment.Center;
+        ToolTip.SetTip(Result, Def.Name);
+        return Result;
+    }
+    TextBox CreateTextBox(string Text, bool IsReadOnly = false)
+    {
+        TextBox Result = new();
+        Result.Text = Text ?? string.Empty;
+        Result.IsReadOnly = IsReadOnly;
+        return Result;
+    }
+    Control CreateScalarControl(ConfigPropertyDef Def)
+    {
+        string Value = GetEffectiveValue(Def);
+        if (Def.Name == Ui.STheme)
+        {
+            string ThemeName = Ui.NormalizeThemeName(Value);
+            int ThemeIndex = Array.IndexOf(Ui.SupportedThemes, ThemeName);
+            ComboBox Result = new();
+            Result.ItemsSource = Ui.SupportedThemes;
+            Result.SelectedIndex = ThemeIndex >= 0 ? ThemeIndex : 0;
+            return Result;
+        }
+        if (Def.Kind == ConfigValueKind.Boolean)
+        {
+            CheckBox Result = new();
+            Result.IsChecked = Value != null && Convert.ToBoolean(Value, CultureInfo.InvariantCulture);
+            return Result;
+        }
+        if (Def.Kind == ConfigValueKind.Decimal || Def.Kind == ConfigValueKind.Double)
+        {
+            NumericUpDown Result = new();
+            if (decimal.TryParse(Value, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal DecimalValue))
+                Result.Value = DecimalValue;
+            return Result;
+        }
+        if (Def.Kind == ConfigValueKind.Integer)
+        {
+            NumericUpDown Result = new();
+            Result.Increment = 1;
+            if (decimal.TryParse(Value, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal DecimalValue))
+                Result.Value = DecimalValue;
+            return Result;
+        }
+        if (Def.Kind == ConfigValueKind.Memo)
+        {
+            TextBox Result = CreateTextBox(Value);
+            Result.AcceptsReturn = true;
+            Result.MinHeight = 120;
+            return Result;
+        }
+        return CreateTextBox(Value);
+    }
+    string GetScalarValue(ConfigPropertyDef Def, Control Control)
+    {
+        if (Control is CheckBox CheckBox)
+            return CheckBox.IsChecked == true ? "true" : "false";
+        if (Control is NumericUpDown NumericUpDown)
+            return NumericUpDown.Value.HasValue ? NumericUpDown.Value.Value.ToString(CultureInfo.InvariantCulture) : string.Empty;
+        if (Control is ComboBox ComboBox)
+            return ComboBox.SelectedItem is string Text ? Text : string.Empty;
+        if (Control is TextBox TextBox)
+            return TextBox.Text ?? string.Empty;
+        return string.Empty;
+    }
+    Control CreateEditorControl(ConfigPropertyDef Def)
+    {
+        if (string.IsNullOrWhiteSpace(Def.EditorClassName))
+        {
+            TextBox Result = CreateTextBox(GetEffectiveValue(Def), IsReadOnly: true);
+            Result.AcceptsReturn = true;
+            return Result;
+        }
+        IConfigEditor Editor = TypeStore.CreateInstance<IConfigEditor>(Def.EditorClassName);
+        if (Editor is not Control Control)
+            throw new InvalidOperationException($"Config editor '{Def.EditorClassName}' is not an Avalonia control.");
+        Editor.LoadValue(Def, GetEffectiveValue(Def));
+        fEditors[Def] = Editor;
+        return Control;
+    }
+    IEnumerable<ConfigPropertyDef> GetVisibleDefs()
+    {
+        ConfigScope Scope = GetScope();
+        return DataRegistry.ConfigProperties
+            .Where(Def => Def.CanAccess(fUserContext))
+            .Where(Def => Def.SupportsScope(Scope))
+            .OrderBy(Def => Def.GroupName)
+            .ThenBy(GetTitle);
+    }
+    void AddScalarRows(StackPanel Panel, IEnumerable<ConfigPropertyDef> Defs)
+    {
+        foreach (ConfigPropertyDef Def in Defs)
+        {
+            Grid Row = new();
+            Row.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(220)));
+            Row.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(1, GridUnitType.Star)));
+            Row.Margin = new Thickness(0, 0, 0, 8);
+            Row.Children.Add(CreateLabel(Def));
+            Control Control = CreateScalarControl(Def);
+            Grid.SetColumn(Control, 1);
+            Row.Children.Add(Control);
+            Panel.Children.Add(Row);
+            fControls[Def] = Control;
+        }
+    }
+    void AddScalarTab(List<ConfigPropertyDef> Defs)
+    {
+        StackPanel Panel = new();
+        Panel.Margin = new Thickness(10);
+        Panel.Spacing = 0;
+        foreach (IGrouping<string, ConfigPropertyDef> Group in Defs.GroupBy(Def => Def.GroupName ?? string.Empty))
+        {
+            if (!string.IsNullOrWhiteSpace(Group.Key))
+            {
+                TextBlock Header = new();
+                Header.Text = Group.Key;
+                Header.FontWeight = FontWeight.SemiBold;
+                Header.Margin = new Thickness(0, 6, 0, 8);
+                Panel.Children.Add(Header);
+            }
+            AddScalarRows(Panel, Group);
+        }
+        ScrollViewer ScrollViewer = new();
+        ScrollViewer.Content = Panel;
+        tabControl.Items.Add(new TabItem() { Header = "Settings", Content = ScrollViewer });
+    }
+    void AddEditorTabs(IEnumerable<ConfigPropertyDef> Defs)
+    {
+        foreach (ConfigPropertyDef Def in Defs)
+        {
+            Control Control = CreateEditorControl(Def);
+            tabControl.Items.Add(new TabItem() { Header = GetTitle(Def), Content = Control });
+        }
+    }
+    void LoadSettings()
+    {
+        fControls.Clear();
+        fEditors.Clear();
+        tabControl.Items.Clear();
+        List<ConfigPropertyDef> Defs = GetVisibleDefs().ToList();
+        List<ConfigPropertyDef> ScalarDefs = Defs.Where(Def => Def.Kind != ConfigValueKind.Object).ToList();
+        List<ConfigPropertyDef> ObjectDefs = Defs.Where(Def => Def.Kind == ConfigValueKind.Object).ToList();
+        AddScalarTab(ScalarDefs);
+        AddEditorTabs(ObjectDefs);
+        if (tabControl.Items.Count > 0)
+            tabControl.SelectedIndex = 0;
+    }
+    void RefreshOwnerText()
+    {
+        ConfigScope Scope = GetScope();
+        string OwnerKey = GetOwnerKey(Scope);
+        txtOwner.Text = string.IsNullOrWhiteSpace(OwnerKey) ? string.Empty : $"Owner: {OwnerKey}";
+    }
+    void SaveSettings()
+    {
+        ConfigScope Scope = GetScope();
+        foreach (var Pair in fControls)
+        {
+            if (!Pair.Key.SupportsScope(Scope))
+                continue;
+            Config.SetValue(Pair.Key.Name, GetScalarValue(Pair.Key, Pair.Value), Scope, fUserContext);
+        }
+        foreach (var Pair in fEditors)
+        {
+            if (!Pair.Key.SupportsScope(Scope))
+                continue;
+            Config.SetValue(Pair.Key.Name, Pair.Value.SaveValue(), Scope, fUserContext);
+        }
+        txtMessage.Text = "Settings saved.";
+    }
+    void SaveButtonClick()
+    {
+        try
+        {
+            SaveSettings();
+        }
+        catch (Exception e)
+        {
+            txtMessage.Text = e.Message;
+        }
+    }
+    void ScopeChanged()
+    {
+        if (fLoading)
+            return;
+        RefreshOwnerText();
+        LoadSettings();
+    }
+
+    // ● constructors
+    /// <summary>
+    /// Constructor.
+    /// </summary>
+    public ConfigDialog() : this(null)
+    {
+    }
+    /// <summary>
+    /// Creates the dialog for the user and active company supplied by the host.
+    /// </summary>
+    public ConfigDialog(UserContext Context)
+    {
+        fUserContext = Context;
+        InitializeComponent();
+        fLoading = true;
+        ConfigScope[] Scopes = GetEditableScopes().ToArray();
+        cboScope.ItemsSource = Scopes;
+        btnSave.IsEnabled = Scopes.Length > 0;
+        if (Scopes.Length > 0)
+        {
+            cboScope.SelectedIndex = 0;
+            RefreshOwnerText();
+            LoadSettings();
+        }
+        fLoading = false;
+        cboScope.SelectionChanged += (Sender, Args) => ScopeChanged();
+        btnSave.Click += (Sender, Args) => SaveButtonClick();
+        btnClose.Click += (Sender, Args) => Close();
+        Loaded += (Sender, Args) => btnClose.Focus(NavigationMethod.Tab, KeyModifiers.None);
+    }
+
+    // ● static public methods
+    /// <summary>
+    /// Shows the dialog modally.
+    /// </summary>
+    static public async Task ShowModal(UserContext Context, Control Caller = null)
+    {
+        if (Caller == null)
+            Caller = Ui.MainWindow;
+        Window Parent = Caller.GetOwnerWindow();
+        ConfigDialog Dialog = new(Context);
+        await Dialog.ShowDialog(Parent);
+    }
+}

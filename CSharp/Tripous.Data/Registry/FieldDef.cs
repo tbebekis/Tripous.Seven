@@ -262,11 +262,15 @@ public class FieldDef : BaseDef
     }
 
     /// <summary>
+    /// The display group used when none is specified.
+    /// </summary>
+    public const string DefaultGroup = "General";
+    /// <summary>
     /// Gets or sets the display group, such as General or Address.
     /// </summary>
     public string Group
     {
-        get => string.IsNullOrWhiteSpace(fGroup) ? "General" : fGroup;
+        get => string.IsNullOrWhiteSpace(fGroup) ? DefaultGroup : fGroup;
         set
         {
             if (fGroup == value)

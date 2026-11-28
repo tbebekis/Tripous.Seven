@@ -22,4 +22,8 @@ public sealed class UserContext
     /// Gets the user associated with this context.
     /// </summary>
     public AppUser CurrentUser { get; }
+    /// <summary>
+    /// Gets the active company ID selected by the host for this session or request.
+    /// </summary>
+    public string CompanyId { get; init; }
 }

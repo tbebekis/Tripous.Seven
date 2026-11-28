@@ -16,6 +16,25 @@ public class OrderReferenceFlowTests
 {
     // ● public
     /// <summary>
+    /// Preserves renderer names as optional FactBox descriptor metadata.
+    /// </summary>
+    [Fact]
+    public void FactBoxRendererNamesRoundTrip()
+    {
+        ItemFactBoxDef Definition = new()
+        {
+            Name = "OrderSummary",
+            ProviderClassName = typeof(OrderSummaryProvider).AssemblyQualifiedName,
+            DesktopControlClassName = "Sample.Desktop.OrderSummaryControl",
+            WebViewName = "FactBoxes/OrderSummary",
+        };
+
+        ItemFactBoxDef Copy = Json.Deserialize<ItemFactBoxDef>(Json.Serialize(Definition));
+        Copy.CheckDescriptor();
+        Assert.Equal(Definition.DesktopControlClassName, Copy.DesktopControlClassName);
+        Assert.Equal(Definition.WebViewName, Copy.WebViewName);
+    }
+    /// <summary>
     /// Updates an order and its detail from remote reference selections.
     /// </summary>
     [Fact]
@@ -33,8 +52,11 @@ public class OrderReferenceFlowTests
         Line.AddInt64Id("Id");
         Line.AddInt64("OrderId");
         Line.AddInt64("ProductId").Locator = Name;
-        Line.AddString("ProductName").SnapshotOf = "Product.Name";
+        FieldDef Snapshot = Line.AddString("ProductName");
+        Snapshot.SnapshotOf = "Product.Name";
         Line.AddJoin("ProductId", "Product", "Product").AddString("Name");
+        Assert.True(Line.IsLocatorSnapshotField(Snapshot));
+        Assert.False(Line.IsLocatorSnapshotField(Line.Fields.Get("ProductId")));
         Module.FactBoxes.Add(new ItemFactBoxDef { Name = "OrderSummary", ProviderClassName = typeof(OrderSummaryProvider).AssemblyQualifiedName });
 
         var Lookup = new LookupDef { Name = Name, TableName = "PaymentMethod", ConnectionName = Connection.Name };

@@ -19,6 +19,14 @@ static public class Sys
     /// </summary>
     static public void Initialize() { }
     /// <summary>
+    /// Returns true for null or the database null marker.
+    /// </summary>
+    static public bool IsNull(object Value) => Value == null || Value == DBNull.Value;
+    /// <summary>
+    /// Compares two strings using the invariant culture, ignoring case.
+    /// </summary>
+    static public bool IsSameText(string A, string B) => A.IsSameText(B);
+    /// <summary>
     /// Returns the path of a file in the configured application folder.
     /// </summary>
     static public string GetAppFilePath(string FileName)

@@ -68,7 +68,7 @@ public class SchemaTests
             Schema Schema = SystemSchema.Register(Name);
             SqlStore Store = new(Info);
             Assert.Same(Schema, SystemSchema.Register(Name.ToUpperInvariant()));
-            Assert.Equal(3, Assert.Single(Schema.Versions).Tables.Count);
+            Assert.Equal(6, Assert.Single(Schema.Versions).Tables.Count);
             Assert.Throws<InvalidOperationException>(() => new ConflictingVersion().Register(Schema));
             Schema.Execute();
             Schema.Execute();
@@ -76,6 +76,18 @@ public class SchemaTests
             Assert.True(Store.TableExists("SYS_NUMBER_SERIES"));
             Assert.True(Store.TableExists("SYS_LANG"));
             Assert.True(Store.TableExists("SYS_STR_RES"));
+            Assert.True(Store.TableExists("SYS_APP_USER"));
+            Assert.True(Store.TableExists("SYS_CONFIG"));
+            using (DataTable Companies = Store.Select("SELECT Id, Code, Name FROM SYS_COMPANY"))
+            {
+                DataRow Company = Assert.Single(Companies.Rows.Cast<DataRow>());
+                Assert.Equal(SystemSchema.DefaultCompanyId, Company["Id"]);
+                Assert.Equal("001", Company["Code"]);
+                Assert.Equal("DEFAULT", Company["Name"]);
+            }
+            Store.ExecSql("INSERT INTO SYS_CONFIG (Id, ScopeId, OwnerKey, Name) VALUES ('C1', 0, 'SYSTEM', 'Test')");
+            Assert.Throws<SqliteException>(() => Store.ExecSql("INSERT INTO SYS_CONFIG (Id, ScopeId, OwnerKey, Name) VALUES ('C2', 0, 'SYSTEM', 'Test')"));
+            Assert.Throws<SqliteException>(() => Store.ExecSql("INSERT INTO SYS_CONFIG (Id, ScopeId, OwnerKey, Name, ModifiedBy) VALUES ('C3', 0, 'SYSTEM', 'Other', 'Missing')"));
             Assert.Equal(1, new DbIni(Info).ReadInteger($"Database.Version.{Name}.System", -1));
             CheckLocalizedResources(Store);
             Store.ExecSql("INSERT INTO SYS_NUMBER_SERIES (Id, Code, Name, Pattern) VALUES ('1', 'A', 'Alpha', '{XXXX}')");

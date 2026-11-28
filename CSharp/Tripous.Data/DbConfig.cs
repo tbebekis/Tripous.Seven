@@ -43,6 +43,18 @@ static public class DbConfig
     /// </summary>
     static public string ConnectionsFileName { get; set; } = "DbConnections.json";
     /// <summary>
+    /// Gets or sets the system application user table name.
+    /// </summary>
+    static public string SysAppUserTableName { get; set; } = "SYS_APP_USER";
+    /// <summary>
+    /// Gets or sets the system company table name.
+    /// </summary>
+    static public string SysCompanyTableName { get; set; } = "SYS_COMPANY";
+    /// <summary>
+    /// Gets or sets the system scoped configuration table name.
+    /// </summary>
+    static public string SysConfigTableName { get; set; } = "SYS_CONFIG";
+    /// <summary>
     /// Gets or sets the name of the system database settings table.
     /// </summary>
     static public string SysDbIniTableName { get; set; } = "SYS_INI";

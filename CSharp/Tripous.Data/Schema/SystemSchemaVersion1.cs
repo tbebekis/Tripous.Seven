@@ -67,6 +67,56 @@ public class SystemSchemaVersion1 : SchemaVersionDef
         return Table;
     }
 
+    /// <summary>
+    /// Defines the application user table, including credentials and profile fields.
+    /// </summary>
+    static DataTableDef CreateAppUserTable()
+    {
+        DataTableDef Table = new() { Name = DbConfig.SysAppUserTableName };
+        Table.AddId().DataType = DataFieldType.String;
+        Table.AddString("UserName", 64, Required: true).SetUnique();
+        Table.AddString("Password", 512, Required: true);
+        Table.AddString("Salt", 256, Required: true);
+        Table.AddString("FullName", 96, Required: true);
+        Table.AddInteger("UserLevelId", Required: true);
+        Table.AddString("CultureCode", 16);
+        Table.AddString("Email", 96);
+        Table.AddString("Phone", 40);
+        Table.AddDateTime("LastLoginAt");
+        Table.AddDateTime("PasswordChangedAt");
+        Table.AddBoolean("IsActive", Required: true, DefaultExpression: "1");
+        Table.AddTextBlob("Remarks");
+        return Table;
+    }
+    /// <summary>
+    /// Defines the company table with a user-assigned unique business code.
+    /// </summary>
+    static DataTableDef CreateCompanyTable()
+    {
+        DataTableDef Table = new() { Name = DbConfig.SysCompanyTableName };
+        Table.AddId().DataType = DataFieldType.String;
+        Table.AddString("Code", 40, Required: true).SetUnique();
+        Table.AddString("Name", 96, Required: true);
+        return Table;
+    }
+    /// <summary>
+    /// Defines scoped configuration values and their optional application user audit reference.
+    /// </summary>
+    static DataTableDef CreateConfigTable(string AppUserTableName)
+    {
+        DataTableDef Table = new() { Name = DbConfig.SysConfigTableName };
+        Table.AddId().DataType = DataFieldType.String;
+        Table.AddInteger("ScopeId", Required: true);
+        Table.AddString("OwnerKey", 96, Required: true);
+        Table.AddString("Name", 128, Required: true);
+        Table.AddString("Value", 512);
+        Table.AddTextBlob("TextValue");
+        Table.AddDateTime("ModifiedAt");
+        Table.AddString("ModifiedBy", 40).SetForeignKey(AppUserTableName + ".Id");
+        Table.AddUniqueConstraint("ScopeId, OwnerKey, Name");
+        return Table;
+    }
+
     // ● protected
     /// <summary>
     /// Registers the initial system tables.
@@ -79,9 +129,23 @@ public class SystemSchemaVersion1 : SchemaVersionDef
         DataTableDef Resources = CreateResourcesTable(Languages.Name);
         Version.Tables.Add(new SchemaItem { Name = Languages.Name, SqlText = Languages.GetDefText() });
         Version.Tables.Add(new SchemaItem { Name = Resources.Name, SqlText = Resources.GetDefText() });
+        DataTableDef AppUsers = CreateAppUserTable();
+        DataTableDef Companies = CreateCompanyTable();
+        DataTableDef Configuration = CreateConfigTable(AppUsers.Name);
+        Version.Tables.Add(new SchemaItem { Name = AppUsers.Name, SqlText = AppUsers.GetDefText() });
+        Version.Tables.Add(new SchemaItem { Name = Companies.Name, SqlText = Companies.GetDefText() });
+        Version.Tables.Add(new SchemaItem { Name = Configuration.Name, SqlText = Configuration.GetDefText() });
+        Version.StatementsAfter.Add($@"INSERT INTO {Companies.Name} (Id, Code, Name)
+SELECT '{SystemSchema.DefaultCompanyId}', '001', 'DEFAULT'
+FROM (SELECT COUNT(*) AS ExistingCount
+      FROM {Companies.Name}
+      WHERE Id = '{SystemSchema.DefaultCompanyId}') CompanySeed
+WHERE CompanySeed.ExistingCount = 0");
     }
 
     // ● properties
-    /// <summary>Gets the version number.</summary>
+    /// <summary>
+    /// Gets the version number.
+    /// </summary>
     public override int VersionNumber => 1;
 }

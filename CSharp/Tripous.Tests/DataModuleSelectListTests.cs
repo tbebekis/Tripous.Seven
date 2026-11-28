@@ -69,6 +69,17 @@ public class DataModuleSelectListTests
             Store.ExecSql("CREATE TABLE Customer (Id TEXT PRIMARY KEY, Name TEXT, IsActive INTEGER, Amount INTEGER)");
             Store.ExecSql("INSERT INTO Customer VALUES ('C1', 'Alice', 0, 5), ('C2', 'Zoe', 1, 15), ('C3', 'Bob', 0, 5)");
             Db.Settings.DefaultRowLimit = 1;
+            DataModule Module = Definition.Create();
+            SelectDef Select = Module.ModuleDef.SelectList.Get("Terminated");
+            SqlFilterDefs Filters = new();
+            Filters.Add("Name", ConditionOp: ConditionOp.Contains).Value = "oe";
+            Assert.Equal(1, Module.ListSelect(Select, Filters));
+            Assert.Equal("Zoe", Module.ListTable.Rows[0]["Name"]);
+            Filters[0].Value = "O'Reilly";
+            Assert.Equal(0, Module.ListSelect(Select, Filters));
+            Assert.Equal(1, Module.ListSelect(Select, new SqlFilterDefs()));
+            Assert.Equal("Alice", Module.ListTable.Rows[0]["Name"]);
+
             RemOp.Initialize();
             RemoteRequest Request = new() { Id = Guid.NewGuid().ToString(), OperationName = "DataModule.SelectList" };
             Request.Params["ModuleName"] = ModuleName;

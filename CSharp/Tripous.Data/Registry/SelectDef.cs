@@ -17,19 +17,6 @@ public class SelectDef : BaseDef
     string fSqlText;
     SqlFilterDefs fFilterDefs;
 
-    // ● private
-    static DataFieldType GetFilterDataType(Type Type)
-    {
-        if (Type == typeof(string) || Type == typeof(char)) return DataFieldType.String;
-        if (Type == typeof(bool)) return DataFieldType.Boolean;
-        if (Type == typeof(byte) || Type == typeof(sbyte) || Type == typeof(short) || Type == typeof(ushort) || Type == typeof(int)) return DataFieldType.Integer;
-        if (Type == typeof(uint) || Type == typeof(long)) return DataFieldType.Int64;
-        if (Type == typeof(float) || Type == typeof(double)) return DataFieldType.Double;
-        if (Type == typeof(decimal)) return DataFieldType.Decimal;
-        if (Type == typeof(DateTime)) return DataFieldType.DateTime;
-        return DataFieldType.None;
-    }
-
     // ● public
     /// <summary>
     /// Checks this SELECT descriptor and its filter definitions.
@@ -92,13 +79,13 @@ public class SelectDef : BaseDef
         string[] Names = { "Code", "Name", "Description", "LastName", "FirstName", "Product", "Customer", "Country", "City", "Date", "Amount", "Price" };
         ReadOnlyCollection<DbColumn> Schema = Store.GetSelectSqlSchema(SqlText, Params ?? new SqlParams());
         var Columns = Schema.Where(Column => Names.Contains(Column.ColumnName, StringComparer.OrdinalIgnoreCase)
-            && GetFilterDataType(Column.DataType) != DataFieldType.None
+            && Column.DataType.GetDataFieldType() is not (DataFieldType.None or DataFieldType.Blob)
             && !(Column.DataType == typeof(string) && Column.ColumnSize > 256))
             .OrderBy(Column => !string.Equals(Column.ColumnName, "Name", StringComparison.OrdinalIgnoreCase))
             .ThenBy(Column => Column.ColumnName, StringComparer.OrdinalIgnoreCase);
         SqlFilterDefs Result = new();
         foreach (DbColumn Column in Columns)
-            Result.Add(Column.ColumnName, Column.ColumnName, GetFilterDataType(Column.DataType), TitleKey: Column.ColumnName);
+            Result.Add(Column.ColumnName, Column.ColumnName, Column.DataType.GetDataFieldType(), TitleKey: Column.ColumnName);
         return Result;
     }
 

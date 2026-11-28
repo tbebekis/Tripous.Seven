@@ -486,6 +486,20 @@ public class DataModule
         return ListSelect(Select.SqlText);
     }
     /// <summary>
+    /// Selects the list with active filters supplied by the application.
+    /// Filter definitions come from the application and filter values are bound as parameters.
+    /// </summary>
+    public virtual int ListSelect(SelectDef Select, SqlFilterDefs Filters)
+    {
+        LastTableSetResult = null;
+        ArgumentNullException.ThrowIfNull(Select);
+        if (Filters == null || Filters.Count == 0)
+            return ListSelect(Select);
+
+        string SqlText = BuildFilteredListSql(Select.SqlText, Filters, out SqlParams Params);
+        return ListSelect(SqlText, Params);
+    }
+    /// <summary>
     /// Selects the list using the supplied SQL statement. The framework applies
     /// the row limit; the caller must not include a limit in the list SELECT.
     /// </summary>
@@ -845,14 +859,21 @@ public class DataModule
         if (string.IsNullOrWhiteSpace(Select.SqlText))
             throw new InvalidOperationException($"List SELECT '{Select.Name}' has no SQL statement.");
         SqlFilterDefs ActiveFilters = CreateSelectFilters(Select, Filters);
+        return BuildFilteredListSql(Select.SqlText, ActiveFilters, out Params);
+    }
+    /// <summary>
+    /// Wraps the base SELECT when filters are active and binds their values.
+    /// </summary>
+    string BuildFilteredListSql(string SqlText, SqlFilterDefs Filters, out SqlParams Params)
+    {
         Params = new();
-        if (ActiveFilters.Count == 0)
-            return Select.SqlText;
+        if (Filters.Count == 0)
+            return SqlText;
 
         // Validate the original statement before it becomes a nested query.
-        Store.ApplyRowLimit(Select.SqlText, Db.Settings.DefaultRowLimit);
-        string Where = SqlWhereFilterFormatter.FormatParameterized(ActiveFilters, Params, Select.SqlText);
-        string InnerSql = SqlTextScanner.PrepareForAppend(Select.SqlText, Store.Provider.ServerType);
+        Store.ApplyRowLimit(SqlText, Db.Settings.DefaultRowLimit);
+        string Where = SqlWhereFilterFormatter.FormatParameterized(Filters, Params, SqlText);
+        string InnerSql = SqlTextScanner.PrepareForAppend(SqlText, Store.Provider.ServerType);
         return $"select * from ({InnerSql}) X where {Where}";
     }
     

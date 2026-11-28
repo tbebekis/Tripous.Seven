@@ -40,6 +40,23 @@ public class ItemFactBoxDef : BaseDef
         set { if (field != value) { field = value; NotifyPropertyChanged(nameof(ProviderClassName)); } }
     }
     /// <summary>
+    /// Gets or sets the optional desktop control class name that renders this FactBox.
+    /// </summary>
+    public string DesktopControlClassName
+    {
+        get => field;
+        set { if (field != value) { field = value; NotifyPropertyChanged(nameof(DesktopControlClassName)); } }
+    }
+    /// <summary>
+    /// Gets or sets the optional web view name or path that renders this FactBox.
+    /// When empty, the web host can use its default renderer.
+    /// </summary>
+    public string WebViewName
+    {
+        get => field;
+        set { if (field != value) { field = value; NotifyPropertyChanged(nameof(WebViewName)); } }
+    }
+    /// <summary>
     /// Gets or sets whether the FactBox is visible by default.
     /// </summary>
     public bool IsVisible

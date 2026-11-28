@@ -225,7 +225,22 @@ static public class DataRegistry
         return Locators.Find(Name) ?? AddLocator(Name);
     }
 
+    // ● configuration
+    /// <summary>
+    /// Registers a configuration property definition with its application defaults.
+    /// </summary>
+    static public ConfigPropertyDef AddConfigProperty(string Name)
+    {
+        ConfigPropertyDef Definition = new() { Name = Name };
+        ConfigProperties.Add(Definition);
+        return Definition;
+    }
+
     // ● properties
+    /// <summary>
+    /// Gets the registered configuration property definitions.
+    /// </summary>
+    static public DefList<ConfigPropertyDef> ConfigProperties { get; } = new();
     /// <summary>
     /// Gets the named locator definitions.
     /// </summary>

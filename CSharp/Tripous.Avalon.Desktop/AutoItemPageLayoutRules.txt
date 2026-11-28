@@ -1,0 +1,118 @@
+AUTO ITEMPAGE LAYOUT RULES
+==========================
+
+Terms
+-----
+TopTable  = ModuleDef.Table
+TopFields = bindable fields of TopTable
+Detail    = child table of TopTable
+SubDetail = child table of a Detail or another SubDetail
+
+General Rules
+-------------
+1. TopFields always appear first.
+
+2. TopFields are grouped by FieldDef.Group.
+
+3. Each TopFields group appears inside its own Expander.
+   The "General" group is expanded by default.
+
+4. Empty FieldDef.Group is treated as "General".
+
+5. Inside each TopFields group, fields are split into 1..3 columns using Ui.Settings.FormColumnCount.
+   If no explicit setting is used, the desktop default is based on available screen width:
+   3 columns when AvailableWidth > 1100, otherwise 2 columns.
+
+5a. AvailableWidth is calculated as current screen width minus an assumed 350px sidebar.
+    FormColumnWidth defaults to AvailableWidth / FormColumnCount.
+
+5b. Fields are distributed to visual columns using Ui.Settings.FormMaxControlsPerColumn.
+    The default is 8 controls per column. Extra fields continue in the last visual column.
+
+5c. Each visual column uses an internal label/editor/trailing layout with 28/70/2 proportions.
+
+6. Boolean fields may occupy the full row.
+
+7. Only bindable fields are displayed.
+
+8. Memo TopFields are displayed as multi-line editors.
+   Height is based on Ui.MemoRowCount, clamped between 3 and 5 rows.
+
+9. Image TopFields are displayed as full-row image preview controls.
+   The preview uses fixed height, keeps aspect ratio, and may provide Load/Clear actions.
+
+10. Detail grids are NEVER placed inside Expanders.
+
+11. Memo and Image fields are NOT displayed as automatic DataGrid columns
+    in Detail/SubDetail grids, even if visible/bindable.
+
+Top Table Layout Rules
+----------------------
+12. If TopTable has no Details:
+    The ItemPage contains only TopFields groups.
+
+13. If TopTable has Details:
+    Create a root TabControl.
+
+14. First TabItem of the root TabControl = TopTable page.
+
+15. The TopTable page contains:
+    - TopFields groups
+    - optional Level 1 Detail TabControl under the TopFields
+
+16. All first-level Details of TopTable appear inside the Level 1 Detail TabControl.
+
+17. Each first-level Detail appears in its own TabItem.
+
+18. First-level Detail tabs contain:
+    - optional toolbar panel
+    - DataGrid or one-to-one controls
+
+SubDetail Rules
+---------------
+19. Level 2+ Details/SubDetails are nested under their parent Detail/SubDetail.
+
+20. If a Detail/SubDetail has exactly one child Detail/SubDetail:
+    - the parent Detail/SubDetail appears first
+    - a horizontal splitter appears under the parent
+    - the single child Detail/SubDetail appears under the splitter
+
+21. If a Detail/SubDetail has more than one child Detail/SubDetail:
+    - the parent Detail/SubDetail appears first
+    - a horizontal splitter appears under the parent
+    - the child Details/SubDetails appear under the splitter inside a TabControl
+    - each child Detail/SubDetail appears in its own TabItem
+
+22. One-to-many Detail/SubDetail is displayed using a DataGrid.
+
+23. One-to-one Detail/SubDetail (TableDef.IsOneToOne = true)
+    is displayed using grouped controls instead of a DataGrid.
+
+24. Detail/SubDetail sections may contain:
+    - optional toolbar panel
+    - DataGrid or controls
+
+Toolbar Rules
+-------------
+25. Each Detail/SubDetail may optionally contain a toolbar area
+    above the DataGrid.
+
+26. Toolbar structure:
+
+    Border Classes="ToolbarContainer"
+        StackPanel Classes="ToolBar"
+
+27. Toolbar panels are initially hidden and may later host buttons,
+    filters, locator controls, summaries, exports, etc.
+
+Overridables
+------------
+28. Expanders are created through an overridable method:
+    CreateExpander(Control Parent, string Caption)
+
+Core Principle
+--------------
+TopFields = controls.
+One-to-many Detail/SubDetail = DataGrid.
+One-to-one Detail/SubDetail = controls.
+Detail grids never inside Expanders.

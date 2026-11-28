@@ -14,6 +14,12 @@ namespace Tripous.Data;
 /// </summary>
 static public class SystemSchema
 {
+    // ● constants
+    /// <summary>
+    /// Identifies the initial company created by the system schema.
+    /// </summary>
+    public const string DefaultCompanyId = "CC0A4BB8-B948-42F2-ABF2-D6C8C61EA8DD";
+
     // ● static public
     /// <summary>
     /// Registers the system schema versions for a connection. Call Schema.Execute to apply them.

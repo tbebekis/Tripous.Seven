@@ -201,6 +201,19 @@ public class TableDef : BaseDef
     }
 
     /// <summary>
+    /// Returns true when a field stores a snapshot from a locator's joined table.
+    /// </summary>
+    public bool IsLocatorSnapshotField(FieldDef Field)
+    {
+        if (string.IsNullOrWhiteSpace(Field?.SnapshotOf))
+            return false;
+
+        (string Alias, _) = Field.GetSnapshotSource();
+        return Fields.Any(Item => Item.IsLocator
+            && FindJoinTableByMasterKeyField(Item.Name)?.Alias.IsSameText(Alias) == true);
+    }
+
+    /// <summary>
     /// Copies values from a selected lookup row into the matching stored snapshot fields.
     /// Pass a null lookup row to clear those fields when the selection is cleared.
     /// </summary>
@@ -613,19 +626,8 @@ public class TableDef : BaseDef
     /// </summary>
     void AddColumn(MemTable Table, FieldDef Field, string ColumnName, bool UseDefault)
     {
-        Type ColumnType = Field.DataType switch
-        {
-            DataFieldType.String => typeof(string),
-            DataFieldType.Integer => typeof(int),
-            DataFieldType.Int64 => typeof(long),
-            DataFieldType.Double => typeof(double),
-            DataFieldType.Decimal or DataFieldType.Decimal_ => typeof(decimal),
-            DataFieldType.Date or DataFieldType.DateTime => typeof(DateTime),
-            DataFieldType.Boolean => typeof(int),
-            DataFieldType.Blob => typeof(byte[]),
-            DataFieldType.TextBlob => typeof(string),
-            _ => throw new InvalidOperationException($"Unsupported data type for field '{Field.Name}'.")
-        };
+        Type ColumnType = Field.DataType.GetNetType()
+            ?? throw new InvalidOperationException($"Unsupported data type for field '{Field.Name}'.");
         DataColumn Column = new(ColumnName, ColumnType) { Caption = Field.Title };
         if (ColumnType == typeof(string))
             Column.MaxLength = Field.MaxLength;
