@@ -214,9 +214,25 @@ public partial class ConfigDialog : Window
     }
     void RefreshOwnerText()
     {
-        ConfigScope Scope = GetScope();
-        string OwnerKey = GetOwnerKey(Scope);
-        txtOwner.Text = string.IsNullOrWhiteSpace(OwnerKey) ? string.Empty : $"Owner: {OwnerKey}";
+        string OwnerName = GetScope() switch
+        {
+            ConfigScope.Company => GetCompanyName(),
+            ConfigScope.User => fUserContext?.CurrentUser?.UserName,
+            _ => Config.SystemOwnerKey,
+        };
+        txtOwner.Text = string.IsNullOrWhiteSpace(OwnerName) ? string.Empty : $"Owner: {OwnerName}";
+    }
+    string GetCompanyName()
+    {
+        string CompanyId = fUserContext?.CompanyId;
+        if (string.IsNullOrWhiteSpace(CompanyId))
+            return null;
+
+        string Table = DbConfig.SysCompanyTableName;
+        DataTableDef.ValidateIdentifier(Table);
+        SqlStore Store = SqlStores.CreateDefaultSqlStore();
+        return Store.SelectResult($"SELECT Name FROM {Table} WHERE Id = :Id", null,
+            new SqlParams().Add("Id", CompanyId)) as string;
     }
     void SaveSettings()
     {
@@ -233,13 +249,13 @@ public partial class ConfigDialog : Window
                 continue;
             Config.SetValue(Pair.Key.Name, Pair.Value.SaveValue(), Scope, fUserContext);
         }
-        txtMessage.Text = "Settings saved.";
     }
-    void SaveButtonClick()
+    void OkButtonClick()
     {
         try
         {
             SaveSettings();
+            Close();
         }
         catch (Exception e)
         {
@@ -271,7 +287,7 @@ public partial class ConfigDialog : Window
         fLoading = true;
         ConfigScope[] Scopes = GetEditableScopes().ToArray();
         cboScope.ItemsSource = Scopes;
-        btnSave.IsEnabled = Scopes.Length > 0;
+        btnOK.IsEnabled = Scopes.Length > 0;
         if (Scopes.Length > 0)
         {
             cboScope.SelectedIndex = 0;
@@ -280,9 +296,9 @@ public partial class ConfigDialog : Window
         }
         fLoading = false;
         cboScope.SelectionChanged += (Sender, Args) => ScopeChanged();
-        btnSave.Click += (Sender, Args) => SaveButtonClick();
-        btnClose.Click += (Sender, Args) => Close();
-        Loaded += (Sender, Args) => btnClose.Focus(NavigationMethod.Tab, KeyModifiers.None);
+        btnOK.Click += (Sender, Args) => OkButtonClick();
+        btnCancel.Click += (Sender, Args) => Close();
+        Loaded += (Sender, Args) => btnCancel.Focus(NavigationMethod.Tab, KeyModifiers.None);
     }
 
     // ● static public methods

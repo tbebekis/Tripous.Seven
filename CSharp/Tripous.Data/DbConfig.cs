@@ -55,6 +55,10 @@ static public class DbConfig
     /// </summary>
     static public string SysConfigTableName { get; set; } = "SYS_CONFIG";
     /// <summary>
+    /// Gets or sets the system log table name.
+    /// </summary>
+    static public string SysLogTableName { get; set; } = "SYS_LOG";
+    /// <summary>
     /// Gets or sets the name of the system database settings table.
     /// </summary>
     static public string SysDbIniTableName { get; set; } = "SYS_INI";

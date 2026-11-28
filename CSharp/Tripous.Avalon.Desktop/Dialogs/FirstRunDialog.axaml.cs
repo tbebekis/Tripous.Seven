@@ -1,4 +1,4 @@
-namespace Tripous.Avalon.Desktop;
+﻿namespace Tripous.Avalon.Desktop;
 
 /// <summary>
 /// Dialog used to collect first run user information.
@@ -69,8 +69,8 @@ public partial class FirstRunDialog : DialogWindow
             return;
         }
 
-        string Password = edtPassword.GetText();
-        string ConfirmPassword = edtConfirmPassword.GetText();
+        string Password = edtPassword.Text;
+        string ConfirmPassword = edtConfirmPassword.Text;
         if (Password != ConfirmPassword)
         {
             lblMessage.Text = "Passwords differ";

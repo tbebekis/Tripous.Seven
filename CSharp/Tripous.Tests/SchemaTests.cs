@@ -68,7 +68,7 @@ public class SchemaTests
             Schema Schema = SystemSchema.Register(Name);
             SqlStore Store = new(Info);
             Assert.Same(Schema, SystemSchema.Register(Name.ToUpperInvariant()));
-            Assert.Equal(6, Assert.Single(Schema.Versions).Tables.Count);
+            Assert.Equal(7, Assert.Single(Schema.Versions).Tables.Count);
             Assert.Throws<InvalidOperationException>(() => new ConflictingVersion().Register(Schema));
             Schema.Execute();
             Schema.Execute();
@@ -78,6 +78,8 @@ public class SchemaTests
             Assert.True(Store.TableExists("SYS_STR_RES"));
             Assert.True(Store.TableExists("SYS_APP_USER"));
             Assert.True(Store.TableExists("SYS_CONFIG"));
+            Assert.True(Store.TableExists("SYS_LOG"));
+            CheckSystemDefs(Name, Store);
             using (DataTable Companies = Store.Select("SELECT Id, Code, Name FROM SYS_COMPANY"))
             {
                 DataRow Company = Assert.Single(Companies.Rows.Cast<DataRow>());
@@ -108,6 +110,97 @@ public class SchemaTests
         }
     }
 
+    static void CheckApplicationAccounts(DbConnectionInfo Connection, SqlStore Store)
+    {
+        AppUserAccounts Accounts = new(Connection);
+        const string Password = " Test account password! ";
+        Assert.False(Accounts.HasUsers());
+        AppUser Admin = Accounts.CreateFirstAdministrator("demo-admin", "Demo Administrator", Password);
+        Assert.True(Accounts.HasUsers());
+        Assert.True(Admin.IsAdmin);
+        Assert.Empty(Admin.Properties);
+        Assert.Throws<InvalidOperationException>(() => Accounts.CreateFirstAdministrator("another-admin", "Another", Password));
+        Assert.Null(Accounts.Authenticate(Admin.UserName, Password.Trim()));
+        Assert.Null(Accounts.Authenticate("missing", Password));
+
+        AppUser User = Accounts.Authenticate(Admin.UserName, Password, "el-GR");
+        Assert.NotNull(User);
+        Assert.Equal(Admin.Id, User.Id);
+        Assert.Equal("el-GR", User.CultureCode);
+        Assert.Empty(User.Properties);
+        Assert.NotEqual(Password, Store.SelectResult("SELECT Password FROM SYS_APP_USER", ""));
+        Assert.NotEmpty((string)Store.SelectResult("SELECT Salt FROM SYS_APP_USER", ""));
+#if DEBUG
+        Assert.Equal(Admin.Id, Accounts.SignInForDevelopment(null).Id);
+        Assert.Null(Accounts.SignInForDevelopment("missing"));
+#endif
+        Store.ExecSql("UPDATE SYS_APP_USER SET IsActive = 0");
+        Assert.Null(Accounts.Authenticate(Admin.UserName, Password));
+#if DEBUG
+        Assert.Null(Accounts.SignInForDevelopment(Admin.UserName));
+#endif
+    }
+
+    static void CheckSystemDefs(string Name, SqlStore Store)
+    {
+        UserContext Admin = new(new AppUser { UserLevel = UserLevel.Admin });
+        Assert.Null(DataRegistry.Modules.Find("SysLog"));
+        Assert.Null(DataRegistry.Modules.Find("SysAppUsers"));
+        ModuleDef Log = SystemDefs.RegisterLogModule(Name);
+        ModuleDef Users = null;
+        try
+        {
+            Users = SystemDefs.RegisterAppUsersModule(Name);
+            Assert.Same(Log, DataRegistry.Modules.Get("SysLog"));
+            Assert.Same(Users, DataRegistry.Modules.Get("SysAppUsers"));
+            using (DataTable Credentials = Store.Select("SELECT Password, Salt FROM SYS_APP_USER WHERE 1 = 0"))
+            {
+                Assert.True(Credentials.Columns.Contains("Password"));
+                Assert.True(Credentials.Columns.Contains("Salt"));
+            }
+
+            Assert.Throws<UnauthorizedAccessException>(() => Log.Create());
+            Assert.Throws<UnauthorizedAccessException>(() => Users.Create());
+
+            var Entry = new Tripous.Logging.LogEntry(new string('x', 550), "test", "event", Tripous.Logging.LogLevel.Error,
+                new InvalidOperationException("Test exception"), "Test log", new Dictionary<string, object> { ["Code"] = 42 });
+            DbLogListener Listener = new(Name);
+            Listener.ProcessLog(Entry);
+            Listener.ProcessLog(new Tripous.Logging.LogEntry("other", "", "", Tripous.Logging.LogLevel.Info, null, "Another entry"));
+
+            using (DataTable Rows = Store.Select("SELECT Id, LogTime, LogUser, Source, Message FROM SYS_LOG ORDER BY LogTime"))
+            {
+                DataRow Row = Assert.Single(Rows.Rows.Cast<DataRow>(), Item => Equals(Item["Id"], Entry.Id));
+                Assert.Equal(Entry.TimeStampText, Row["LogTime"]);
+                Assert.Equal(Entry.User, Row["LogUser"]);
+                Assert.Equal(new string('x', 512), Row["Source"]);
+                string Message = Assert.IsType<string>(Row["Message"]);
+                Assert.Contains("Test log", Message);
+                Assert.Contains("42", Message);
+                Assert.Contains("Test exception", Message);
+            }
+
+            SysLogDataModule LogModule = Assert.IsType<SysLogDataModule>(Log.Create(Admin));
+            JsonSelectFilters Filters = [new() { Name = "LogTime", Value = Entry.TimeStampText, Value2 = Entry.TimeStampText },
+                new() { Name = "Level", Value = "Error" }];
+            JsonDataTable Result = LogModule.JsonSelectList("Default", Filters, out _);
+            Assert.Equal(Entry.Id, Assert.Single(Result.Rows).Data[0]);
+            Assert.True(LogModule.Edit(Entry.Id));
+            Assert.Contains("Test log", Assert.IsType<string>(LogModule.CurrentRow["Message"]));
+
+            SysAppUserDataModule UserModule = Assert.IsType<SysAppUserDataModule>(Users.Create(Admin));
+            Assert.False(UserModule.ItemTable.Columns.Contains("Password"));
+            Assert.False(UserModule.ItemTable.Columns.Contains("Salt"));
+            Assert.Throws<NotSupportedException>(() => UserModule.Insert());
+        }
+        finally
+        {
+            if (Users != null)
+                DataRegistry.Modules.Remove(Users);
+            DataRegistry.Modules.Remove(Log);
+        }
+    }
+
     static void CheckLocalizedResources(SqlStore Store)
     {
         Store.ExecSql("INSERT INTO SYS_LANG (Id, Code, Name) VALUES ('E', 'EN', 'English'), ('G', 'EL', 'Greek')");
@@ -124,6 +217,24 @@ public class SchemaTests
         Localizer.AutoInsertMissingKeys = false;
         Assert.Equal("Default", Localizer.GetText("G", "Disabled", "Default"));
         Assert.Empty(Store.Select("SELECT Id FROM SYS_STR_RES WHERE ResKey = 'Disabled'").Rows);
+        using (DataTable Translations = ResourceTranslationService.Load(Store))
+        {
+            DataRow Entry = Assert.Single(Translations.Rows.Cast<DataRow>());
+            DataColumn English = Assert.Single(Translations.Columns.Cast<DataColumn>(), Column => Column.Caption == "English");
+            DataColumn Greek = Assert.Single(Translations.Columns.Cast<DataColumn>(), Column => Column.Caption == "Greek");
+            Assert.True(English.ReadOnly);
+            Assert.False(Greek.ReadOnly);
+            Assert.Equal("Όνομα πελάτη", Entry[Greek]);
+        }
+        ResourceTranslationService.Save(Store, "G", "Customer__Name", "Νέα μετάφραση");
+        Localizer.MarkDirty();
+        Assert.Equal("Νέα μετάφραση", Localizer.GetText("G", "Customer__Name", "Fallback"));
+        ResourceTranslationService.Save(Store, "G", "NewKey", "New translation");
+        Assert.Equal("New translation", Store.SelectResult("SELECT ResValue FROM SYS_STR_RES WHERE ResKey = 'NewKey'", ""));
+        ResourceTranslationService.Save(Store, "G", "NewKey", "");
+        Assert.Equal(0L, Convert.ToInt64(Store.SelectResult("SELECT COUNT(*) FROM SYS_STR_RES WHERE ResKey = 'NewKey'", -1)));
+        ResourceTranslationService.DeleteResourceKey(Store, "Customer__Name");
+        Assert.Equal(0L, Convert.ToInt64(Store.SelectResult("SELECT COUNT(*) FROM SYS_STR_RES WHERE ResKey = 'Customer__Name'", -1)));
     }
     /// <summary>
     /// Schemas are matched by domain and connection without case distinction.

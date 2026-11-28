@@ -263,6 +263,15 @@ public partial class DbConnectionEditDialog : Window
             return false;
         string ConnectionString = ConstructConnectionString();
         SqlProvider Provider = SqlProviders.GetSqlProvider(GetAdapter().ServerType);
+        if (Provider.ServerType == DbServerType.Sqlite)
+        {
+            // Test Connection must never create a missing SQLite file.
+            Microsoft.Data.Sqlite.SqliteConnectionStringBuilder Settings = new(ConnectionString);
+            if (Settings.Mode == Microsoft.Data.Sqlite.SqliteOpenMode.ReadWriteCreate)
+                Settings.Mode = Microsoft.Data.Sqlite.SqliteOpenMode.ReadWrite;
+            ConnectionString = Settings.ConnectionString;
+        }
+
         using (DbConnection Connection = Provider.CreateConnection(ConnectionString))
         {
             await Connection.OpenAsync();

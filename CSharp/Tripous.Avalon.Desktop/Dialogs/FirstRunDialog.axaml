@@ -1,4 +1,4 @@
-<Window
+﻿<Window
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -31,10 +31,10 @@
                   ColumnSpacing="12">
  
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="Full Name" VerticalAlignment="Center"/>
-                <TextBox x:Name="edtFullName" Grid.Row="0" Grid.Column="1"/>
+                <TextBox x:Name="edtFullName" MaxLength="96" Grid.Row="0" Grid.Column="1"/>
 
                 <TextBlock Grid.Row="1" Grid.Column="0" Text="User Name" VerticalAlignment="Center"/>
-                <TextBox x:Name="edtUserName" Grid.Row="1" Grid.Column="1"/>
+                <TextBox x:Name="edtUserName" MaxLength="64" Grid.Row="1" Grid.Column="1"/>
  
                 <TextBlock Grid.Row="2" Grid.Column="0" Text="Password" VerticalAlignment="Center"/>
                 <TextBox x:Name="edtPassword" Grid.Row="2" Grid.Column="1" PasswordChar="●"/>

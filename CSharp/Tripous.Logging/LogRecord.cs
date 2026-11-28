@@ -79,10 +79,10 @@ public class LogRecord
         Row["Year"] = TimeStamp.Year;
         Row["Month"] = TimeStamp.Month;
         Row["DayOfMonth"] = TimeStamp.Day;
-        Row["LogTime"] = TimeStamp.ToString("yy-MM-dd HH:mm:ss");
-        Row["User"] = User;
+        Row["LogTime"] = TimeStamp.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture);
+        Row["LogUser"] = User ?? string.Empty;
         Row["Host"] = Host;
-        Row["Level"] = Level;
+        Row["LogLevel"] = Level;
         Row["Source"] = Source;
         Row["Scope"] = Scope;
         Row["EventId"] = EventId;

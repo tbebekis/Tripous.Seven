@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../Tripous/Tripous.csproj" />
+    <ProjectReference Include="../Tripous.Logging/Tripous.Logging.csproj" />
     <PackageReference Include="FirebirdSql.Data.FirebirdClient" Version="10.3.2" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="5.2.2" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.0" />

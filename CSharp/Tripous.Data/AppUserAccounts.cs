@@ -1,0 +1,164 @@
+/*
+ * Tripous.Seven
+ * Copyright (c) 2026 Theodoros Bebekis
+ *
+ * SPDX-License-Identifier: MIT
+ * See LICENSE for details.
+ */
+
+namespace Tripous.Data;
+
+/// <summary>
+/// Handles application account provisioning and credential checks on the database host.
+/// Returned user profiles contain no authentication material.
+/// </summary>
+public class AppUserAccounts
+{
+    // ● private fields
+    const int fPasswordIterations = 600_000;
+    const string fFirstAdministratorId = "4878EC77-9C62-4958-990D-DE29FB1E5B63";
+    readonly SqlStore fStore;
+    readonly string fTableName;
+    readonly int fCommandTimeout;
+
+    // ● private
+    DbCommand CreateCommand(SqlTransactionContext Context, string Sql, SqlParams Params = null)
+        // Credential parameters must stay out of SqlStore diagnostic logs and exception metadata.
+        => fStore.Provider.CreateCommand(Context.Transaction, Sql, Params ?? new(), fCommandTimeout);
+    AppUser ReadActiveUser(string UserName, string Password, string CultureCode, bool VerifyPassword)
+    {
+        using (SqlTransactionContext Context = fStore.BeginTransactionContext())
+        {
+            AppUser User;
+            string Columns = "Id, UserName, FullName, UserLevelId, CultureCode";
+            if (VerifyPassword)
+                Columns += ", Password, Salt";
+
+            using (DbCommand Command = CreateCommand(Context, $"select {Columns} from {fTableName} where UserName = :UserName and IsActive = 1",
+                new SqlParams().Add("UserName", UserName)))
+            using (DbDataReader Reader = Command.ExecuteReader())
+            {
+                if (!Reader.Read())
+                    return null;
+
+                if (VerifyPassword
+                    && !Sec.VerifyPassword(Password, Reader.GetString(5), Reader.GetString(6), fPasswordIterations))
+                    return null;
+
+                User = new()
+                {
+                    Id = Reader.GetString(0),
+                    UserName = Reader.GetString(1),
+                    FullName = Reader.GetString(2),
+                    UserLevel = (UserLevel)Convert.ToInt32(Reader.GetValue(3)),
+                    CultureCode = string.IsNullOrWhiteSpace(CultureCode) ? (Reader.IsDBNull(4) ? null : Reader.GetString(4)) : CultureCode,
+                    IsActive = true,
+                    LastLoginAt = DateTime.UtcNow,
+                };
+            }
+
+            using (DbCommand Command = CreateCommand(Context,
+                $"update {fTableName} set LastLoginAt = :LastLoginAt, CultureCode = :CultureCode where Id = :Id and IsActive = 1",
+                new SqlParams().Add("LastLoginAt", User.LastLoginAt).Add("CultureCode", User.CultureCode).Add("Id", User.Id)))
+            {
+                if (Command.ExecuteNonQuery() != 1)
+                    return null;
+            }
+
+            Context.Commit();
+            return User;
+        }
+    }
+
+    // ● constructor
+    /// <summary>
+    /// Uses the supplied connection to manage application accounts.
+    /// </summary>
+    public AppUserAccounts(DbConnectionInfo Connection)
+    {
+        ArgumentNullException.ThrowIfNull(Connection);
+        fTableName = DbConfig.SysAppUserTableName;
+        DataTableDef.ValidateIdentifier(fTableName);
+        fStore = new(Connection);
+        fCommandTimeout = Connection.CommandTimeoutSeconds;
+    }
+
+    // ● public
+    /// <summary>
+    /// Returns whether an account has already been provisioned.
+    /// </summary>
+    public bool HasUsers() => Convert.ToInt64(fStore.SelectResult($"select count(*) from {fTableName}", 0)) > 0;
+    /// <summary>
+    /// Creates and signs in the first administrator. The account table must be empty.
+    /// A stable bootstrap ID prevents two concurrent first runs from creating separate administrators.
+    /// </summary>
+    public AppUser CreateFirstAdministrator(string UserName, string FullName, string Password)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(UserName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(FullName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(Password);
+        UserName = UserName.Trim();
+        FullName = FullName.Trim();
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(UserName.Length, 64);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(FullName.Length, 96);
+
+        string Salt = Sec.CreateSalt();
+        string Hash = Sec.HashPassword(Password, Salt, fPasswordIterations);
+        AppUser User = new()
+        {
+            Id = fFirstAdministratorId,
+            UserName = UserName,
+            FullName = FullName,
+            UserLevel = UserLevel.Admin,
+            CultureCode = "en-US",
+            IsActive = true,
+            LastLoginAt = DateTime.UtcNow,
+        };
+
+        using (SqlTransactionContext Context = fStore.BeginTransactionContext())
+        {
+            using (DbCommand Check = CreateCommand(Context, $"select count(*) from {fTableName}"))
+            {
+                if (Convert.ToInt64(Check.ExecuteScalar()) != 0)
+                    throw new InvalidOperationException("The first administrator can only be created in an empty account table.");
+            }
+
+            SqlParams Params = new SqlParams().Add("Id", User.Id).Add("UserName", User.UserName).Add("FullName", User.FullName)
+                .Add("Password", Hash).Add("Salt", Salt).Add("Level", (int)User.UserLevel)
+                .Add("CultureCode", User.CultureCode).Add("LastLoginAt", User.LastLoginAt);
+            using (DbCommand Insert = CreateCommand(Context,
+                $"insert into {fTableName} (Id, UserName, FullName, Password, Salt, UserLevelId, CultureCode, LastLoginAt, IsActive) values (:Id, :UserName, :FullName, :Password, :Salt, :Level, :CultureCode, :LastLoginAt, 1)", Params))
+            {
+                Insert.ExecuteNonQuery();
+            }
+            Context.Commit();
+        }
+        return User;
+    }
+    /// <summary>
+    /// Returns the active profile after a successful password check and records the login.
+    /// </summary>
+    public AppUser Authenticate(string UserName, string Password, string CultureCode = null)
+        => string.IsNullOrWhiteSpace(UserName) || string.IsNullOrEmpty(Password)
+            ? null
+            : ReadActiveUser(UserName.Trim(), Password, CultureCode, VerifyPassword: true);
+
+#if DEBUG
+    /// <summary>
+    /// Signs in the named active development user, or the sole active user when no name is supplied.
+    /// </summary>
+    public AppUser SignInForDevelopment(string UserName)
+    {
+        if (string.IsNullOrWhiteSpace(UserName))
+        {
+            using (DataTable Users = fStore.Select(fStore.ApplyRowLimit($"select UserName from {fTableName} where IsActive = 1", 2)))
+            {
+                if (Users.Rows.Count != 1)
+                    return null;
+                UserName = Users.Rows[0].Field<string>("UserName");
+            }
+        }
+        return ReadActiveUser(UserName.Trim(), null, null, VerifyPassword: false);
+    }
+#endif
+}

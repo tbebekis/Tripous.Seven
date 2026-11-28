@@ -68,7 +68,10 @@ public class SqlFilterPanelHandler
     static ComboBox CreateConditionOpCombo(SqlFilterDef FilterDef)
     {
         ComboBox Result = new();
-        Result.ItemsSource = GetConditionOps(FilterDef.FilterDataType);
+        ConditionOp[] Operations = GetConditionOps(FilterDef.FilterDataType);
+        if (FilterDef.FilterDataType == DataFieldType.String && FilterDef.ConditionOp == ConditionOp.Between)
+            Operations = [.. Operations, ConditionOp.Between];
+        Result.ItemsSource = Operations;
         Result.SelectedItem = Result.Items.Cast<ConditionOp>().Contains(FilterDef.ConditionOp) ? FilterDef.ConditionOp : ConditionOp.Equal;
         return Result;
     }

@@ -39,4 +39,17 @@
     <File Path="Tripous.Avalon.Controls/Docs/Images/GroupGrid.png" />
     <File Path="Tripous.Avalon.Controls/Docs/Images/PivotGrid.png" />
   </Folder>
+  <Folder Name="/Desktop Demos/">
+    <Project Path="Desktop Demos/DesktopShellDemo/DesktopShellDemo.csproj" />
+    <File Path="Desktop Demos/DesktopShellDemo/ReadMe.md" />
+  </Folder>
+  <Folder Name="/Desktop Samples/">
+    <File Path="Desktop Samples/ReadMe.md" />
+  </Folder>
+  <Folder Name="/Web Demos/">
+    <File Path="Web Demos/ReadMe.md" />
+  </Folder>
+  <Folder Name="/Web Samples/">
+    <File Path="Web Samples/ReadMe.md" />
+  </Folder>
 </Solution>

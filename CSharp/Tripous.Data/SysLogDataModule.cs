@@ -1,0 +1,60 @@
+/*
+ * Tripous.Seven
+ * Copyright (c) 2026 Theodoros Bebekis
+ *
+ * SPDX-License-Identifier: MIT
+ * See LICENSE for details.
+ */
+
+namespace Tripous.Data;
+
+/// <summary>
+/// Reads system log entries and appends records supplied by the application logger.
+/// </summary>
+[TypeStore]
+public class SysLogDataModule : DataModule
+{
+    // ● protected
+    /// <summary>
+    /// Allows timestamp ranges on the fixed-width UTC text representation.
+    /// </summary>
+    protected override ConditionOp[] GetFilterConditionOps(DataFieldType DataType)
+        => DataType == DataFieldType.String
+            ? [.. base.GetFilterConditionOps(DataType), ConditionOp.Between]
+            : base.GetFilterConditionOps(DataType);
+
+    // ● public
+    /// <summary>
+    /// Appends one record to the system log.
+    /// </summary>
+    public void Append(LogRecord Record)
+    {
+        ArgumentNullException.ThrowIfNull(Record);
+        DataRow Row = ItemTable.NewRow();
+        Record.AddToRow(Row);
+        SqlParams Params = new();
+        foreach (DataColumn Column in ItemTable.Columns)
+        {
+            object Value = Row[Column];
+            if (Column.MaxLength > 0 && Value is string Text && Text.Length > Column.MaxLength)
+            {
+                int Length = Column.MaxLength;
+                if (char.IsHighSurrogate(Text[Length - 1]))
+                    Length--;
+                Value = Text[..Length];
+            }
+            Params.Add(Column.ColumnName, Value);
+        }
+
+        // Execute through the provider so a failed log write does not enqueue another log entry.
+        DbConnectionInfo Info = Db.GetConnectionInfo(ModuleDef.ConnectionName);
+        using (SqlTransactionContext Context = Store.BeginTransactionContext())
+        {
+            using (DbCommand Command = Store.Provider.CreateCommand(Context.Transaction, ItemTable.Sqls.InsertRowSql, Params, Info.CommandTimeoutSeconds))
+            {
+                Command.ExecuteNonQuery();
+            }
+            Context.Commit();
+        }
+    }
+}

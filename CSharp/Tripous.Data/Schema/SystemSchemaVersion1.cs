@@ -25,7 +25,7 @@ public class SystemSchemaVersion1 : SchemaVersionDef
     /// <para>LastResetValue: the marker of the period in which the series was last used.</para>
     /// <para>IsActive: an integer-backed Boolean; inactive series cannot issue codes.</para>
     /// </summary>
-    static DataTableDef CreateNumberSeriesTable()
+    static internal DataTableDef CreateNumberSeriesTable()
     {
         DataTableDef Table = new() { Name = DbConfig.SysNumberSeriesTableName };
         Table.AddId();
@@ -42,7 +42,7 @@ public class SystemSchemaVersion1 : SchemaVersionDef
     /// <summary>
     /// Defines language IDs, codes, display names, culture mapping and availability.
     /// </summary>
-    static DataTableDef CreateLanguageTable()
+    static internal DataTableDef CreateLanguageTable()
     {
         DataTableDef Table = new() { Name = DbConfig.SysLangTableName };
         Table.AddId();
@@ -68,9 +68,39 @@ public class SystemSchemaVersion1 : SchemaVersionDef
     }
 
     /// <summary>
+    /// Defines the company table with a user-assigned unique business code.
+    /// </summary>
+    static internal DataTableDef CreateCompanyTable()
+    {
+        DataTableDef Table = new() { Name = DbConfig.SysCompanyTableName };
+        Table.AddId().DataType = DataFieldType.String;
+        Table.AddString("Code", 40, Required: true).SetUnique();
+        Table.AddString("Name", 96, Required: true);
+        return Table;
+    }
+    /// <summary>
+    /// Defines scoped configuration values and their optional application user audit reference.
+    /// </summary>
+    static internal DataTableDef CreateConfigTable(string AppUserTableName)
+    {
+        DataTableDef Table = new() { Name = DbConfig.SysConfigTableName };
+        Table.AddId().DataType = DataFieldType.String;
+        Table.AddInteger("ScopeId", Required: true);
+        Table.AddString("OwnerKey", 96, Required: true);
+        Table.AddString("Name", 128, Required: true);
+        Table.AddString("Value", 512);
+        Table.AddTextBlob("TextValue");
+        Table.AddDateTime("ModifiedAt");
+        Table.AddString("ModifiedBy", 40).SetForeignKey(AppUserTableName + ".Id");
+        Table.AddUniqueConstraint("ScopeId, OwnerKey, Name");
+        return Table;
+    }
+
+    // ● internal
+    /// <summary>
     /// Defines the application user table, including credentials and profile fields.
     /// </summary>
-    static DataTableDef CreateAppUserTable()
+    static internal DataTableDef CreateAppUserTable()
     {
         DataTableDef Table = new() { Name = DbConfig.SysAppUserTableName };
         Table.AddId().DataType = DataFieldType.String;
@@ -89,31 +119,24 @@ public class SystemSchemaVersion1 : SchemaVersionDef
         return Table;
     }
     /// <summary>
-    /// Defines the company table with a user-assigned unique business code.
+    /// Defines the log record columns. LogTime stores a fixed-width UTC timestamp.
+    /// Optional source and identity values may be absent.
     /// </summary>
-    static DataTableDef CreateCompanyTable()
+    static internal DataTableDef CreateLogTable()
     {
-        DataTableDef Table = new() { Name = DbConfig.SysCompanyTableName };
+        DataTableDef Table = new() { Name = DbConfig.SysLogTableName };
         Table.AddId().DataType = DataFieldType.String;
-        Table.AddString("Code", 40, Required: true).SetUnique();
-        Table.AddString("Name", 96, Required: true);
-        return Table;
-    }
-    /// <summary>
-    /// Defines scoped configuration values and their optional application user audit reference.
-    /// </summary>
-    static DataTableDef CreateConfigTable(string AppUserTableName)
-    {
-        DataTableDef Table = new() { Name = DbConfig.SysConfigTableName };
-        Table.AddId().DataType = DataFieldType.String;
-        Table.AddInteger("ScopeId", Required: true);
-        Table.AddString("OwnerKey", 96, Required: true);
-        Table.AddString("Name", 128, Required: true);
-        Table.AddString("Value", 512);
-        Table.AddTextBlob("TextValue");
-        Table.AddDateTime("ModifiedAt");
-        Table.AddString("ModifiedBy", 40).SetForeignKey(AppUserTableName + ".Id");
-        Table.AddUniqueConstraint("ScopeId, OwnerKey, Name");
+        Table.AddInteger("Year", Required: true);
+        Table.AddInteger("Month", Required: true);
+        Table.AddInteger("DayOfMonth", Required: true);
+        Table.AddString("LogTime", 23, Required: true);
+        Table.AddString("LogUser", 96);
+        Table.AddString("Host", 96);
+        Table.AddString("LogLevel", 96, Required: true);
+        Table.AddString("Source", 512);
+        Table.AddString("Scope", 512);
+        Table.AddString("EventId", 96);
+        Table.AddTextBlob("Message");
         return Table;
     }
 
@@ -135,6 +158,8 @@ public class SystemSchemaVersion1 : SchemaVersionDef
         Version.Tables.Add(new SchemaItem { Name = AppUsers.Name, SqlText = AppUsers.GetDefText() });
         Version.Tables.Add(new SchemaItem { Name = Companies.Name, SqlText = Companies.GetDefText() });
         Version.Tables.Add(new SchemaItem { Name = Configuration.Name, SqlText = Configuration.GetDefText() });
+        DataTableDef Log = CreateLogTable();
+        Version.Tables.Add(new SchemaItem { Name = Log.Name, SqlText = Log.GetDefText() });
         Version.StatementsAfter.Add($@"INSERT INTO {Companies.Name} (Id, Code, Name)
 SELECT '{SystemSchema.DefaultCompanyId}', '001', 'DEFAULT'
 FROM (SELECT COUNT(*) AS ExistingCount

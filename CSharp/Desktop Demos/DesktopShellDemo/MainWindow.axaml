@@ -1,0 +1,49 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="DesktopShellDemo.MainWindow"
+        Title="Desktop Shell Demo" WindowState="Maximized">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Classes="ToolbarContainer">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel x:Name="pnlToolBar" Classes="ToolBar" />
+        <StackPanel x:Name="pnlThemes" Grid.Column="1" Classes="ToolBar" />
+      </Grid>
+    </Border>
+    <Border DockPanel.Dock="Bottom" Classes="StatusBar" Height="28" BorderThickness="0,1,0,0">
+      <Grid ColumnDefinitions="Auto,4,Auto,4,Auto,4,Auto,4,Auto,4,*">
+        <Grid.Styles>
+          <Style Selector="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="20,0" />
+            <Setter Property="FontSize" Value="11" />
+          </Style>
+        </Grid.Styles>
+        <TextBlock x:Name="lblApplication" MinWidth="165" FontSize="13" />
+        <Rectangle Grid.Column="1" Width="3" Margin="0,2" />
+        <TextBlock x:Name="lblStatus" Grid.Column="2" TextAlignment="Center" />
+        <Rectangle Grid.Column="3" Width="3" Margin="0,2" />
+        <TextBlock x:Name="lblUser" Grid.Column="4" MinWidth="155" TextAlignment="Center" />
+        <Rectangle Grid.Column="5" Width="3" Margin="0,2" />
+        <TextBlock x:Name="lblUserRole" Grid.Column="6" MinWidth="195" TextAlignment="Center" />
+        <Rectangle Grid.Column="7" Width="3" Margin="0,2" />
+        <TextBlock x:Name="lblLanguage" Grid.Column="8" MinWidth="105" TextAlignment="Center" />
+        <Rectangle Grid.Column="9" Width="3" Margin="0,2" />
+        <TextBlock Grid.Column="10" Text="Ready" />
+      </Grid>
+    </Border>
+    <Grid x:Name="gridBody" ColumnDefinitions="300,4,*">
+      <TabControl x:Name="pagerSideBar" />
+      <GridSplitter x:Name="splitSidebar" Grid.Column="1" ResizeDirection="Columns" />
+      <Grid x:Name="gridContent" Grid.Column="2" RowDefinitions="*,4,100">
+        <TabControl x:Name="pagerContent" />
+        <GridSplitter x:Name="splitLog" Grid.Row="1" ResizeDirection="Rows" />
+        <TextBox x:Name="edtLog" Grid.Row="2" IsReadOnly="True" AcceptsReturn="True"
+                 TextWrapping="Wrap" VerticalContentAlignment="Top"
+                 Background="Transparent" BorderThickness="0"
+                 Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}"
+                 FontFamily="Cascadia Mono, Cascadia Code, Consolas, Courier New, Monospace"
+                 FontSize="13" />
+      </Grid>
+    </Grid>
+  </DockPanel>
+</Window>

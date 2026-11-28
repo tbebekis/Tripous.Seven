@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Tripous.Avalon
  * Copyright (c) Theo Bebekis
  *
@@ -80,7 +80,7 @@ public partial class LoginDialog : DialogWindow
         }
  
         BoxData.UserName = edtUserName.GetText();
-        BoxData.Password = edtPassword.GetText();
+        BoxData.Password = edtPassword.Text;
         BoxData.CultureCode = cboLanguage.SelectedItem.ToString();
  
         this.ModalResult = ModalResult.Ok;
