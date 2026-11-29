@@ -1,0 +1,32 @@
+namespace MiniCrm.App;
+
+static public partial class AppHost
+{
+    // ● private
+    /// <summary>
+    /// Selects the desktop forms for the direct database application.
+    /// </summary>
+    static void RegisterForms()
+    {
+        SystemFormDefs.RegisterAppUsers(DataRegistry.Modules.Get("SysAppUsers"));
+        SystemFormDefs.RegisterLanguages(DataRegistry.Modules.Get("SysLang"));
+        SystemFormDefs.RegisterSysLog(DataRegistry.Modules.Get("SysLog"));
+        SystemFormDefs.RegisterNumberSeries(DataRegistry.Modules.Get("SysNumberSeries"));
+        DesktopRegistry.AddForm("ActivityType", TitleKey: "Activity Types", Module: "ActivityType", Group: "Setup");
+        DesktopRegistry.AddForm("Customer", TitleKey: "Customers", Module: "Customer", Group: "CRM");
+        DesktopRegistry.AddForm("Contact", TitleKey: "Contacts", Module: "Contact", Group: "CRM");
+        DesktopRegistry.AddForm("Activity", TitleKey: "Activities", Module: "Activity", Group: "CRM");
+        DesktopRegistry.Forms.UpdateReferences();
+    }
+    /// <summary>
+    /// Shows a registered data form in the content area.
+    /// </summary>
+    /// <param name="Cmd">The command.</param>
+    /// <returns>The shown form.</returns>
+    static object ShowForm(Command Cmd, UserContext Context)
+    {
+        string Name = Cmd.Definition.Form;
+        DataModule Module = DataRegistry.CreateModule(DesktopRegistry.Forms.Get(Name).Module, Context);
+        return ContentHandler.ShowDataForm(DataFormContext.Create(Name, Module, MainWindow));
+    }
+}

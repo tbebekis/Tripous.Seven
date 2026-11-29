@@ -64,6 +64,7 @@ public partial class RegistryVersion1 : RegistryVersion
         SelectDef.AddFilter("DueDate", FieldName: "t.DueDate", FilterDataType: DataFieldType.Date, ConditionOp: ConditionOp.Between);
         // ● Boolean database fields are integer-backed 0/1 values.
         // ● The filter UI displays them as All/True/False and emits field = 1/0.
+        SelectDef.ColumnTypes["IsDone"] = DataColumnType.Boolean;
         SelectDef.AddFilter("IsDone", FieldName: "t.IsDone", FilterDataType: DataFieldType.Boolean);
 
         // ● TableDef describes the editable table, not the list SELECT result.

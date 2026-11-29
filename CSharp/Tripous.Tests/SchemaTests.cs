@@ -80,6 +80,7 @@ public class SchemaTests
             Assert.True(Store.TableExists("SYS_CONFIG"));
             Assert.True(Store.TableExists("SYS_LOG"));
             CheckSystemDefs(Name, Store);
+            CheckApplicationAccounts(Info, Store);
             using (DataTable Companies = Store.Select("SELECT Id, Code, Name FROM SYS_COMPANY"))
             {
                 DataRow Company = Assert.Single(Companies.Rows.Cast<DataRow>());
@@ -117,7 +118,7 @@ public class SchemaTests
         Assert.False(Accounts.HasUsers());
         AppUser Admin = Accounts.CreateFirstAdministrator("demo-admin", "Demo Administrator", Password);
         Assert.True(Accounts.HasUsers());
-        Assert.True(Admin.IsAdmin);
+        Assert.True(Admin.IsGod);
         Assert.Empty(Admin.Properties);
         Assert.Throws<InvalidOperationException>(() => Accounts.CreateFirstAdministrator("another-admin", "Another", Password));
         Assert.Null(Accounts.Authenticate(Admin.UserName, Password.Trim()));
@@ -129,13 +130,26 @@ public class SchemaTests
         Assert.Equal("el-GR", User.CultureCode);
         Assert.Empty(User.Properties);
         Assert.NotEqual(Password, Store.SelectResult("SELECT Password FROM SYS_APP_USER", ""));
-        Assert.NotEmpty((string)Store.SelectResult("SELECT Salt FROM SYS_APP_USER", ""));
+        string OriginalSalt = Assert.IsType<string>(Store.SelectResult("SELECT Salt FROM SYS_APP_USER", ""));
+        Assert.NotEmpty(OriginalSalt);
 #if DEBUG
         Assert.Equal(Admin.Id, Accounts.SignInForDevelopment(null).Id);
         Assert.Null(Accounts.SignInForDevelopment("missing"));
 #endif
-        Store.ExecSql("UPDATE SYS_APP_USER SET IsActive = 0");
+        Store.ExecSql("INSERT INTO SYS_APP_USER (Id, UserName, Password, Salt, FullName, UserLevelId) SELECT 'admin-2', 'admin-2', Password, Salt, 'Second administrator', :Level FROM SYS_APP_USER WHERE Id = :Id",
+            new SqlParams().Add("Level", (int)UserLevel.Admin).Add("Id", Admin.Id));
+        AppUser SecondAdmin = Accounts.Authenticate("admin-2", Password);
+        const string ChangedPassword = "Replacement password";
+        Assert.Throws<UnauthorizedAccessException>(() => Accounts.ResetPassword(null, Admin.Id, ChangedPassword));
+        Accounts.ResetPassword(new UserContext(SecondAdmin), Admin.Id, ChangedPassword);
         Assert.Null(Accounts.Authenticate(Admin.UserName, Password));
+        Assert.NotNull(Accounts.Authenticate(Admin.UserName, ChangedPassword));
+        Assert.NotEqual(OriginalSalt, Store.SelectResult("SELECT Salt FROM SYS_APP_USER WHERE UserName = 'demo-admin'", ""));
+        Accounts.ResetPassword(new UserContext(Admin), SecondAdmin.Id, ChangedPassword);
+        Assert.NotNull(Accounts.Authenticate(SecondAdmin.UserName, ChangedPassword));
+        Store.ExecSql("UPDATE SYS_APP_USER SET IsActive = 0");
+        Assert.Throws<UnauthorizedAccessException>(() => Accounts.ResetPassword(new UserContext(SecondAdmin), Admin.Id, Password));
+        Assert.Null(Accounts.Authenticate(Admin.UserName, ChangedPassword));
 #if DEBUG
         Assert.Null(Accounts.SignInForDevelopment(Admin.UserName));
 #endif
@@ -161,6 +175,9 @@ public class SchemaTests
 
             Assert.Throws<UnauthorizedAccessException>(() => Log.Create());
             Assert.Throws<UnauthorizedAccessException>(() => Users.Create());
+            Assert.False(Users.CanAccess(new AppUser { UserLevel = UserLevel.User }));
+            Assert.True(Users.CanAccess(Admin.CurrentUser));
+            Assert.True(Users.CanAccess(new AppUser { UserLevel = UserLevel.God }));
 
             var Entry = new Tripous.Logging.LogEntry(new string('x', 550), "test", "event", Tripous.Logging.LogLevel.Error,
                 new InvalidOperationException("Test exception"), "Test log", new Dictionary<string, object> { ["Code"] = 42 });

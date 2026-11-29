@@ -101,6 +101,14 @@ public partial class ConfigDialog : Window
             Result.IsChecked = Value != null && Convert.ToBoolean(Value, CultureInfo.InvariantCulture);
             return Result;
         }
+        if (Def.Kind == ConfigValueKind.Lookup)
+        {
+            List<LookupItem> Items = DataRegistry.Lookups.Get(Def.TypeName).Create().GetList();
+            ComboBox Result = new() { ItemsSource = Items };
+            Result.SelectedItem = Items.FirstOrDefault(Item => string.Equals(
+                Convert.ToString(Item.Value, CultureInfo.InvariantCulture), Value, StringComparison.Ordinal));
+            return Result;
+        }
         if (Def.Kind == ConfigValueKind.Decimal || Def.Kind == ConfigValueKind.Double)
         {
             NumericUpDown Result = new();
@@ -132,7 +140,12 @@ public partial class ConfigDialog : Window
         if (Control is NumericUpDown NumericUpDown)
             return NumericUpDown.Value.HasValue ? NumericUpDown.Value.Value.ToString(CultureInfo.InvariantCulture) : string.Empty;
         if (Control is ComboBox ComboBox)
-            return ComboBox.SelectedItem is string Text ? Text : string.Empty;
+            return ComboBox.SelectedItem switch
+            {
+                LookupItem Item => Convert.ToString(Item.Value, CultureInfo.InvariantCulture) ?? string.Empty,
+                string Text => Text,
+                _ => string.Empty,
+            };
         if (Control is TextBox TextBox)
             return TextBox.Text ?? string.Empty;
         return string.Empty;

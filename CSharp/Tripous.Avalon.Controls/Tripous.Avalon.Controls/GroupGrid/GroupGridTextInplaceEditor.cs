@@ -47,6 +47,7 @@ public class GroupGridTextInplaceEditor: GroupGridInplaceEditorBase
             VerticalContentAlignment = VerticalAlignment.Center,
             MinHeight = 0,
         };
+        fTextBox.Classes.Add("GroupGridCellEditor");
         fTextBox.TemplateApplied += TextBox_TemplateApplied;
         fTextBox.TextChanged += TextBox_TextChanged;
         SetEditorControl(fTextBox);

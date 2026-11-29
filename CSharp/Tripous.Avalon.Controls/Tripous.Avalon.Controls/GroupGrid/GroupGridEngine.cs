@@ -355,7 +355,7 @@ public class GroupGridEngine
             return false;
 
         foreach (GroupGridColumn Column in fGroupColumns)
-            if (string.Equals(Column.Name, ColumnName, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(Column.SourceMember, ColumnName, StringComparison.OrdinalIgnoreCase))
                 return true;
 
         return false;
@@ -364,7 +364,7 @@ public class GroupGridEngine
     {
         return fSortColumn != null
                && !string.IsNullOrWhiteSpace(ColumnName)
-               && string.Equals(fSortColumn.Name, ColumnName, StringComparison.OrdinalIgnoreCase);
+               && string.Equals(fSortColumn.SourceMember, ColumnName, StringComparison.OrdinalIgnoreCase);
     }
     bool IsFilteredColumnName(string ColumnName)
     {
@@ -372,7 +372,7 @@ public class GroupGridEngine
             return false;
 
         foreach (GroupGridColumn Column in fColumnFilters.Keys)
-            if (string.Equals(Column.Name, ColumnName, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(Column.SourceMember, ColumnName, StringComparison.OrdinalIgnoreCase))
                 return true;
 
         return false;

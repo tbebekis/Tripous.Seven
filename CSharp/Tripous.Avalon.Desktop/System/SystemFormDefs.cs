@@ -28,9 +28,14 @@ static public class SystemFormDefs
     /// </summary>
     static public FormDef RegisterSysLog(ModuleDef Module) => RegisterTable(Module, "SysLog", "System", IsReadOnly: true);
     /// <summary>
-    /// Registers the read-only application user profile form.
+    /// Registers the application user profile editor.
     /// </summary>
-    static public FormDef RegisterAppUsers(ModuleDef Module) => RegisterTable(Module, "SysAppUsers", "System", IsReadOnly: true);
+    static public FormDef RegisterAppUsers(ModuleDef Module)
+    {
+        FormDef Form = RegisterTable(Module, "SysAppUsers", "System");
+        Form.ClassName = typeof(SysAppUsersForm).FullName;
+        return Form;
+    }
     /// <summary>
     /// Registers the language maintenance form.
     /// </summary>

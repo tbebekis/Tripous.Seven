@@ -57,13 +57,8 @@
   <Folder Name="/Desktop Demos/04-password-manager/">
     <Project Path="Desktop Demos/04-password-manager/PasswordManager.csproj" />
   </Folder>
-  <Folder Name="/Desktop Demos/05-mini-crm/">
-    <Project Path="Desktop Demos/05-mini-crm/MiniCrm.csproj" />
-  </Folder>
-  <Folder Name="/Web Demos/">
-    <File Path="Web Demos/ReadMe.md" />
-  </Folder>
-  <Folder Name="/Web Samples/">
-    <File Path="Web Samples/ReadMe.md" />
+  <Folder Name="/Samples/MiniCrm/">
+    <Project Path="Samples/MiniCrm/MiniCrm.Lib/MiniCrm.Lib.csproj" />
+    <Project Path="Samples/MiniCrm/MiniCrm.App/MiniCrm.App.csproj" />
   </Folder>
 </Solution>

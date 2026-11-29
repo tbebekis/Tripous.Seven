@@ -118,6 +118,7 @@ public class GroupGridDateInplaceEditor: GroupGridInplaceEditorBase
     {
         fColumn = Column;
         fTextBox = CreateTextBox();
+        fTextBox.Classes.Add("GroupGridCellEditor");
         fDropDownButton = CreateDropDownButton();
         fDropDownButton.AddHandler(InputElement.PointerPressedEvent, DropDownButton_PointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         fTextBox.TemplateApplied += TextBox_TemplateApplied;

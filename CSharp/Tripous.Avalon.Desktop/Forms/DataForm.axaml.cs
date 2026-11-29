@@ -6,6 +6,8 @@
  * See License.txt for details.
  */
 
+using Avalonia.Input.Platform;
+
 namespace Tripous.Avalon.Desktop;
 
 /// <summary>
@@ -59,10 +61,6 @@ public partial class DataForm : AppForm
     /// </summary>
     protected bool fApplyingIdColumnsVisible;
     /// <summary>
-    /// True while the FactBox toolbar button state is being synchronized.
-    /// </summary>
-    protected bool fApplyingFactBoxPaneVisible;
-    /// <summary>
     /// True when the filters sidebar is visible.
     /// </summary>
     protected bool fFiltersSideBarVisible = true;
@@ -79,10 +77,6 @@ public partial class DataForm : AppForm
     /// </summary>
     protected Button btnHome;
     /// <summary>
-    /// The FactBox toolbar button.
-    /// </summary>
-    protected ToggleButton btnFactBox;
-    /// <summary>
     /// The Home toolbar separator.
     /// </summary>
     protected Border sepHome;
@@ -90,6 +84,10 @@ public partial class DataForm : AppForm
     /// The menu item that toggles the FactBox pane.
     /// </summary>
     protected MenuItem mnuToggleFactBoxPane;
+    /// <summary>
+    /// The menu item that copies the current FactBox contents.
+    /// </summary>
+    protected MenuItem mnuCopyFactBox;
     /// <summary>
     /// The List toolbar button.
     /// </summary>
@@ -460,12 +458,21 @@ public partial class DataForm : AppForm
     /// </summary>
     protected virtual void ExecuteToggleFactBoxPane()
     {
-        if (fApplyingFactBoxPaneVisible)
+        ItemPage?.ToggleFactBoxPane();
+        UpdateHomeMenuItems();
+    }
+    /// <summary>
+    /// Copies the current item's FactBox contents to the clipboard.
+    /// </summary>
+    protected virtual async Task ExecuteCopyFactBox()
+    {
+        if (!HasVisibleFactBoxes() || FormState == DataFormState.List || ItemPage == null)
             return;
 
-        ItemPage?.ToggleFactBoxPane();
-        UpdateFactBoxButton();
-        UpdateHomeMenuItems();
+        string Text = ItemPage.GetFactBoxText();
+        var Clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+        if (Clipboard != null && !string.IsNullOrWhiteSpace(Text))
+            await Clipboard.SetTextAsync(Text);
     }
     /// <summary>
     /// Returns a text describing the current item for logging purposes.
@@ -605,7 +612,7 @@ public partial class DataForm : AppForm
             {
                 Delete(oId);
                 string Message = $"Deleted {LogText}";
-                UiLog(Message);
+                UiLogStatement($"DELETE - {Message}", Module.ItemTable.Sqls.DeleteRowSql);
                 Ui.SuccessNote(Message);
                 if (IsInListState)
                     await Execute(DataFormAction.RefreshList);
@@ -617,6 +624,7 @@ public partial class DataForm : AppForm
     /// </summary>
     protected virtual async Task ExecuteSave()
     {
+        bool WasInsert = FormState == DataFormState.Insert;
         Dictionary<GroupGrid, Tuple<int, GroupGridColumn>> DetailGridSelection = ItemPage?.CaptureDetailGridSelection();
         Saving = true;
         try
@@ -624,7 +632,10 @@ public partial class DataForm : AppForm
             Save();
             fListTargetId = Module.LastCommittedId;
             string Message = $"Saved {GetItemLogText(Module.LastCommittedId)}";
-            UiLog(Message);
+            if (WasInsert)
+                UiLogStatement($"INSERT - {Message}", Module.ItemTable.Sqls.InsertRowSql);
+            else
+                UiLogStatement($"UPDATE - {Message}", Module.ItemTable.Sqls.UpdateRowSql);
             Ui.SuccessNote(Message);
             ItemPage?.RestoreDetailGridSelection(DetailGridSelection);
         }
@@ -725,10 +736,7 @@ public partial class DataForm : AppForm
                 BindListGrid(SelectDef);
                 ApplyIdColumnsVisible();
 
-                string Message = $@"List SELECT - Rows: {RowCount}
-{SelectDef.SqlText}
-";
-                UiLog(Message);
+                UiLogStatement($"List SELECT - Rows: {RowCount}", SelectDef.SqlText);
                 
                 GoToListOID(LastOID);
             });
@@ -873,7 +881,6 @@ public partial class DataForm : AppForm
             ToolBar.Panel = pnlToolBar;
 
             btnHome = ToolBar.AddDropDownButton("application_home.png", "Home", CreateHomeMenu(), HomeMenu_Opening);
-            btnFactBox = ToolBar.AddToggleButton("information.png", "Show FactBox", ExecuteToggleFactBoxPane);
             sepHome  = ToolBar.AddSeparator();
                 
             btnList = ToolBar.AddButton("table.png", "List (F5)", async () => await Execute(DataFormAction.List));
@@ -913,6 +920,7 @@ public partial class DataForm : AppForm
 
         ContextMenu Result = new();
         mnuToggleFactBoxPane = Result.Items.AddCheckBoxMenuItem("Show FactBox", false, ExecuteToggleFactBoxPane);
+        mnuCopyFactBox = Result.Items.AddMenuItem("Copy FactBox", async (_, _) => await ExecuteCopyFactBox());
         return Result;
     }
     /// <summary>
@@ -929,26 +937,14 @@ public partial class DataForm : AppForm
     /// </summary>
     protected virtual void UpdateHomeMenuItems()
     {
+        bool HasItem = HasVisibleFactBoxes() && ItemPage?.HasFactBoxPane == true && FormState != DataFormState.List;
         if (mnuToggleFactBoxPane != null)
-            mnuToggleFactBoxPane.IsChecked = ItemPage != null && ItemPage.FactBoxPaneVisible;
-    }
-    /// <summary>
-    /// Updates the FactBox toolbar button state.
-    /// </summary>
-    protected virtual void UpdateFactBoxButton()
-    {
-        if (btnFactBox == null)
-            return;
-
-        bool IsVisible = HasVisibleFactBoxes();
-        bool IsChecked = ItemPage != null && ItemPage.FactBoxPaneVisible;
-        btnFactBox.IsVisible = IsVisible;
-        btnFactBox.IsEnabled = IsVisible && ItemPage != null && FormState != DataFormState.List;
-
-        fApplyingFactBoxPaneVisible = true;
-        btnFactBox.IsChecked = IsChecked;
-        fApplyingFactBoxPaneVisible = false;
-        ToolTip.SetTip(btnFactBox, IsChecked ? "Hide FactBox" : "Show FactBox");
+        {
+            mnuToggleFactBoxPane.IsEnabled = HasItem;
+            mnuToggleFactBoxPane.IsChecked = HasItem && ItemPage.FactBoxPaneVisible;
+        }
+        if (mnuCopyFactBox != null)
+            mnuCopyFactBox.IsEnabled = HasItem;
     }
     /// <summary>
     /// Returns true when the form can display a FactBox pane.
@@ -980,7 +976,7 @@ public partial class DataForm : AppForm
     protected virtual void BindListGrid(SelectDef SelectDef)
     {
         gridList.SettingsSuggestedFileName = $"{ModuleDef.Name}-ListGrid.json";
-        GroupGridBinder.BindGrid(SelectDef, gridList, Module.ListTable.DataView, GoToFirst: true);
+        GroupGridBinder.BindGrid(SelectDef, gridList, Module.ListTable.DataView, GoToFirst: true, TableDef: ModuleDef.Table);
         ApplyIdColumnsVisible();
     }
     /// <summary>
@@ -1091,7 +1087,6 @@ public partial class DataForm : AppForm
     {
         // ● visible ===============================================================
         btnHome.IsVisible = true;
-        UpdateFactBoxButton();
         sepHome.IsVisible = true;
         
         btnList.IsVisible = true;
@@ -1117,7 +1112,6 @@ public partial class DataForm : AppForm
         
         // ● enable ================================================================
         btnHome.IsEnabled = btnHome.ContextMenu != null && btnHome.ContextMenu.Items.Count > 0;
-        UpdateFactBoxButton();
         
         btnList.IsEnabled = true;
         btnRefreshList.IsEnabled = btnList.IsEnabled;
@@ -1251,6 +1245,15 @@ public partial class DataForm : AppForm
         {
             LogBox.AppendLine($"[{TitleText}] - {Message}");
         }
+    }
+    /// <summary>
+    /// Writes a form operation summary and includes its SQL when statement logging is enabled.
+    /// </summary>
+    void UiLogStatement(string Message, string Statement)
+    {
+        if (Db.Settings.LogSqlStatements && !string.IsNullOrWhiteSpace(Statement))
+            Message += Environment.NewLine + Statement.TrimEnd();
+        UiLog(Message);
     }
  
         

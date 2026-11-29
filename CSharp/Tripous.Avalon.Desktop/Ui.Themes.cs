@@ -11,12 +11,12 @@ static public partial class Ui
     /// </summary>
     static ResourceDictionary CreateThemePalette(string ThemeName)
     {
-        (string Window, string Surface, string Form, string Hover, string Accent, string AccentHover, string LogText) Colors = ThemeName switch
+        (string Window, string Surface, string Form, string Hover, string Accent, string AccentHover, string LogText, string Selection) Colors = ThemeName switch
         {
-            SSlateTheme => ("#1C2530", "#283747", "#222F3D", "#394E63", "#9AC4F0", "#B8D6F5", "#B8C7D6"),
-            SForestTheme => ("#182620", "#24392E", "#20332A", "#365743", "#91D3A5", "#B4E4C4", "#B9CDC0"),
-            SCoffeeTheme => ("#29211C", "#3B2A21", "#322720", "#65402D", "#FFB477", "#FFCCA2", "#D3C2B6"),
-            _ => (null, null, null, null, null, null, null),
+            SSlateTheme => ("#1C2530", "#283747", "#222F3D", "#394E63", "#9AC4F0", "#B8D6F5", "#B8C7D6", "#365575"),
+            SForestTheme => ("#182620", "#24392E", "#20332A", "#365743", "#91D3A5", "#B4E4C4", "#B9CDC0", "#326149"),
+            SCoffeeTheme => ("#29211C", "#3B2A21", "#322720", "#65402D", "#FFB477", "#FFCCA2", "#D3C2B6", "#8A502F"),
+            _ => (null, null, null, null, null, null, null, null),
         };
 
         if (Colors.Window == null)
@@ -24,9 +24,11 @@ static public partial class Ui
 
         SolidColorBrush Window = new(Color.Parse(Colors.Window));
         SolidColorBrush Surface = new(Color.Parse(Colors.Surface));
+        SolidColorBrush Form = new(Color.Parse(Colors.Form));
         SolidColorBrush Hover = new(Color.Parse(Colors.Hover));
         Color AccentColor = Color.Parse(Colors.Accent);
         SolidColorBrush Accent = new(AccentColor);
+        SolidColorBrush Selection = new(Color.Parse(Colors.Selection));
 
         return new ResourceDictionary
         {
@@ -46,7 +48,32 @@ static public partial class Ui
             ["ExpanderHeaderBackground"] = Surface,
             ["ExpanderHeaderBackgroundPointerOver"] = Hover,
             ["ExpanderHeaderBackgroundPressed"] = Hover,
-            ["ExpanderContentBackground"] = new SolidColorBrush(Color.Parse(Colors.Form)),
+            ["ExpanderContentBackground"] = Form,
+            ["TextControlSelectionHighlightColor"] = Selection,
+            ["GroupGridGridBackgroundBrush"] = Window,
+            ["GroupGridToolBarBrush"] = Form,
+            ["GroupGridToolButtonBrush"] = Surface,
+            ["GroupGridToolButtonHoverBrush"] = Hover,
+            ["GroupGridGroupPanelBrush"] = Form,
+            ["GroupGridHeaderBrush"] = Surface,
+            ["GroupGridFilterBrush"] = Form,
+            ["GroupGridFilteredCellBrush"] = Form,
+            ["GroupGridActiveFilterBrush"] = Hover,
+            ["GroupGridGroupRowBrush"] = Surface,
+            ["GroupGridGroupSummaryBrush"] = Form,
+            ["GroupGridFooterBrush"] = Surface,
+            ["GroupGridSelectedBrush"] = Selection,
+            ["GroupGridCurrentBrush"] = Hover,
+            ["GroupGridEditingBrush"] = Surface,
+            ["GroupGridEditorSelectionBrush"] = Selection,
+            ["GroupGridGridLineBrush"] = Surface,
+            ["GroupGridCurrentBorderBrush"] = Accent,
+            ["GroupGridEditingBorderBrush"] = Accent,
+            ["GroupGridResizeGuideBrush"] = Accent,
+            ["GroupGridScrollBarTrackBrush"] = Form,
+            ["GroupGridScrollBarThumbBrush"] = Hover,
+            ["GroupGridDropDownBackgroundBrush"] = Form,
+            ["GroupGridDropDownBorderBrush"] = Hover,
             ["ShellLogTextBrush"] = new SolidColorBrush(Color.Parse(Colors.LogText)),
         };
     }

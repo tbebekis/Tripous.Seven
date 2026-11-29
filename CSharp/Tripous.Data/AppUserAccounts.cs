@@ -89,8 +89,8 @@ public class AppUserAccounts
     /// </summary>
     public bool HasUsers() => Convert.ToInt64(fStore.SelectResult($"select count(*) from {fTableName}", 0)) > 0;
     /// <summary>
-    /// Creates and signs in the first administrator. The account table must be empty.
-    /// A stable bootstrap ID prevents two concurrent first runs from creating separate administrators.
+    /// Creates and signs in the first account with God privileges. The account table must be empty.
+    /// A stable bootstrap ID prevents two concurrent first runs from creating separate accounts.
     /// </summary>
     public AppUser CreateFirstAdministrator(string UserName, string FullName, string Password)
     {
@@ -109,7 +109,7 @@ public class AppUserAccounts
             Id = fFirstAdministratorId,
             UserName = UserName,
             FullName = FullName,
-            UserLevel = UserLevel.Admin,
+            UserLevel = UserLevel.God,
             CultureCode = "en-US",
             IsActive = true,
             LastLoginAt = DateTime.UtcNow,
@@ -142,6 +142,41 @@ public class AppUserAccounts
         => string.IsNullOrWhiteSpace(UserName) || string.IsNullOrEmpty(Password)
             ? null
             : ReadActiveUser(UserName.Trim(), Password, CultureCode, VerifyPassword: true);
+    /// <summary>
+    /// Sets an account password on behalf of an active administrator or God user.
+    /// The acting account's privileges are read from the database.
+    /// </summary>
+    public void ResetPassword(UserContext UserContext, string UserId, string NewPassword)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(UserId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(NewPassword);
+        AppUser Actor = UserContext?.CurrentUser;
+        if (Actor == null || string.IsNullOrWhiteSpace(Actor.Id) || !(Actor.IsAdmin || Actor.IsGod))
+            throw new UnauthorizedAccessException("Only an administrator or God user can change another account's password.");
+
+        using (SqlTransactionContext Context = fStore.BeginTransactionContext())
+        {
+            using (DbCommand Check = CreateCommand(Context,
+                $"select UserLevelId from {fTableName} where Id = :Id and IsActive = 1",
+                new SqlParams().Add("Id", Actor.Id)))
+            {
+                UserLevel Level = (UserLevel)Convert.ToInt32(Check.ExecuteScalar());
+                if ((Level & (UserLevel.Admin | UserLevel.God)) == 0)
+                    throw new UnauthorizedAccessException("Only an active administrator or God user can change another account's password.");
+            }
+
+            string Salt = Sec.CreateSalt();
+            string Hash = Sec.HashPassword(NewPassword, Salt, fPasswordIterations);
+            SqlParams Params = new SqlParams().Add("Id", UserId).Add("Password", Hash).Add("Salt", Salt);
+            using (DbCommand Update = CreateCommand(Context,
+                $"update {fTableName} set Password = :Password, Salt = :Salt where Id = :Id", Params))
+            {
+                if (Update.ExecuteNonQuery() != 1)
+                    throw new InvalidOperationException("The selected application user no longer exists.");
+            }
+            Context.Commit();
+        }
+    }
 
 #if DEBUG
     /// <summary>

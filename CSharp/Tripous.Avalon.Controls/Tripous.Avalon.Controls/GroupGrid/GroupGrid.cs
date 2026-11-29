@@ -2724,7 +2724,7 @@ public class GroupGrid: Control, IGroupGridDropDownEditorHost
     }
 
     // ● hit-test action helpers
-    void HandleHitTest(GroupGridHitTestResult Hit)
+    void HandleHitTest(GroupGridHitTestResult Hit, int ClickCount)
     {
         if (Hit == null || fEngine == null)
             return;
@@ -2747,7 +2747,12 @@ public class GroupGrid: Control, IGroupGridDropDownEditorHost
             SetFilterEditColumn(null);
             fEngine.SetCurrentCell(Hit.Cell);
             fEngine.SetSelectedCell(Hit.Cell);
-            if (!ToggleCheckBoxCell(Hit))
+            if (IsCheckBoxToggleColumn(Hit.Cell.Column))
+            {
+                if (ClickCount == 2)
+                    ToggleCheckBoxCell(Hit);
+            }
+            else
                 BeginCellEdit(false, null);
         }
     }
@@ -3206,7 +3211,7 @@ public class GroupGrid: Control, IGroupGridDropDownEditorHost
             return;
         }
 
-        HandleHitTest(HitTestCore(Point));
+        HandleHitTest(HitTestCore(Point), Args.ClickCount);
         Args.Handled = true;
     }
     /// <inheritdoc />

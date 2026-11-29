@@ -31,11 +31,37 @@ public class GroupGridLookupColumn: GroupGridColumn
         foreach (object Item in LookupItemsSource)
         {
             object ItemValue = GetMemberValue(Item, ValueMember);
-            if (Equals(ItemValue, Value))
+            if (MatchesLookupValue(ItemValue, Value))
                 return Item;
         }
 
         return null;
+    }
+
+    // ● internal
+    /// <summary>
+    /// Compares lookup keys using the column type when the provider uses a different numeric type.
+    /// </summary>
+    internal bool MatchesLookupValue(object ItemValue, object Value)
+    {
+        if (Equals(ItemValue, Value))
+            return true;
+
+        Type KeyType = ValueType == null ? null : Nullable.GetUnderlyingType(ValueType) ?? ValueType;
+        if (ItemValue == null || ItemValue == DBNull.Value || Value == null || Value == DBNull.Value
+            || Type.GetTypeCode(KeyType) is < TypeCode.SByte or > TypeCode.Decimal
+            || Type.GetTypeCode(ItemValue.GetType()) is < TypeCode.SByte or > TypeCode.Decimal
+            || Type.GetTypeCode(Value.GetType()) is < TypeCode.SByte or > TypeCode.Decimal)
+            return false;
+
+        try
+        {
+            return Convert.ToDecimal(ItemValue, CultureInfo.InvariantCulture) == Convert.ToDecimal(Value, CultureInfo.InvariantCulture);
+        }
+        catch (OverflowException)
+        {
+            return false;
+        }
     }
 
     // ● constructor

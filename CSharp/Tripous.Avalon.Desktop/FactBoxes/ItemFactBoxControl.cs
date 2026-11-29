@@ -34,6 +34,11 @@ public class ItemFactBoxControl: UserControl
         DataContext = Data;
     }
 
+    /// <summary>
+    /// Returns the visible contents for copying. Custom FactBoxes can override this for their own data controls.
+    /// </summary>
+    public virtual string GetClipboardText() => FactBoxText.FormatControl(this);
+
     // ● properties
     /// <summary>
     /// The FactBox context.

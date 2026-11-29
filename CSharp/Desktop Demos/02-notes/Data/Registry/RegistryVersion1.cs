@@ -33,6 +33,7 @@ public partial class RegistryVersion1 : RegistryVersion
         SelectDef SelectDef = Module.SelectList[0];
         // ● A ModuleDef may have multiple list SELECT definitions. Each SelectDef may have its own SQL text,
         // ● display labels and filter definitions. The DataForm list toolbar lets the user run the selected list.
+        SelectDef.ColumnTypes["IsPinned"] = DataColumnType.Boolean;
         SelectDef.AddFilter("Title", FilterDataType: DataFieldType.String, ConditionOp: ConditionOp.Contains);
         SelectDef.AddFilter("CreatedAt", FilterDataType: DataFieldType.DateTime, ConditionOp: ConditionOp.Between);
 

@@ -161,6 +161,7 @@ public abstract class GroupGridDropDownInplaceEditorBase: GroupGridInplaceEditor
     protected GroupGridDropDownInplaceEditorBase()
     {
         TextBox = CreateTextBox();
+        TextBox.Classes.Add("GroupGridCellEditor");
         DropDownButton = CreateDropDownButton();
         TextBox.TemplateApplied += TextBox_TemplateApplied;
         TextBox.TextChanged += TextBox_TextChanged;

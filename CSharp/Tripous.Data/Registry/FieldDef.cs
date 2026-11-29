@@ -114,6 +114,10 @@ public class FieldDef : BaseDef
         base.CheckDescriptor();
         if (!Enum.IsDefined(DataType) || DataType == DataFieldType.None)
             throw new InvalidOperationException(Texts.GS($"E_{GetType()}_DataTypeIsEmpty", "A valid field data type is required."));
+        if (!Enum.IsDefined(DateTimeDisplayMode)
+            || (DateTimeDisplayMode != DateTimeDisplayMode.Default && DataType != DataFieldType.DateTime
+                && !(DateTimeDisplayMode == DateTimeDisplayMode.DateOnly && DataType == DataFieldType.Date)))
+            throw new InvalidOperationException($"Field '{Name}' has a date-time display mode incompatible with its data type.");
         if (IsNativeField)
         {
             DataTableDef.ValidateIdentifier(Name);
@@ -291,6 +295,21 @@ public class FieldDef : BaseDef
                 return;
             fIsNullable = value;
             NotifyPropertyChanged(nameof(IsNullable));
+        }
+    }
+    /// <summary>
+    /// Gets or sets how the date and time portions of this field are presented.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public DateTimeDisplayMode DateTimeDisplayMode
+    {
+        get;
+        set
+        {
+            if (field == value)
+                return;
+            field = value;
+            NotifyPropertyChanged(nameof(DateTimeDisplayMode));
         }
     }
     /// <summary>

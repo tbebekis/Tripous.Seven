@@ -47,7 +47,7 @@ public class GroupGridLookupInplaceEditor: GroupGridDropDownInplaceEditorBase
         foreach (GroupGridLookupEditorItem Item in fItems)
         {
             object ItemValue = GetMemberValue(Item.Item, fColumn.ValueMember);
-            if (Equals(ItemValue, Value))
+            if (fColumn.MatchesLookupValue(ItemValue, Value))
             {
                 SetSelectedItem(Item);
                 return;

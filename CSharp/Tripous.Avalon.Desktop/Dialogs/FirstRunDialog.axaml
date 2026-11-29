@@ -20,7 +20,7 @@
                 <TextBlock Text="First Application Run"
                            FontSize="20"
                            FontWeight="SemiBold"/>
-                <TextBlock Text="A system administrator account must be created."
+                <TextBlock Text="Create the first account with God privileges."
                            Opacity="0.75"/>
             </StackPanel>
 

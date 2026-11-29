@@ -35,4 +35,4 @@ This demo runs without application accounts. **Application Settings** offers onl
 2. Lock the vault, try an incorrect password and then unlock with the original. Confirm that the original credential is available again.
 3. Export the disposable entries. Inspect the JSON for ciphertext in Password and Notes. Use Import with the same vault to exercise the replacement flow.
 
-Continue with [Mini CRM](../05-mini-crm/ReadMe.md) for first-run database selection, users and related forms.
+Continue with [Mini CRM](../../Samples/MiniCrm/MiniCrm.App/ReadMe.md) for first-run database selection, users and related forms.

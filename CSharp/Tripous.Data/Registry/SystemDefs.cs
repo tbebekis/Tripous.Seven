@@ -48,7 +48,9 @@ static public class SystemDefs
     {
         ModuleDef Definition = CreateSingleTableModule(Schema, Name, Title, typeof(DataModule), ConnectionName);
         string Fields = string.Join(", ", Schema.Fields.Where(Column => Column.DataType != DataFieldType.TextBlob).Select(Column => Column.Name));
-        Definition.SelectList.Add("Default", $"select {Fields} from {Schema.Name} order by {OrderBy}");
+        SelectDef Select = Definition.SelectList.Add("Default", $"select {Fields} from {Schema.Name} order by {OrderBy}");
+        foreach (DataFieldDef Column in Schema.Fields.Where(Column => Column.DataType == DataFieldType.Boolean))
+            Select.ColumnTypes[Column.Name] = DataColumnType.Boolean;
         DataRegistry.Modules.Add(Definition);
         return Definition;
     }
@@ -61,6 +63,7 @@ static public class SystemDefs
     {
         DataTableDef Schema = SystemSchemaVersion1.CreateLogTable();
         ModuleDef Definition = CreateSingleTableModule(Schema, "SysLog", "System log", typeof(SysLogDataModule), ConnectionName);
+        Definition.Table.Fields.Get("Message").SetLargeMemo();
         SelectDef Select = Definition.SelectList.Add("Default",
             $"select Id, LogTime, LogUser, Host, LogLevel, Source, Scope, EventId from {Schema.Name} order by LogTime desc, Id");
         Select.AddFilter("LogTime", ConditionOp: ConditionOp.Between, TitleKey: "UTC timestamp");
@@ -88,8 +91,22 @@ static public class SystemDefs
         DataTableDef Schema = SystemSchemaVersion1.CreateAppUserTable();
         Schema.Fields.RemoveAll(Column => Column.Name is "Password" or "Salt");
         ModuleDef Definition = CreateSingleTableModule(Schema, "SysAppUsers", "Application users", typeof(SysAppUserDataModule), ConnectionName);
+        LookupDef UserLevels = DataRegistry.Lookups.Find(nameof(UserLevel));
+        if (UserLevels == null)
+        {
+            UserLevels = DataRegistry.AddLookup(nameof(UserLevel));
+            UserLevels.EnumTypeName = typeof(UserLevel).FullName;
+        }
+        FieldDef UserLevelField = Definition.Table.Fields.Get("UserLevelId");
+        UserLevelField.TitleKey = "User Level";
+        UserLevelField.LookupSource = UserLevels.Name;
+        foreach (FieldDef Field in Definition.Table.Fields)
+            if (!SysAppUserDataModule.IsEditableProfileField(Field.Name))
+                Field.Flags |= FieldFlags.ReadOnlyUI;
+        Definition.Table.Fields.Get("Remarks").SetLargeMemo();
         SelectDef Select = Definition.SelectList.Add("Default",
-            $"select Id, UserName, FullName, UserLevelId, IsActive from {Schema.Name} order by UserName");
+            $"select Id, UserName, FullName, UserLevelId as UserLevel, IsActive from {Schema.Name} order by UserName");
+        Select.ColumnTypes["IsActive"] = DataColumnType.Boolean;
         Select.AddFilter("UserName");
         Select.AddFilter("FullName");
         DataRegistry.Modules.Add(Definition);
@@ -114,5 +131,5 @@ static public class SystemDefs
     /// Registers the system number series module.
     /// </summary>
     static public ModuleDef RegisterNumberSeriesModule(string ConnectionName = null)
-        => RegisterSingleTableModule(SystemSchemaVersion1.CreateNumberSeriesTable(), "SysNumberSeries", "SYS_NUMBER_SERIES", "Code", ConnectionName);
+        => RegisterSingleTableModule(SystemSchemaVersion1.CreateNumberSeriesTable(), "SysNumberSeries", "Number Series", "Code", ConnectionName);
 }

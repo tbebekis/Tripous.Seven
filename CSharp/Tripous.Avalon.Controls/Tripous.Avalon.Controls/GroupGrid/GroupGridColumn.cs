@@ -16,6 +16,19 @@ public class GroupGridColumn
     {
     }
 
+    /// <summary>
+    /// Gets the source member used by the data view adapter.
+    /// </summary>
+    public virtual string SourceMember => Name;
+    /// <summary>
+    /// Projects a source value for display, editing and filtering.
+    /// </summary>
+    public virtual object GetDisplayValue(object Value) => Value;
+    /// <summary>
+    /// Combines an edited value with the underlying source value.
+    /// </summary>
+    public virtual object GetSourceValue(object Value, object CurrentValue) => Value;
+
     // ● public methods
     /// <summary>
     /// Formats a value for display.

@@ -15,7 +15,7 @@ public class GroupGridDataViewDataAdapter: IGroupGridDataAdapter, IDisposable
     // ● private methods
     DataColumn FindColumn(GroupGridColumn Column)
     {
-        string Name = Column == null ? string.Empty : Column.Name;
+        string Name = Column == null ? string.Empty : Column.SourceMember;
         return string.IsNullOrWhiteSpace(Name) || fView.Table == null || !fView.Table.Columns.Contains(Name)
             ? null
             : fView.Table.Columns[Name];
@@ -118,7 +118,7 @@ public class GroupGridDataViewDataAdapter: IGroupGridDataAdapter, IDisposable
         try
         {
             object Result = RowView[DataColumn.ColumnName];
-            return Result == DBNull.Value ? null : Result;
+            return Result == DBNull.Value ? null : Column.GetDisplayValue(Result);
         }
         catch (RowNotInTableException)
         {
@@ -136,7 +136,7 @@ public class GroupGridDataViewDataAdapter: IGroupGridDataAdapter, IDisposable
         try
         {
             object OldValue = RowView[DataColumn.ColumnName];
-            object ParsedValue = ConvertValue(Column.ParseValue(Value), DataColumn);
+            object ParsedValue = ConvertValue(Column.GetSourceValue(Column.ParseValue(Value), OldValue), DataColumn);
             if (Equals(OldValue, ParsedValue))
                 return;
 

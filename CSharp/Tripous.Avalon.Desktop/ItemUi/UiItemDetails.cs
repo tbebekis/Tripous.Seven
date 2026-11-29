@@ -332,6 +332,9 @@ static public class UiItemDetails
                 return LocatorColumns;
         }
 
+        if (Field.IsDateTime && Field.DateTimeDisplayMode != DateTimeDisplayMode.Default)
+            return GroupGridBinder.CreateDatePartColumns(Field);
+
         return [CreateDetailGridColumn(Field)];
     }
     /// <summary>
@@ -347,21 +350,24 @@ static public class UiItemDetails
         if (locatorDef != null)
         {
             LocatorMapPlan MapPlan = new LocatorMapper().CreatePlan(locatorDef, Field.TableDef, Field);
+            TableDef Join = Field.TableDef.FindJoinTableByMasterKeyField(Field.Name);
+            HashSet<string> VisibleFields = new(locatorDef.GetListVisibleFields(), StringComparer.OrdinalIgnoreCase);
             foreach (LocatorMapItem Item in MapPlan.Items)
             {
-                if (Item.SourceField.IsSameText(locatorDef.KeyField))
+                if (Item.SourceField.IsSameText(locatorDef.KeyField) || !VisibleFields.Contains(Item.SourceField))
                     continue;
 
                 LocatorFieldDef LocatorField = locatorDef.Fields.Find(Item.SourceField);
-                FieldDef TargetField = Field.TableDef.Fields.FirstOrDefault(x => x.Alias.IsSameText(Item.TargetField) || x.Name.IsSameText(Item.TargetField));
-                if (LocatorField == null || TargetField == null)
+                FieldDef TargetField = Field.TableDef.Fields.FirstOrDefault(x => x.Alias.IsSameText(Item.TargetField) || x.Name.IsSameText(Item.TargetField))
+                    ?? Join?.Fields.FirstOrDefault(x => x.Name.IsSameText(Item.SourceField) || x.Alias.IsSameText(Item.SourceField));
+                if (LocatorField == null || TargetField == null || !UiItemPage.IsDetailGridField(TargetField))
                     continue;
                 if (TargetField.IsLookup)
                     continue;
                 if (!string.IsNullOrWhiteSpace(TargetField.SnapshotOf) && Field.TableDef.Fields.Any(x => x.IsLookup && FindLookupDisplaySnapshotField(Field.TableDef, x) == TargetField))
                     continue;
 
-                Result.Add(GroupGridBinder.CreateLocatorColumn2(TargetField.Alias, TargetField.Title, Field, LocatorField, locatorDef, MapPlan));
+                Result.Add(GroupGridBinder.CreateLocatorColumn2(Item.TargetField, TargetField.Title, Field, LocatorField, locatorDef, MapPlan));
             }
             return Result;
         }

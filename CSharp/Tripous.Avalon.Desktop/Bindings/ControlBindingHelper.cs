@@ -208,18 +208,10 @@ static public class ControlBindingHelper
         Binding.IsRefreshing = true;
         try
         {
-          object V = GetValue(RowProvider, Binding.FieldName);
-          bool Value = false;
-
-          if (!Sys.IsNull(V))
-          {
-              if (V is bool B)
-                  Value = B;
-              else if (Binding.FieldDef != null && Binding.FieldDef.Flags.HasFlag(FieldFlags.Boolean))
-                  Value = Convert.ToInt32(V) != 0;
-          }
-          
-          Box.IsChecked = Value;
+            object Value = GetValue(RowProvider, Binding.FieldName);
+            Box.IsChecked = Value is bool Checked
+                ? Checked
+                : Binding.FieldDef?.IsBoolean == true && !Sys.IsNull(Value) && Convert.ToInt32(Value) != 0;
         }
         finally
         {
@@ -238,7 +230,11 @@ static public class ControlBindingHelper
         if (RowProvider == null || Binding == null)
             return;
 
-        if (Binding.Control is TextBox)
+        if (Binding.RefreshAction != null)
+        {
+            Binding.RefreshAction();
+        }
+        else if (Binding.Control is TextBox)
         {
             RefreshTextBox(RowProvider, Binding);
         }
@@ -308,7 +304,7 @@ static public class ControlBindingHelper
 
         EventHandler<TextChangedEventArgs> TextChangedHandler = (Sender, Args) =>
         {
-            if (Result.IsRefreshing)
+            if (Result.IsRefreshing || Box.IsReadOnly)
                 return;
 
             SetValue(RowProvider, FieldName, Box.Text);
@@ -513,6 +509,169 @@ static public class ControlBindingHelper
         return Result;
     }
     
+    /// <summary>
+    /// Binds a single date-time input using the configured date-time format.
+    /// </summary>
+    static internal ControlBinding BindDateTime(IRowProvider RowProvider, FieldDef Field, DataColumn Column)
+    {
+        string Format = string.IsNullOrWhiteSpace(Field.EditFormat) ? Sys.Settings.DateTimeFormat : Field.EditFormat;
+        TextBox Box = new() { PlaceholderText = Format };
+        ControlBinding Result = new() { Control = Box, FieldName = Field.Name, DataColumn = Column, FieldDef = Field };
+        Result.RefreshAction = () =>
+        {
+            DateTime? Value = GetValue(RowProvider, Field.Name) as DateTime?;
+            string Text = Value?.ToString(Format, CultureInfo.CurrentCulture) ?? string.Empty;
+            Result.IsRefreshing = true;
+            try
+            {
+                if (Box.Text != Text)
+                    Box.Text = Text;
+            }
+            finally
+            {
+                Result.IsRefreshing = false;
+            }
+        };
+        EventHandler<AvaloniaPropertyChangedEventArgs> TextChanged = (_, Args) =>
+        {
+            if (Args.Property != TextBox.TextProperty || Result.IsRefreshing || Box.IsReadOnly || RowProvider.CurrentRow == null)
+                return;
+
+            DateTime? Current = GetValue(RowProvider, Field.Name) as DateTime?;
+            if (Box.Text == Current?.ToString(Format, CultureInfo.CurrentCulture))
+                return;
+
+            if (DateTime.TryParseExact(Box.Text, Format, CultureInfo.CurrentCulture, DateTimeStyles.AllowWhiteSpaces, out DateTime Value))
+                SetValue(RowProvider, Field.Name, Value);
+            else if (string.IsNullOrWhiteSpace(Box.Text) && Field.IsNullable)
+                SetValue(RowProvider, Field.Name, null);
+        };
+        EventHandler<RoutedEventArgs> LostFocus = (_, _) => Result.RefreshAction();
+        Box.PropertyChanged += TextChanged;
+        Box.LostFocus += LostFocus;
+        Result.DisposeAction = () =>
+        {
+            Box.PropertyChanged -= TextChanged;
+            Box.LostFocus -= LostFocus;
+        };
+        Result.RefreshAction();
+        return Result;
+    }
+    /// <summary>
+    /// Binds a date picker and a time text box to the same field and combines their values before writing.
+    /// </summary>
+    static internal ControlBinding BindDateParts(IRowProvider RowProvider, FieldDef Field, DataColumn Column, bool IsReadOnly)
+    {
+        DateTimeDisplayMode Mode = Field.DateTimeDisplayMode;
+        CalendarDatePicker DateBox = new() { CustomDateFormatString = Sys.Settings.DateFormat, SelectedDateFormat = CalendarDatePickerFormat.Custom };
+        TextBox TimeBox = new() { PlaceholderText = "HH:mm", MinWidth = 90 };
+        TextBlock TimeError = new() { Classes = { "ErrorText" }, IsVisible = false };
+        StackPanel TimePanel = new() { Spacing = 2 };
+        TimePanel.Children.Add(TimeBox);
+        TimePanel.Children.Add(TimeError);
+        StackPanel Panel = new() { Orientation = Orientation.Horizontal, Spacing = 8, IsEnabled = !IsReadOnly };
+        if (Mode != DateTimeDisplayMode.TimeOnly)
+            Panel.Children.Add(DateBox);
+        if (Mode != DateTimeDisplayMode.DateOnly)
+            Panel.Children.Add(TimePanel);
+
+        ControlBinding Result = new() { Control = Panel, FieldName = Field.Name, FieldDef = Field, DataColumn = Column };
+        DataRow DisplayedRow = RowProvider.CurrentRow;
+        void ApplyValue(bool TimeChanged, bool CommitEmpty = false)
+        {
+            if (Result.IsRefreshing || IsReadOnly || !Panel.IsEnabled || RowProvider.CurrentRow == null || !ReferenceEquals(DisplayedRow, RowProvider.CurrentRow))
+                return;
+
+            DateTime? Current = GetValue(RowProvider, Field.Name) as DateTime?;
+            DateTime? SelectedDate = DateBox.SelectedDate;
+            TimeSpan? SelectedTime = null;
+            if (Mode != DateTimeDisplayMode.DateOnly)
+            {
+                string Text = TimeBox.Text?.Trim();
+                if (!string.IsNullOrEmpty(Text))
+                {
+                    if (!TimeOnly.TryParseExact(Text, ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out TimeOnly Time))
+                    {
+                        TimeError.Text = Texts.L("Enter a time in HH:mm or HH:mm:ss format.");
+                        TimeError.IsVisible = true;
+                        return;
+                    }
+                    SelectedTime = !TimeChanged && Current.HasValue && Text == Current.Value.ToString("HH:mm", CultureInfo.InvariantCulture)
+                        ? Current.Value.TimeOfDay
+                        : Time.ToTimeSpan();
+                }
+                else if (TimeChanged && !CommitEmpty)
+                {
+                    TimeError.IsVisible = false;
+                    return;
+                }
+                TimeError.IsVisible = false;
+            }
+            DateTime? Value = Mode switch
+            {
+                DateTimeDisplayMode.DateOnly => SelectedDate?.Date,
+                DateTimeDisplayMode.TimeOnly => SelectedTime.HasValue ? new DateTime(2000, 1, 1).Add(SelectedTime.Value) : null,
+                _ when SelectedDate.HasValue && SelectedTime.HasValue => DateTime.SpecifyKind(SelectedDate.Value.Date.Add(SelectedTime.Value), Current?.Kind ?? DateTimeKind.Unspecified),
+                _ => null,
+            };
+            if (Value.HasValue || Field.IsNullable)
+                SetValue(RowProvider, Field.Name, Value);
+            else if (Current.HasValue && TimeChanged)
+            {
+                TimeError.Text = Texts.L("Enter a time.");
+                TimeError.IsVisible = true;
+            }
+            else if (Current.HasValue)
+                Result.RefreshAction();
+        }
+
+        Result.RefreshAction = () =>
+        {
+            DateTime? Value = GetValue(RowProvider, Field.Name) as DateTime?;
+            Result.IsRefreshing = true;
+            try
+            {
+                bool RowChanged = !ReferenceEquals(DisplayedRow, RowProvider.CurrentRow);
+                DisplayedRow = RowProvider.CurrentRow;
+                DateBox.SelectedDate = Value?.Date;
+                if (RowChanged || !TimeBox.IsFocused && !TimeError.IsVisible)
+                {
+                    TimeBox.Text = Value?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? string.Empty;
+                    TimeError.IsVisible = false;
+                }
+            }
+            finally
+            {
+                Result.IsRefreshing = false;
+            }
+        };
+        EventHandler<AvaloniaPropertyChangedEventArgs> DateChanged = (_, Args) =>
+        {
+            if (Args.Property == CalendarDatePicker.SelectedDateProperty)
+                ApplyValue(false);
+        };
+        EventHandler<AvaloniaPropertyChangedEventArgs> TimeChanged = (_, Args) =>
+        {
+            if (Args.Property == TextBox.TextProperty)
+                ApplyValue(true);
+        };
+        EventHandler<RoutedEventArgs> TimeLostFocus = (_, _) =>
+        {
+            if (string.IsNullOrWhiteSpace(TimeBox.Text))
+                ApplyValue(true, CommitEmpty: true);
+        };
+        DateBox.PropertyChanged += DateChanged;
+        TimeBox.PropertyChanged += TimeChanged;
+        TimeBox.LostFocus += TimeLostFocus;
+        Result.DisposeAction = () =>
+        {
+            DateBox.PropertyChanged -= DateChanged;
+            TimeBox.PropertyChanged -= TimeChanged;
+            TimeBox.LostFocus -= TimeLostFocus;
+        };
+        Result.RefreshAction();
+        return Result;
+    }
     /// <summary>
     /// Binds a combo box to a row field.
     /// </summary>

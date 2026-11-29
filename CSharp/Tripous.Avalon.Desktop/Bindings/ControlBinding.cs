@@ -26,4 +26,8 @@ public class ControlBinding: TripousBinding
     /// The control of this binding
     /// </summary>
     public Control Control { get; set; }
+    /// <summary>
+    /// Refreshes an editor that manages its own controls.
+    /// </summary>
+    internal Action RefreshAction { get; set; }
 }

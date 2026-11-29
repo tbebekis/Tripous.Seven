@@ -93,14 +93,14 @@ static public class GroupGridBinder
     }
     static string GetDateAwareFormat(FieldDef FieldDef)
     {
-        string Format = FieldDef.DisplayFormat;
-        if (!FieldDef.DataType.IsDateTime())
-            return Format;
-        if (FieldDef.Name.EndsWithText("Date"))
-            return Sys.Settings.DateFormat;
-        if (FieldDef.Name.EndsWithText("DateTime") || FieldDef.Name.EndsWithText("DT"))
-            return Sys.Settings.DateTimeFormat;
-        return Format;
+        if (!string.IsNullOrWhiteSpace(FieldDef.DisplayFormat))
+            return FieldDef.DisplayFormat;
+        return FieldDef.DataType switch
+        {
+            DataFieldType.Date => Sys.Settings.DateFormat,
+            DataFieldType.DateTime => Sys.Settings.DateTimeFormat,
+            _ => null,
+        };
     }
 
     // ● public
@@ -111,8 +111,9 @@ static public class GroupGridBinder
     /// <param name="Grid">The group grid.</param>
     /// <param name="DataView">The data view.</param>
     /// <param name="GoToFirst">True to select the first row.</param>
+    /// <param name="TableDef">The optional table definition containing field presentation settings.</param>
     /// <returns>The created group grid columns.</returns>
-    static public List<GroupGridColumn> BindGrid(SelectDef SelectDef, GroupGrid Grid, DataView DataView, bool GoToFirst = true)
+    static public List<GroupGridColumn> BindGrid(SelectDef SelectDef, GroupGrid Grid, DataView DataView, bool GoToFirst = true, TableDef TableDef = null)
     {
         Grid.AutoGenerateColumns = false;
         Grid.ItemsSource = null;
@@ -132,7 +133,7 @@ static public class GroupGridBinder
             }
         }
 
-        List<GroupGridColumn> Result = CreateColumns(Grid, DataColumns);
+        List<GroupGridColumn> Result = CreateColumns(Grid, DataColumns, TableDef);
         Grid.ItemsSource = DataView;
         Grid.BestFitColumns();
 
@@ -180,13 +181,20 @@ static public class GroupGridBinder
     /// </summary>
     /// <param name="Grid">The group grid.</param>
     /// <param name="DataColumns">The data columns.</param>
+    /// <param name="TableDef">The optional table definition containing field presentation settings.</param>
     /// <returns>The created group grid columns.</returns>
-    static public List<GroupGridColumn> CreateColumns(GroupGrid Grid, DataColumn[] DataColumns)
+    static public List<GroupGridColumn> CreateColumns(GroupGrid Grid, DataColumn[] DataColumns, TableDef TableDef = null)
     {
         List<GroupGridColumn> Result = [];
 
         foreach (DataColumn Column in DataColumns)
-            Result.Add(CreateGridColumn(Column, Format: Column.DataType.GetDefaultFormat(), Alignment: Column.DataType.GetTextAlignment(), IsReadOnly: Column.ReadOnly));
+        {
+            FieldDef Field = TableDef?.FindField(Column.ColumnName);
+            if (Field?.IsDateTime == true && Field.DateTimeDisplayMode != DateTimeDisplayMode.Default)
+                Result.AddRange(CreateDatePartColumns(Field, IsReadOnly: true));
+            else
+                Result.Add(CreateGridColumn(Column, Format: Column.DataType.GetDefaultFormat(), Alignment: Column.DataType.GetTextAlignment(), IsReadOnly: Column.ReadOnly));
+        }
 
         foreach (GroupGridColumn Column in Result)
             Grid.Columns.Add(Column);
@@ -265,6 +273,42 @@ static public class GroupGridBinder
             FieldDef.IsReadOnly || FieldDef.IsReadOnlyUI);
 
         Result.Tag = new GroupGridColumnBinding(Result, FieldDef);
+        return Result;
+    }
+    /// <summary>
+    /// Creates date and time columns backed by a single DateTime field.
+    /// </summary>
+    static internal List<GroupGridColumn> CreateDatePartColumns(FieldDef Field, bool IsReadOnly = false)
+    {
+        DateTimeDisplayMode Mode = Field.DateTimeDisplayMode;
+        bool Split = Mode == DateTimeDisplayMode.SeparateDateAndTime;
+        IsReadOnly = IsReadOnly || Field.IsReadOnly || Field.IsReadOnlyUI;
+        List<GroupGridColumn> Result = [];
+        if (Mode != DateTimeDisplayMode.TimeOnly)
+        {
+            GroupGridColumn Date = new GroupGridDatePartColumn(Field.Name, Split)
+            {
+                Name = Field.Name,
+                Header = Split ? Texts.L("Date") : Field.Title,
+                DisplayFormat = Sys.Settings.DateFormat,
+                IsReadOnly = IsReadOnly,
+            };
+            Date.Tag = new GroupGridColumnBinding(Date, Field);
+            Result.Add(Date);
+        }
+        if (Mode != DateTimeDisplayMode.DateOnly)
+        {
+            GroupGridColumn Time = new GroupGridTimePartColumn(Field.Name, Split)
+            {
+                Name = Split ? Field.Name + "_Time" : Field.Name,
+                Header = Split ? Texts.L("Time") : Field.Title,
+                ValueType = typeof(TimeSpan),
+                DisplayFormat = @"hh\:mm",
+                IsReadOnly = IsReadOnly,
+            };
+            Time.Tag = new GroupGridColumnBinding(Time, Field);
+            Result.Add(Time);
+        }
         return Result;
     }
     /// <summary>

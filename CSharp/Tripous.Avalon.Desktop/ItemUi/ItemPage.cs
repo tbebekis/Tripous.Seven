@@ -553,12 +553,25 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
    
             Result = Box;
         }
-        else if (Field.IsDateTime && (Field.IsReadOnly || Field.IsReadOnlyUI || DataColumn?.ReadOnly == true))
+        else if (Field.IsDateTime && Field.DateTimeDisplayMode != DateTimeDisplayMode.Default)
+        {
+            bool IsReadOnly = DataForm.IsReadOnlyForm || Field.IsReadOnly || Field.IsReadOnlyUI || DataColumn?.ReadOnly == true;
+            ControlBinding Binding = ControlBindingHelper.BindDateParts(Binder.RowProvider, Field, DataColumn, IsReadOnly);
+            Binder.Bindings.Add(Binding);
+            Result = Binding.Control;
+        }
+        else if (Field.IsDateTime && (DataForm.IsReadOnlyForm || Field.IsReadOnly || Field.IsReadOnlyUI || DataColumn?.ReadOnly == true))
         {
             TextBox Box = new() { Classes = { "ReadOnlyDate" } };
             Binder.Bind(Box, Field.Name, DataColumn, Field);
             Box.IsReadOnly = true;
             Result = Box;
+        }
+        else if (Field.DataType == DataFieldType.DateTime)
+        {
+            ControlBinding Binding = ControlBindingHelper.BindDateTime(Binder.RowProvider, Field, DataColumn);
+            Binder.Bindings.Add(Binding);
+            Result = Binding.Control;
         }
         else if (Field.IsDateTime)
         {
@@ -783,6 +796,35 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
         }
     }
     /// <summary>
+    /// Returns the text of the current item's FactBox tabs and the tables available in the Data tab.
+    /// </summary>
+    public virtual string GetFactBoxText()
+    {
+        if (fFactBoxTabs == null)
+            return string.Empty;
+
+        StringBuilder Text = new();
+        foreach (TabItem Tab in fFactBoxTabs.Items.OfType<TabItem>())
+        {
+            if (!Tab.IsVisible || Tab.Content is not Control Content)
+                continue;
+
+            if (Content is ItemFactBoxControl FactBox)
+            {
+                string Section = FactBox.GetClipboardText();
+                if (!string.IsNullOrWhiteSpace(Section))
+                    Text.AppendLine(Convert.ToString(Tab.Header)).AppendLine(Section).AppendLine();
+            }
+            else if (Equals(Tab.Header, "Data") && fDataFactBoxGrid != null && CanShowDataFactBox())
+            {
+                Text.AppendLine("Data");
+                foreach (MemTable Table in GetDataFactBoxTables())
+                    Text.AppendLine(Table.TableName).AppendLine(FactBoxText.FormatTable(Table)).AppendLine();
+            }
+        }
+        return Text.ToString().TrimEnd();
+    }
+    /// <summary>
     /// Toggles the FactBox pane.
     /// </summary>
     public virtual void ToggleFactBoxPane()
@@ -861,6 +903,9 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
             Context.ParentControl = Root;
             UiItemPage.CreateTabbedTopLayout(Context);
         }
+
+        if (DataForm.IsReadOnlyForm)
+            SetReadOnly(true);
 
         IsBindingDone = true;
     }
