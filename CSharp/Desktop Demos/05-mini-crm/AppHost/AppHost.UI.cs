@@ -13,4 +13,9 @@ static public partial class AppHost
     {
         SideBarHandler.ShowAppForm(CommandTreeViewForm.CreateFormContext(fMenuCommands, CanExecute, ExecuteAsync));
     }
+    /// <summary>
+    /// Connects the toolbar theme selector to the signed-in user's preferences.
+    /// </summary>
+    static public void InitializeThemeSelector(ComboBox Selector)
+        => Ui.InitializeConfiguredThemeSelector(Selector, fCommandContext);
 }

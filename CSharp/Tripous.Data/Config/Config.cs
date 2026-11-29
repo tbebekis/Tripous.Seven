@@ -63,6 +63,46 @@ static public class Config
             null, CreateParams(Definition, Scope, OwnerKey)) as string;
     }
 
+    /// <summary>
+    /// Persists a configuration value after the caller has checked scope and access.
+    /// </summary>
+    static void SaveValue(ConfigPropertyDef Definition, string Value, ConfigScope Scope, string OwnerKey, string UserId, SqlStore Store)
+    {
+        Store ??= SqlStores.CreateDefaultSqlStore();
+        string Table = DbConfig.SysConfigTableName;
+        string CompanyTable = DbConfig.SysCompanyTableName;
+        DataTableDef.ValidateIdentifier(Table);
+        DataTableDef.ValidateIdentifier(CompanyTable);
+        bool IsLongText = Definition.Kind is ConfigValueKind.Memo or ConfigValueKind.Object;
+        if (!IsLongText && Value?.Length > 512)
+            throw new ArgumentException("A scalar configuration value cannot exceed 512 characters.", nameof(Value));
+        if (string.IsNullOrEmpty(Value))
+            Value = null;
+
+        Store.ExecSql(Transaction =>
+        {
+            if (Scope == ConfigScope.Company && Store.SelectResult(Transaction, $"SELECT Id FROM {CompanyTable} WHERE Id = :Id",
+                null, new SqlParams().Add("Id", OwnerKey)) == null)
+                throw new KeyNotFoundException($"Company '{OwnerKey}' was not found.");
+
+            SqlParams Params = CreateParams(Definition, Scope, OwnerKey);
+            const string Where = "ScopeId = :ScopeId AND OwnerKey = :OwnerKey AND Name = :Name";
+            object Id = Store.SelectResult(Transaction, $"SELECT Id FROM {Table} WHERE {Where}", null, Params);
+            Params.Add("Value", IsLongText ? null : Value).Add("TextValue", IsLongText ? Value : null)
+                .Add("ModifiedAt", DateTime.UtcNow).Add("ModifiedBy", UserId);
+            if (Id == null)
+            {
+                Params.Add("Id", Guid.NewGuid().ToString("D").ToUpperInvariant());
+                Store.ExecSql(Transaction, $"INSERT INTO {Table} (Id, ScopeId, OwnerKey, Name, Value, TextValue, ModifiedAt, ModifiedBy) VALUES (:Id, :ScopeId, :OwnerKey, :Name, :Value, :TextValue, :ModifiedAt, :ModifiedBy)", Params);
+            }
+            else
+            {
+                Store.ExecSql(Transaction, $"UPDATE {Table} SET Value = :Value, TextValue = :TextValue, ModifiedAt = :ModifiedAt, ModifiedBy = :ModifiedBy WHERE {Where}", Params);
+            }
+        });
+        Definition.ApplyValueFunc?.Invoke(Definition, Value);
+    }
+
     // ● static public
     /// <summary>
     /// Reads the first configured value in user, company or system scope, then falls back to the definition default.
@@ -125,38 +165,20 @@ static public class Config
         if (Scope != ConfigScope.User && !Context.CurrentUser.IsAdmin && !Context.CurrentUser.IsGod)
             throw new UnauthorizedAccessException("Administrator access is required for company and system settings.");
 
-        Store ??= SqlStores.CreateDefaultSqlStore();
-        string Table = DbConfig.SysConfigTableName;
-        string CompanyTable = DbConfig.SysCompanyTableName;
-        DataTableDef.ValidateIdentifier(Table);
-        DataTableDef.ValidateIdentifier(CompanyTable);
-        bool IsLongText = Definition.Kind is ConfigValueKind.Memo or ConfigValueKind.Object;
-        if (!IsLongText && Value?.Length > 512)
-            throw new ArgumentException("A scalar configuration value cannot exceed 512 characters.", nameof(Value));
-        if (string.IsNullOrEmpty(Value))
-            Value = null;
-
-        Store.ExecSql(Transaction =>
-        {
-            if (Scope == ConfigScope.Company && Store.SelectResult(Transaction, $"SELECT Id FROM {CompanyTable} WHERE Id = :Id",
-                null, new SqlParams().Add("Id", OwnerKey)) == null)
-                throw new KeyNotFoundException($"Company '{OwnerKey}' was not found.");
-
-            SqlParams Params = CreateParams(Definition, Scope, OwnerKey);
-            const string Where = "ScopeId = :ScopeId AND OwnerKey = :OwnerKey AND Name = :Name";
-            object Id = Store.SelectResult(Transaction, $"SELECT Id FROM {Table} WHERE {Where}", null, Params);
-            Params.Add("Value", IsLongText ? null : Value).Add("TextValue", IsLongText ? Value : null)
-                .Add("ModifiedAt", DateTime.UtcNow).Add("ModifiedBy", Context.CurrentUser.Id);
-            if (Id == null)
-            {
-                Params.Add("Id", Guid.NewGuid().ToString("D").ToUpperInvariant());
-                Store.ExecSql(Transaction, $"INSERT INTO {Table} (Id, ScopeId, OwnerKey, Name, Value, TextValue, ModifiedAt, ModifiedBy) VALUES (:Id, :ScopeId, :OwnerKey, :Name, :Value, :TextValue, :ModifiedAt, :ModifiedBy)", Params);
-            }
-            else
-            {
-                Store.ExecSql(Transaction, $"UPDATE {Table} SET Value = :Value, TextValue = :TextValue, ModifiedAt = :ModifiedAt, ModifiedBy = :ModifiedBy WHERE {Where}", Params);
-            }
-        });
-        Definition.ApplyValueFunc?.Invoke(Definition, Value);
+        SaveValue(Definition, Value, Scope, OwnerKey, Context.CurrentUser.Id, Store);
     }
+    /// <summary>
+    /// Saves an application setting in system scope without a user audit ID.
+    /// Hosts without application accounts must explicitly choose this entry point.
+    /// The setting must allow system scope and access without a user.
+    /// </summary>
+    static public void SetApplicationValue(string Name, string Value, SqlStore Store = null)
+    {
+        ConfigPropertyDef Definition = GetDefinition(Name, null);
+        if (!Definition.SupportsScope(ConfigScope.System))
+            throw new InvalidOperationException($"Configuration property '{Name}' does not support system scope.");
+
+        SaveValue(Definition, Value, ConfigScope.System, SystemOwnerKey, null, Store);
+    }
+
 }

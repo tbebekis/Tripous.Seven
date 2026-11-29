@@ -62,14 +62,7 @@ public partial class MainWindow : Window
         fToolBar = new();
         fToolBar.Panel = pnlToolBar;
         fToolBar.AddRange(AppHost.ToolBarCommands, AppHost.CanExecute, AppHost.ExecuteAsync);
-        Ui.SupportedThemes = [Ui.SDefaultTheme, Ui.SLightTheme, Ui.SDarkTheme];
-        cboTheme.ItemsSource = Ui.SupportedThemes;
-        cboTheme.SelectedIndex = 0;
-        cboTheme.SelectionChanged += (_, _) =>
-        {
-            if (cboTheme.SelectedItem is string Theme)
-                Ui.ApplyTheme(Theme);
-        };
+        AppHost.InitializeThemeSelector(cboTheme);
     }
     /// <summary>
     /// Updates the status bar.

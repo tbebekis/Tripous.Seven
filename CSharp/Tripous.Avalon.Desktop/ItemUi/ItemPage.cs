@@ -553,6 +553,13 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
    
             Result = Box;
         }
+        else if (Field.IsDateTime && (Field.IsReadOnly || Field.IsReadOnlyUI || DataColumn?.ReadOnly == true))
+        {
+            TextBox Box = new() { Classes = { "ReadOnlyDate" } };
+            Binder.Bind(Box, Field.Name, DataColumn, Field);
+            Box.IsReadOnly = true;
+            Result = Box;
+        }
         else if (Field.IsDateTime)
         {
             CalendarDatePicker Box = new()

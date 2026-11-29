@@ -11,3 +11,28 @@ dotnet run --project "Desktop Demos/04-password-manager"
 ```
 
 The SQLite file and `DbConnections.json` are stored in the application’s own directory under the current user’s application data.
+
+The theme selector saves `Ui.Theme` in the System scope of `SYS_CONFIG`. A new profile starts in Dark. The language setting `Ui.Language` accepts a culture code such as `en-US` or `el-GR`.
+
+## Vault startup and locking
+
+The maximized `StartupMainWindow` owns the dialogs until the vault is unlocked. The host hides it while the main window is open and shows it again when the vault is locked. The host prepares SQLite, applies the System Schema and vault schema, and registers the data and desktop descriptors. A fresh vault asks for a master password. Later runs show the unlock dialog. The **Lock** command clears the in-memory key and returns to the unlock dialog.
+
+The demo derives the encryption key using PBKDF2. The salt, verifier and the iteration count used for the vault are stored in `DbIni`. The plaintext master password is never stored. The password rules are in [VaultService.cs](Services/VaultService.cs), including the configurable minimum length.
+
+## Tables, forms and settings
+
+- [SchemaVersion1.cs](Data/Registry/SchemaVersion1.cs) registers `Category` and `Credential` and seeds Personal, Work and Finance. The credential form uses a category lookup.
+- [RegistryVersion1.cs](Data/Registry/RegistryVersion1.cs) describes the credential editors and the list filters for title, user name, URL, category and update date. Application Settings exposes the configurable password policy and the option to open the credentials list at startup.
+- [CredentialDataModule.cs](Data/DataModules/CredentialDataModule.cs) owns the field encryption lifecycle. Password and Notes are encrypted with AES-GCM for storage and decrypted when a record is loaded for editing. Other columns such as Title and URL and the SQLite file itself are readable.
+- [CredentialTransferService.cs](Services/CredentialTransferService.cs) exports stored ciphertext and category data to `credential-export.json`. Import replaces the existing rows after confirmation and uses one transaction. The export does not carry the master key or vault parameters. Use it with the same vault and treat the file as sensitive because it includes unencrypted metadata.
+
+This demo runs without application accounts. **Application Settings** offers only **System** scope and saves values for the local application.
+
+## Try it
+
+1. Create a disposable vault and add a fake credential with a password and notes. Reopen it and check that the fields are readable after unlock.
+2. Lock the vault, try an incorrect password and then unlock with the original. Confirm that the original credential is available again.
+3. Export the disposable entries. Inspect the JSON for ciphertext in Password and Notes. Use Import with the same vault to exercise the replacement flow.
+
+Continue with [Mini CRM](../05-mini-crm/ReadMe.md) for first-run database selection, users and related forms.

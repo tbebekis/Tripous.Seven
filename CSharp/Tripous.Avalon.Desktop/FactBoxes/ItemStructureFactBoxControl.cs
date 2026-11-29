@@ -34,6 +34,7 @@ public class ItemStructureFactBoxControl: ItemFactBoxControl
         return new SelectableTextBlock
         {
             Text = Text ?? string.Empty,
+            Classes = { "FactBoxText" },
             FontWeight = IsBold ? FontWeight.SemiBold : FontWeight.Normal,
             TextWrapping = TextWrapping.Wrap
         };
@@ -51,12 +52,16 @@ public class ItemStructureFactBoxControl: ItemFactBoxControl
             HorizontalAlignment = HorizontalAlignment.Stretch,
             ColumnDefinitions =
             {
-                new ColumnDefinition(GridLength.Auto),
+                new ColumnDefinition(GridLength.Auto) { SharedSizeGroup = "FactBoxLabel" },
                 new ColumnDefinition(new GridLength(1, GridUnitType.Star))
             }
         };
 
-        SelectableTextBlock Key = CreateText(Name, true);
+        string Label = Name?.TrimEnd() ?? string.Empty;
+        if (Label.Length > 0 && !Label.EndsWith(':'))
+            Label += ":";
+
+        SelectableTextBlock Key = CreateText(Label, true);
         Key.Margin = new Thickness(0, 0, 8, 0);
         Grid.SetColumn(Key, 0);
         Result.Children.Add(Key);
@@ -136,6 +141,7 @@ public class ItemStructureFactBoxControl: ItemFactBoxControl
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
 
+        Grid.SetIsSharedSizeScope(Result, true);
         Result.Children.Add(CreateRow("Alias", Table.Alias));
         Result.Children.Add(CreateRow("Master", Table.MasterName));
         Result.Children.Add(CreateRow("Details", string.Join(", ", Table.DetailNames)));
@@ -169,6 +175,7 @@ public class ItemStructureFactBoxControl: ItemFactBoxControl
             Child = new TextBlock
             {
                 Text = Text ?? string.Empty,
+                Classes = { "FactBoxText" },
                 TextWrapping = TextWrapping.Wrap
             }
         };
@@ -278,6 +285,7 @@ public class ItemStructureFactBoxControl: ItemFactBoxControl
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
 
+        Grid.SetIsSharedSizeScope(Panel, true);
         if (Data is DataModuleStructureFactBoxData Structure)
         {
             Panel.Children.Add(CreateRow("Module", $"{Structure.ModuleTitle} ({Structure.ModuleName})"));

@@ -1,4 +1,3 @@
-using Avalonia.Interactivity;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Tripous.Avalon.Desktop;
@@ -10,18 +9,6 @@ namespace HelloTripous;
 /// </summary>
 public partial class AboutDialog : DialogWindow
 {
-    // ● private
-    /// <summary>
-    /// Handles the Close button click.
-    /// </summary>
-    /// <param name="Sender">The event sender.</param>
-    /// <param name="Args">The event arguments.</param>
-    private void Close_Click(object Sender, RoutedEventArgs Args)
-    {
-        // ● Close the dialog through the Tripous.Avalon.Desktop modal result.
-        ModalResult = ModalResult.Ok;
-    }
-
     // ● protected
     /// <summary>
     /// Handles the window opened event.
@@ -42,5 +29,6 @@ public partial class AboutDialog : DialogWindow
     public AboutDialog()
     {
         InitializeComponent();
+        btnClose.Click += (_, _) => ModalResult = ModalResult.Ok;
     }
 }

@@ -31,6 +31,23 @@ static public partial class Ui
         return ThemeVariant.Default;
     }
 
+    /// <summary>
+    /// Applies the configured UI culture or falls back to the system UI culture.
+    /// </summary>
+    static void ApplyLocalLanguage(string Language)
+    {
+        try
+        {
+            CultureInfo.CurrentUICulture = string.IsNullOrWhiteSpace(Language)
+                ? CultureInfo.InstalledUICulture
+                : CultureInfo.GetCultureInfo(Language.Trim());
+        }
+        catch (CultureNotFoundException)
+        {
+            Sys.UiLog($"The configured language '{Language}' is not a recognized culture.");
+        }
+    }
+
     // ● construction
     /// <summary>
     /// Static constructor
@@ -480,10 +497,38 @@ static public partial class Ui
     /// <param name="ThemeName">The theme name.</param>
     static public void ApplyTheme(string ThemeName)
     {
-        if (Application.Current != null)
-            Application.Current.RequestedThemeVariant = GetThemeVariant(ThemeName);
+        Application App = Application.Current;
+        if (App == null)
+            return;
+
+        string Name = NormalizeThemeName(ThemeName);
+        ResourceDictionary Palette = CreateThemePalette(Name);
+        if (fThemePalette != null)
+            App.Resources.MergedDictionaries.Remove(fThemePalette);
+
+        fThemePalette = Palette;
+        if (Palette != null)
+            App.Resources.MergedDictionaries.Add(Palette);
+
+        App.RequestedThemeVariant = Palette != null ? ThemeVariant.Dark : GetThemeVariant(Name);
     }
     
+    /// <summary>
+    /// Registers and loads the system language for a desktop application without accounts.
+    /// </summary>
+    static public void InitializeLocalLanguage()
+    {
+        ConfigPropertyDef Definition = DataRegistry.AddConfigProperty(SLanguage);
+        Definition.TitleKey = "Language (culture code)";
+        Definition.GroupName = "Appearance";
+        Definition.Kind = ConfigValueKind.String;
+        Definition.Scopes = ConfigScopeFlags.System;
+        Definition.ApplyValueFunc = (_, Value) => ApplyLocalLanguage(Value);
+        string Language = Config.GetValue(SLanguage);
+        if (!string.IsNullOrWhiteSpace(Language))
+            ApplyLocalLanguage(Language);
+    }
+
     // ● properties
     /// <summary>
     /// The main window.

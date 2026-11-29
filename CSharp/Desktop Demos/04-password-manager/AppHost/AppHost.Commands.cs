@@ -9,8 +9,7 @@ static public partial class AppHost
 {
     // ● private fields
     static readonly CommandRegistry fCommands = new();
-    // These local samples have no user accounts. The operator can edit this app profile.
-    static readonly UserContext fCommandContext = new(new AppUser { UserLevel = UserLevel.Admin });
+    static readonly UserContext fCommandContext = new(null);
     static CommandDef[] fMenuCommands;
 
     // ● private
@@ -82,23 +81,28 @@ static public partial class AppHost
     static async Task<object> LockVault()
     {
         VaultService.Lock();
-        MainWindow.CloseHiddenHostOnClosed = false;
+        // Restore the startup window so it can own the unlock dialog.
+        AvaloniaDesktop.MainWindow = StartupMainWindow;
+        StartupMainWindow.Show();
+        MainWindow.CloseStartupOnClosed = false;
         MainWindow.Close();
         MainWindow = null;
         SideBarHandler = null;
         ContentHandler = null;
-        Ui.MainWindow = HiddenMainWindow;
+        Ui.MainWindow = StartupMainWindow;
 
         bool Flag = await UnlockVault();
         if (!Flag)
         {
-            HiddenMainWindow.Close();
+            StartupMainWindow.Close();
             return null;
         }
 
         MainWindow = new MainWindow();
         Ui.MainWindow = MainWindow;
+        AvaloniaDesktop.MainWindow = MainWindow;
         MainWindow.Show();
+        StartupMainWindow.Hide();
         return null;
     }
     /// <summary>
@@ -112,7 +116,7 @@ static public partial class AppHost
         CommandDef cmdExport = fCommands.Register("Export", "Export", "table_export.png", CommandPlace.TreeView | CommandPlace.ToolBar, async Context => { await ExportCredentials(); });
         CommandDef cmdImport = fCommands.Register("Import", "Import", "table_import.png", CommandPlace.TreeView | CommandPlace.ToolBar, async Context => { await ImportCredentials(); });
         CommandDef cmdAppFolder = fCommands.Register("ShowAppFolder", "ShowAppFolder", "folder.png", CommandPlace.TreeView | CommandPlace.ToolBar, () => { ShowAppFolder(); });
-        CommandDef cmdApplicationSettings = fCommands.Register("Application Settings", "Application Settings", "setting_tools.png", CommandPlace.TreeView | CommandPlace.ToolBar, async Context => { await ConfigDialog.ShowModal(Context, MainWindow); });
+        CommandDef cmdApplicationSettings = fCommands.Register("Application Settings", "Application Settings", "setting_tools.png", CommandPlace.TreeView | CommandPlace.ToolBar, _ => ConfigDialog.ShowApplicationSettings(MainWindow));
         CommandDef cmdConnectionInfo = fCommands.Register("ConnectionInfo", "ConnectionInfo", "database_edit.png", CommandPlace.TreeView | CommandPlace.ToolBar, async Context => { await ShowDbConnectionEditDialog(Db.GetDefaultConnectionInfo()); });
         CommandDef cmdToggleLog = fCommands.Register("ToggleLog", "ToggleLog", "file_extension_log.png", CommandPlace.TreeView | CommandPlace.ToolBar, () => { MainWindow.ToggleLog(); });
         CommandDef cmdClearLog = fCommands.Register("ClearLog", "ClearLog", "draw_eraser.png", CommandPlace.TreeView | CommandPlace.ToolBar, () => { LogBox.Clear(); });

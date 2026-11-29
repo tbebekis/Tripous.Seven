@@ -1,0 +1,11 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="PasswordManager.StartupMainWindow"
+        Title="Password Manager"
+        WindowState="Maximized">
+  <StackPanel Margin="24,48,24,24" Spacing="16">
+    <TextBlock Text="Password Manager" HorizontalAlignment="Center"
+               Classes="StartupTitle" />
+    <TextBlock Text="Starting…" HorizontalAlignment="Center" Classes="StartupMessage" />
+  </StackPanel>
+</Window>

@@ -14,7 +14,7 @@ static public partial class AppHost
 #if DEBUG
         Sys.DebugMode = true;
 #endif
-        HiddenMainWindow = new();
+        StartupMainWindow = new();
         Sys.UiLogProc = Log;
     }
 
@@ -31,9 +31,9 @@ static public partial class AppHost
 
     // ● properties
     /// <summary>
-    /// Gets the hidden startup window.
+    /// Gets the startup window that owns the initial dialogs.
     /// </summary>
-    static public HiddenMainWindow HiddenMainWindow { get; private set; }
+    static public StartupMainWindow StartupMainWindow { get; private set; }
     /// <summary>
     /// Gets the real main window.
     /// </summary>

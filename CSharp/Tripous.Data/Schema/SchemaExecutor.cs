@@ -24,7 +24,8 @@ static internal class SchemaExecutor
 {
     // ● internal
     /// <summary>
-    /// Creates tables and views, then runs subsequent structural statements.
+    /// Creates tables and views and runs the associated statements in the first transaction.
+    /// Runs subsequent statements after the first transaction commits.
     /// The callback runs in the second transaction before it is committed.
     /// </summary>
     /// <remarks>
@@ -82,6 +83,15 @@ static internal class SchemaExecutor
                         Operation = $"Create view {View.Name}";
                         SqlText = View.SqlText;
                         Store.ExecSql(Context.Transaction, View.SqlText);
+                    }
+                }
+                foreach (string Statement in Version.Statements)
+                {
+                    if (!string.IsNullOrWhiteSpace(Statement))
+                    {
+                        Operation = "Statement before first commit";
+                        SqlText = Statement;
+                        Store.ExecSql(Context.Transaction, Statement);
                     }
                 }
                 Operation = "Commit transaction";

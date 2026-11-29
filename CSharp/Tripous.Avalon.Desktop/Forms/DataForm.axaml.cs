@@ -604,8 +604,9 @@ public partial class DataForm : AppForm
             if (await MessageBox.YesNo($"Delete item: {LogText}?", this))
             {
                 Delete(oId);
-                UiLog($"Deleted {LogText}");
-                Ui.SuccessNote($"Deleted {LogText}");
+                string Message = $"Deleted {LogText}";
+                UiLog(Message);
+                Ui.SuccessNote(Message);
                 if (IsInListState)
                     await Execute(DataFormAction.RefreshList);
             }
@@ -622,8 +623,9 @@ public partial class DataForm : AppForm
         {
             Save();
             fListTargetId = Module.LastCommittedId;
-            UiLog($"Saved {GetItemLogText(Module.LastCommittedId)}");
-            Ui.SuccessNote($"Saved {GetItemLogText(Module.LastCommittedId)}");
+            string Message = $"Saved {GetItemLogText(Module.LastCommittedId)}";
+            UiLog(Message);
+            Ui.SuccessNote(Message);
             ItemPage?.RestoreDetailGridSelection(DetailGridSelection);
         }
         finally

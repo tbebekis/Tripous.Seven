@@ -23,7 +23,7 @@ public class UiGlobalSettings : INotifyPropertyChanged
     bool fShowIdColumnsInGrid;
     double fDetailGridMinHeight;
     bool fShowLocatorGridFilterPanel;
-    bool fShowDataFormLog;
+    bool fShowDataFormLog = true;
     bool fShowDataFormFactBoxPane = true;
     int fNoteDurationSeconds;
     double fNoteWidth;
@@ -169,7 +169,7 @@ public class UiGlobalSettings : INotifyPropertyChanged
         set { if (fShowLocatorGridFilterPanel != value) { fShowLocatorGridFilterPanel = value; NotifyPropertyChanged(nameof(ShowLocatorGridFilterPanel)); } }
     }
     /// <summary>
-    /// When true then the <see cref="DataForm"/> log is shown.
+    /// Enables logging of <see cref="DataForm"/> actions to the desktop log.
     /// </summary>
     public bool ShowDataFormLog
     {

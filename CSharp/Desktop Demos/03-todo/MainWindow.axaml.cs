@@ -61,14 +61,7 @@ public partial class MainWindow : Window
     {
         fToolBar = new();
         fToolBar.Panel = pnlToolBar;
-        Ui.SupportedThemes = [Ui.SDefaultTheme, Ui.SLightTheme, Ui.SDarkTheme];
-        cboTheme.ItemsSource = Ui.SupportedThemes;
-        cboTheme.SelectedIndex = 0;
-        cboTheme.SelectionChanged += (_, _) =>
-        {
-            if (cboTheme.SelectedItem is string Theme)
-                Ui.ApplyTheme(Theme);
-        };
+        Ui.InitializeConfiguredThemeSelector(cboTheme);
         fToolBar.AddRange(AppHost.ToolBarCommands, AppHost.CanExecute, AppHost.ExecuteAsync);
     }
     /// <summary>
@@ -121,7 +114,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
-        Dispatcher.UIThread.Post(() => AppHost.HiddenMainWindow.Close(), DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(() => AppHost.StartupMainWindow.Close(), DispatcherPriority.Background);
     }
 
     // ● constructor

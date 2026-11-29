@@ -39,7 +39,7 @@ static public partial class AppHost
             DbConnectionInfo ConnectionInfo = CreateDefaultConnectionInfo();
             Db.Connections.Add(ConnectionInfo);
             Db.Connections.Save();
-            await MessageBox.Info($"A default SQLite connection has been created.{Environment.NewLine}{Environment.NewLine}{ConnectionInfo.ConnectionString}", HiddenMainWindow);
+            await MessageBox.Info($"A default SQLite connection has been created.{Environment.NewLine}{Environment.NewLine}{ConnectionInfo.ConnectionString}", StartupMainWindow);
         }
     }
     /// <summary>
@@ -54,7 +54,7 @@ static public partial class AppHost
         if (!Provider.DatabaseExists(ConnectionString) && Provider.CanCreateDatabases)
         {
             Provider.CreateDatabase(ConnectionString);
-            await MessageBox.Info($"An empty SQLite database has been created.{Environment.NewLine}{Environment.NewLine}{ConnectionString}", HiddenMainWindow);
+            await MessageBox.Info($"An empty SQLite database has been created.{Environment.NewLine}{Environment.NewLine}{ConnectionString}", StartupMainWindow);
         }
     }
     /// <summary>
@@ -69,7 +69,7 @@ static public partial class AppHost
     // ● static public
     /// <summary>
     /// Starts the application.
-    /// <para>The application starts with a hidden window as owner for early dialogs.</para>
+    /// <para>The application starts with a visible startup window as owner for early dialogs.</para>
     /// <para>The real main window becomes the main window only after configuration, schema execution and registration are complete.</para>
     /// </summary>
     /// <param name="AvaloniaDesktop">The Avalonia desktop lifetime.</param>
@@ -77,7 +77,7 @@ static public partial class AppHost
     {
         bool Flag = true;
         AppHost.AvaloniaDesktop = AvaloniaDesktop;
-        Ui.MainWindow = HiddenMainWindow;
+        Ui.MainWindow = StartupMainWindow;
 
         try
         {
@@ -86,18 +86,21 @@ static public partial class AppHost
             Directory.CreateDirectory(SysConfig.AppFolderPath);
             await LoadConnectionStrings();
             await CreateDatabase();
+            SystemSchema.Register(DbConfig.DefaultConnectionName).Execute();
             Registry.RegisterSchemas();
             Schemas.FindOrAdd(typeof(Registry).Namespace, DbConfig.DefaultConnectionName).Execute();
             Store = SqlStores.CreateDefaultSqlStore();
             InitializeLibraries();
             TypeStore.RegisterLoadedAssemblies();
             Registry.RegisterDescriptors();
+            Ui.RegisterThemeSetting(ConfigScopeFlags.System);
+            Ui.InitializeLocalLanguage();
             RegisterCommands();
             MainWindow = new MainWindow();
             Ui.MainWindow = MainWindow;
             AvaloniaDesktop.MainWindow = MainWindow;
             MainWindow.Show();
-            HiddenMainWindow.Close();
+            StartupMainWindow.Close();
         }
         catch (Exception e)
         {

@@ -51,8 +51,13 @@ public class SchemaVersion
     /// </summary>
     public List<string> StatementsBefore { get; } = new();
     /// <summary>
-    /// Gets structural statements to execute after creating tables and views,
-    /// such as foreign keys and self-references.
+    /// Gets statements to run after creating the tables and views, before committing the first transaction.
+    /// Rollback of structural changes depends on the database engine's DDL transaction behavior.
+    /// </summary>
+    public List<string> Statements { get; } = new();
+    /// <summary>
+    /// Gets statements to run in the second transaction, before recording the schema version.
+    /// Use this list when a statement requires the first transaction to have committed.
     /// </summary>
     public List<string> StatementsAfter { get; } = new();
 }

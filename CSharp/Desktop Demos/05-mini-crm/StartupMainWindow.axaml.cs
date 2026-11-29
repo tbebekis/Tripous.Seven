@@ -1,7 +1,8 @@
 namespace MiniCrm;
 
 /// <summary>
-/// Displays the application title while the desktop host initializes.
+/// Shows the application title while the host initializes.
+/// Owns the startup dialogs until the main window is available.
 /// </summary>
 public partial class StartupMainWindow : Window
 {

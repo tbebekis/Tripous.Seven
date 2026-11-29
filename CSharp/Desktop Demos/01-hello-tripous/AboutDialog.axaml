@@ -12,8 +12,7 @@
   <Grid RowDefinitions="*,Auto" Margin="20" RowSpacing="16">
     <StackPanel Spacing="8">
       <TextBlock Text="Hello Tripous"
-                 FontSize="24"
-                 FontWeight="SemiBold" />
+                 Classes="DialogTitle" />
       <TextBlock Text="The first Tripous sample application."
                  TextWrapping="Wrap" />
       <TextBlock Text="It demonstrates a main window, menu, toolbar, modal dialog, and Tripous.Avalon.Desktop message box without a database."
@@ -26,8 +25,7 @@
               Content="Close"
               Width="90"
               IsDefault="True"
-              IsCancel="True"
-              Click="Close_Click" />
+              IsCancel="True" />
     </StackPanel>
   </Grid>
 </desktop:DialogWindow>

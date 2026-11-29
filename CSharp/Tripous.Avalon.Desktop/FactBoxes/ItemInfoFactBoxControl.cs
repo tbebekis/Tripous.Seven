@@ -41,6 +41,7 @@ public class ItemInfoFactBoxControl: ItemStructureFactBoxControl
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
 
+        Grid.SetIsSharedSizeScope(Panel, true);
         if (Data is ItemStandardInfoFactBoxData StandardData)
         {
             AddItemInfo(Panel, StandardData.ItemInfo);

@@ -20,8 +20,15 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime Desktop)
         {
-            Desktop.MainWindow = AppHost.HiddenMainWindow;
-            Desktop.MainWindow.Opened += async (Sender, Args) => await AppHost.Start(Desktop);
+            Desktop.MainWindow = AppHost.StartupMainWindow;
+            StartupMainWindow Startup = AppHost.StartupMainWindow;
+            Startup.Opened += StartupOpened;
+
+            async void StartupOpened(object Sender, EventArgs Args)
+            {
+                Startup.Opened -= StartupOpened;
+                await Dispatcher.UIThread.InvokeAsync(() => AppHost.Start(Desktop), DispatcherPriority.Background);
+            }
         }
 
         base.OnFrameworkInitializationCompleted();

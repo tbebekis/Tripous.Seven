@@ -101,6 +101,12 @@ static public class ControlBindingHelper
         object Value = GetValue(RowProvider, Binding.FieldName);
         string Text = Value == null ? string.Empty : Convert.ToString(Value, CultureInfo.CurrentCulture);
 
+        if (Value is DateTime Date && Box.Classes.Contains("ReadOnlyDate"))
+        {
+            string Format = Binding.FieldDef.DataType == DataFieldType.Date ? Sys.Settings.DateFormat : Sys.Settings.DateTimeFormat;
+            Text = Date.ToString(Format, CultureInfo.CurrentCulture);
+        }
+
         Binding.IsRefreshing = true;
         try
         {

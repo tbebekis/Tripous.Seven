@@ -61,14 +61,7 @@ public partial class MainWindow : Window
     {
         fToolBar = new();
         fToolBar.Panel = pnlToolBar;
-        Ui.SupportedThemes = [Ui.SDefaultTheme, Ui.SLightTheme, Ui.SDarkTheme];
-        cboTheme.ItemsSource = Ui.SupportedThemes;
-        cboTheme.SelectedIndex = 0;
-        cboTheme.SelectionChanged += (_, _) =>
-        {
-            if (cboTheme.SelectedItem is string Theme)
-                Ui.ApplyTheme(Theme);
-        };
+        Ui.InitializeConfiguredThemeSelector(cboTheme);
         fToolBar.AddRange(AppHost.ToolBarCommands, AppHost.CanExecute, AppHost.ExecuteAsync);
     }
     /// <summary>
@@ -121,8 +114,8 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
-        if (CloseHiddenHostOnClosed)
-            Dispatcher.UIThread.Post(() => AppHost.HiddenMainWindow.Close(), DispatcherPriority.Background);
+        if (CloseStartupOnClosed)
+            Dispatcher.UIThread.Post(() => AppHost.StartupMainWindow.Close(), DispatcherPriority.Background);
     }
 
     // ● constructor
@@ -171,5 +164,5 @@ public partial class MainWindow : Window
     /// <summary>
     /// Gets or sets a value indicating whether closing this window also closes the hidden host window.
     /// </summary>
-    public bool CloseHiddenHostOnClosed { get; set; } = true;
+    public bool CloseStartupOnClosed { get; set; } = true;
 }

@@ -259,6 +259,43 @@ public class SchemaTests
         }
     }
     /// <summary>
+    /// Statements can use tables and views and roll back with them on SQLite.
+    /// </summary>
+    [Fact]
+    public void ExecutesStatementsBeforeFirstCommit()
+    {
+        string FilePath = Path.Combine(Path.GetTempPath(), $"tripous-schema-{Guid.NewGuid():N}.db");
+        string Name = $"test-{Guid.NewGuid():N}";
+        DbConnectionInfo Info = new() { Name = Name, ConnectionString = $"Data Source={FilePath};Pooling=False" };
+        try
+        {
+            Db.Connections.Add(Info);
+            Schema Schema = new() { Domain = "Application", ConnectionName = Name };
+            SchemaVersion Version = Schema.FindOrAdd(1);
+            Version.Tables.Add(new SchemaItem { Name = "Customer", SqlText = "CREATE TABLE Customer (Id integer PRIMARY KEY)" });
+            Version.Views.Add(new SchemaItem { Name = "CustomerView", SqlText = "CREATE VIEW CustomerView AS SELECT Id FROM Customer" });
+            Version.Statements.Add("INSERT INTO Customer VALUES (1)");
+            Version.Statements.Add("INSERT INTO Customer SELECT Id + 1 FROM CustomerView");
+            Version.StatementsAfter.Add("INSERT INTO Customer VALUES (3)");
+            Version.Statements.Add("INVALID SQL");
+
+            SqliteException Error = Assert.Throws<SqliteException>(() => Schema.Execute());
+            Assert.Equal("Statement before first commit", Error.Data["Schema.Operation"]);
+            SqlStore Store = new(Info);
+            Assert.False(Store.TableExists("Customer"));
+
+            Version.Statements.Remove("INVALID SQL");
+            Schema.Execute();
+            Assert.Equal(3L, Store.Int64Result("SELECT COUNT(*) FROM CustomerView", -1));
+        }
+        finally
+        {
+            Db.Connections.Remove(Name);
+            if (File.Exists(FilePath))
+                File.Delete(FilePath);
+        }
+    }
+    /// <summary>
     /// A failed second phase leaves the version pending and allows a retry.
     /// </summary>
     [Fact]

@@ -21,8 +21,8 @@ static public partial class AppHost
         LeftToolBar.AddRange(ToolbarCommands, CanExecute, ExecuteAsync);
 
         // right toolbar
-        Ui.SupportedThemes = [Ui.SDefaultTheme, Ui.SLightTheme, Ui.SDarkTheme];
-        cboTheme = RightToolBar.AddComboBox(Ui.SupportedThemes, ItemIndex: Array.IndexOf(Ui.SupportedThemes, Ui.SDarkTheme), Width: 110);
+        Ui.SupportedThemes = Ui.StandardThemes;
+        cboTheme = RightToolBar.AddComboBox(Ui.SupportedThemes, ItemIndex: Array.IndexOf(Ui.SupportedThemes, Ui.GetConfiguredTheme(fUserContext)), Width: 110);
         ToolTip.SetTip(cboTheme, fCommands.Get("Shell.Themes").Definition.Title);
         cboTheme.SelectionChanged += async (_, _) =>
         {

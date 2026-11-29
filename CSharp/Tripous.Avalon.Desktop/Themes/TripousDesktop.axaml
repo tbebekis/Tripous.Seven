@@ -9,11 +9,17 @@
             <SolidColorBrush x:Key="ErrorTextBrush" Color="Red"/>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="ShellLogTextBrush" Color="#202020"/>
+                    <SolidColorBrush x:Key="FactBoxTextBrush" Color="#242424"/>
                     <SolidColorBrush x:Key="TripousTextEditorBackgroundBrush" Color="#FFFFFF"/>
                     <SolidColorBrush x:Key="TripousTextEditorForegroundBrush" Color="#111827"/>
                     <SolidColorBrush x:Key="TripousTextEditorLineNumbersForegroundBrush" Color="#6B7280"/>
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="ShellLogTextBrush" Color="#C2C6CC"/>
+                    <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#242424"/>
+                    <SolidColorBrush x:Key="ExpanderContentBackground" Color="#202020"/>
+                    <SolidColorBrush x:Key="FactBoxTextBrush" Color="#BFC4CA"/>
                     <SolidColorBrush x:Key="TripousTextEditorBackgroundBrush" Color="#1F2227"/>
                     <SolidColorBrush x:Key="TripousTextEditorForegroundBrush" Color="#C7CDD4"/>
                     <SolidColorBrush x:Key="TripousTextEditorLineNumbersForegroundBrush" Color="#8A929C"/>
@@ -25,6 +31,11 @@
     <!-- ● Error Text -->
     <Style Selector="TextBlock.ErrorText">
         <Setter Property="Foreground" Value="{DynamicResource ErrorTextBrush}" />
+    </Style>
+
+    <!-- ● FactBox -->
+    <Style Selector="SelectableTextBlock.FactBoxText, TextBlock.FactBoxText">
+        <Setter Property="Foreground" Value="{DynamicResource FactBoxTextBrush}" />
     </Style>
 
     <!-- ● Button -->
@@ -64,6 +75,52 @@
 
     <Style Selector="Border.StatusBar Rectangle">
         <Setter Property="Fill" Value="{DynamicResource SystemControlForegroundBaseMediumLowBrush}" />
+    </Style>
+
+    <Style Selector="Border.StatusBar.ShellStatusBar">
+        <Setter Property="BorderThickness" Value="0,1,0,0" />
+    </Style>
+
+    <Style Selector="TextBlock.StatusDetails">
+        <Setter Property="FontSize" Value="11" />
+    </Style>
+
+    <!-- ● Shell Log -->
+    <Style Selector="TextBox.ShellLog">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{DynamicResource ShellLogTextBrush}" />
+        <Setter Property="FontFamily" Value="Cascadia Mono, Cascadia Code, Consolas, Courier New, Monospace" />
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+
+    <!-- ● Read-only date fields -->
+    <Style Selector="TextBox.ReadOnlyDate">
+        <Setter Property="Foreground" Value="{DynamicResource FactBoxTextBrush}" />
+    </Style>
+
+    <!-- ● Headings -->
+    <Style Selector="TextBlock.PageTitle">
+        <Setter Property="FontSize" Value="28" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style Selector="TextBlock.DialogTitle">
+        <Setter Property="FontSize" Value="20" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style Selector="TextBlock.DialogSubtitle">
+        <Setter Property="Opacity" Value="0.75" />
+    </Style>
+
+    <Style Selector="TextBlock.StartupTitle">
+        <Setter Property="FontSize" Value="34" />
+        <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+
+    <Style Selector="TextBlock.StartupMessage">
+        <Setter Property="FontSize" Value="18" />
     </Style>
 
     <!-- ● ToolBar -->

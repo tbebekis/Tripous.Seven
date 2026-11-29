@@ -17,11 +17,18 @@ public partial class ConfigDialog : Window
     readonly Dictionary<ConfigPropertyDef, Control> fControls = new();
     readonly Dictionary<ConfigPropertyDef, IConfigEditor> fEditors = new();
     readonly UserContext fUserContext;
+    readonly bool fApplicationOnly;
     bool fLoading;
 
     // ● private methods
     IEnumerable<ConfigScope> GetEditableScopes()
     {
+        if (fApplicationOnly)
+        {
+            yield return ConfigScope.System;
+            yield break;
+        }
+
         AppUser User = fUserContext?.CurrentUser;
         if (string.IsNullOrWhiteSpace(User?.Id))
             yield break;
@@ -218,7 +225,7 @@ public partial class ConfigDialog : Window
         {
             ConfigScope.Company => GetCompanyName(),
             ConfigScope.User => fUserContext?.CurrentUser?.UserName,
-            _ => Config.SystemOwnerKey,
+            _ => fApplicationOnly ? "Application" : Config.SystemOwnerKey,
         };
         txtOwner.Text = string.IsNullOrWhiteSpace(OwnerName) ? string.Empty : $"Owner: {OwnerName}";
     }
@@ -241,14 +248,24 @@ public partial class ConfigDialog : Window
         {
             if (!Pair.Key.SupportsScope(Scope))
                 continue;
-            Config.SetValue(Pair.Key.Name, GetScalarValue(Pair.Key, Pair.Value), Scope, fUserContext);
+            SaveValue(Pair.Key, GetScalarValue(Pair.Key, Pair.Value), Scope);
         }
         foreach (var Pair in fEditors)
         {
             if (!Pair.Key.SupportsScope(Scope))
                 continue;
-            Config.SetValue(Pair.Key.Name, Pair.Value.SaveValue(), Scope, fUserContext);
+            SaveValue(Pair.Key, Pair.Value.SaveValue(), Scope);
         }
+    }
+    /// <summary>
+    /// Saves a setting using the mode explicitly chosen by the application host.
+    /// </summary>
+    void SaveValue(ConfigPropertyDef Definition, string Value, ConfigScope Scope)
+    {
+        if (fApplicationOnly)
+            Config.SetApplicationValue(Definition.Name, Value);
+        else
+            Config.SetValue(Definition.Name, Value, Scope, fUserContext);
     }
     void OkButtonClick()
     {
@@ -280,8 +297,15 @@ public partial class ConfigDialog : Window
     /// <summary>
     /// Creates the dialog for the user and active company supplied by the host.
     /// </summary>
-    public ConfigDialog(UserContext Context)
+    public ConfigDialog(UserContext Context) : this(Context, false)
     {
+    }
+    /// <summary>
+    /// Initializes the dialog for user settings or for an application without accounts.
+    /// </summary>
+    ConfigDialog(UserContext Context, bool ApplicationOnly)
+    {
+        fApplicationOnly = ApplicationOnly;
         fUserContext = Context;
         InitializeComponent();
         fLoading = true;
@@ -307,10 +331,15 @@ public partial class ConfigDialog : Window
     /// </summary>
     static public async Task ShowModal(UserContext Context, Control Caller = null)
     {
-        if (Caller == null)
-            Caller = Ui.MainWindow;
-        Window Parent = Caller.GetOwnerWindow();
         ConfigDialog Dialog = new(Context);
-        await Dialog.ShowDialog(Parent);
+        await Dialog.ShowDialog((Caller ?? Ui.MainWindow).GetOwnerWindow());
+    }
+    /// <summary>
+    /// Shows system settings for a local application that does not use accounts.
+    /// </summary>
+    static public async Task ShowApplicationSettings(Control Caller = null)
+    {
+        ConfigDialog Dialog = new(null, true);
+        await Dialog.ShowDialog((Caller ?? Ui.MainWindow).GetOwnerWindow());
     }
 }

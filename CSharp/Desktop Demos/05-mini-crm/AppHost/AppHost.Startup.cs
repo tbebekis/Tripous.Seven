@@ -223,6 +223,7 @@ static public partial class AppHost
             Texts.Current = new SysStrResLocalizer(new SqlStore(Db.GetDefaultConnectionInfo()));
             TypeStore.RegisterLoadedAssemblies();
             Registry.RegisterDescriptors();
+            Ui.RegisterThemeSetting(ConfigScopeFlags.System | ConfigScopeFlags.User);
             Registry.RegisterForms();
 
             if (!await SignIn(Startup))
@@ -231,6 +232,8 @@ static public partial class AppHost
                 return;
             }
 
+            Ui.SupportedThemes = Ui.StandardThemes;
+            Ui.ApplyTheme(Ui.GetConfiguredTheme(fCommandContext));
             RegisterCommands();
         }
         catch (Exception Error)

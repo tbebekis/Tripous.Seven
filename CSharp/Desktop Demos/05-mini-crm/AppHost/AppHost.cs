@@ -31,7 +31,7 @@ static public partial class AppHost
 
     // ● properties
     /// <summary>
-    /// Gets the hidden startup window.
+    /// Gets the startup window that owns the initial dialogs.
     /// </summary>
     static public StartupMainWindow StartupMainWindow { get; private set; }
     /// <summary>

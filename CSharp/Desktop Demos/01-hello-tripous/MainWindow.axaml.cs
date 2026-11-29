@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.Interactivity;
 using System;
 using System.Threading.Tasks;
 using Tripous.Avalon.Desktop;
@@ -24,9 +23,21 @@ public partial class MainWindow : Window
         // ● Connect the Tripous log helper to this window text box.
         LogBox.Initialize(edtLog);
         // ● Create toolbar buttons by using the Tripous.Avalon.Desktop toolbar helper.
+        InitializeMenu();
         CreateToolBar();
         // ● Initialize the visible status line.
         UpdateStatusBar("Ready");
+    }
+    /// <summary>
+    /// Connects the menu items to the same actions as the toolbar buttons.
+    /// </summary>
+    private void InitializeMenu()
+    {
+        mnuSayHello.Click += async (_, _) => await SayHello();
+        mnuOpenDialog.Click += async (_, _) => await OpenAboutDialog();
+        mnuClearLog.Click += (_, _) => ClearLog();
+        mnuAbout.Click += async (_, _) => await OpenAboutDialog();
+        mnuExit.Click += (_, _) => Exit();
     }
     /// <summary>
     /// Creates the toolbar buttons.
@@ -35,25 +46,45 @@ public partial class MainWindow : Window
     {
         fToolBar = new();
         fToolBar.Panel = pnlToolBar;
-        Ui.SupportedThemes = [Ui.SDefaultTheme, Ui.SLightTheme, Ui.SDarkTheme];
+        InitializeThemeSelector();
+        fToolBar.AddButton("information.png", "Say Hello", SayHello);
+        fToolBar.AddButton("application_go.png", "Open Dialog", OpenAboutDialog);
+        fToolBar.AddButton("draw_eraser.png", "Clear Log", ClearLog);
+        fToolBar.AddSeparator();
+        fToolBar.AddButton("emotion_question.png", "About", OpenAboutDialog);
+        fToolBar.AddButton("door_out.png", "Exit", Exit);
+    }
+    /// <summary>
+    /// Restores the local JSON theme preference and saves later selections.
+    /// </summary>
+    private void InitializeThemeSelector()
+    {
+        AppSettings Settings = new();
+        try
+        {
+            Settings.Load();
+        }
+        catch (Exception Error) when (Error is System.IO.IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            Log($"Could not load AppSettings.json. {Error.Message}");
+        }
+
+        Ui.SupportedThemes = Ui.StandardThemes;
         cboTheme.ItemsSource = Ui.SupportedThemes;
-        cboTheme.SelectedIndex = 0;
+        string Theme = Array.Find(Ui.SupportedThemes, Item => string.Equals(Item, Settings.Theme, StringComparison.OrdinalIgnoreCase))
+            ?? Ui.SDarkTheme;
+        cboTheme.SelectedItem = Theme;
+        Ui.ApplyTheme(Theme);
+
         cboTheme.SelectionChanged += (_, _) =>
         {
-            if (cboTheme.SelectedItem is string Theme)
-                Ui.ApplyTheme(Theme);
+            if (cboTheme.SelectedItem is not string SelectedTheme)
+                return;
+
+            Ui.ApplyTheme(SelectedTheme);
+            Settings.Theme = SelectedTheme;
+            Settings.Save();
         };
-        Button Button = fToolBar.AddButton("information.png", "Say Hello", AnyClick);
-        Button.Tag = "SayHello";
-        Button = fToolBar.AddButton("application_go.png", "Open Dialog", AnyClick);
-        Button.Tag = "OpenDialog";
-        Button = fToolBar.AddButton("draw_eraser.png", "Clear Log", AnyClick);
-        Button.Tag = "ClearLog";
-        fToolBar.AddSeparator();
-        Button = fToolBar.AddButton("emotion_question.png", "About", AnyClick);
-        Button.Tag = "About";
-        Button = fToolBar.AddButton("door_out.png", "Exit", AnyClick);
-        Button.Tag = "Exit";
     }
     /// <summary>
     /// Updates the status bar.
@@ -63,40 +94,6 @@ public partial class MainWindow : Window
     {
         lblStatus.Text = Message;
         lblDetails.Text = "Hello Tripous v1.0";
-    }
-    /// <summary>
-    /// Handles all command clicks.
-    /// </summary>
-    /// <param name="Sender">The event sender.</param>
-    /// <param name="Args">The event arguments.</param>
-    private async void AnyClick(object Sender, RoutedEventArgs Args)
-    {
-        Control Control = Sender as Control;
-        string CommandName = Control?.Tag as string;
-        await ExecuteCommand(CommandName);
-    }
-    /// <summary>
-    /// Executes a named command.
-    /// </summary>
-    /// <param name="CommandName">The command name.</param>
-    private async Task ExecuteCommand(string CommandName)
-    {
-        switch (CommandName)
-        {
-            case "SayHello":
-                await SayHello();
-                break;
-            case "OpenDialog":
-            case "About":
-                await OpenAboutDialog();
-                break;
-            case "ClearLog":
-                ClearLog();
-                break;
-            case "Exit":
-                Exit();
-                break;
-        }
     }
     /// <summary>
     /// Shows a hello message.

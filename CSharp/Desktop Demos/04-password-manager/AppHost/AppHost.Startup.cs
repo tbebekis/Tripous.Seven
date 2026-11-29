@@ -42,7 +42,7 @@ static public partial class AppHost
             DbConnectionInfo ConnectionInfo = CreateDefaultConnectionInfo();
             Db.Connections.Add(ConnectionInfo);
             Db.Connections.Save();
-            await MessageBox.Info($"A default SQLite connection has been created.{Environment.NewLine}{Environment.NewLine}{ConnectionInfo.ConnectionString}", HiddenMainWindow);
+            await MessageBox.Info($"A default SQLite connection has been created.{Environment.NewLine}{Environment.NewLine}{ConnectionInfo.ConnectionString}", StartupMainWindow);
         }
     }
     /// <summary>
@@ -57,7 +57,7 @@ static public partial class AppHost
         if (!Provider.DatabaseExists(ConnectionString) && Provider.CanCreateDatabases)
         {
             Provider.CreateDatabase(ConnectionString);
-            await MessageBox.Info($"An empty SQLite database has been created.{Environment.NewLine}{Environment.NewLine}{ConnectionString}", HiddenMainWindow);
+            await MessageBox.Info($"An empty SQLite database has been created.{Environment.NewLine}{Environment.NewLine}{ConnectionString}", StartupMainWindow);
         }
     }
     /// <summary>
@@ -74,8 +74,8 @@ static public partial class AppHost
     static async Task<bool> UnlockVault()
     {
         if (!VaultService.HasMasterPassword())
-            return await CreateMasterPasswordDialog.ShowModal(HiddenMainWindow);
-        return await UnlockVaultDialog.ShowModal(HiddenMainWindow);
+            return await CreateMasterPasswordDialog.ShowModal(StartupMainWindow);
+        return await UnlockVaultDialog.ShowModal(StartupMainWindow);
     }
 
     // ● static public
@@ -86,7 +86,7 @@ static public partial class AppHost
     {
         bool Flag = true;
         AppHost.AvaloniaDesktop = AvaloniaDesktop;
-        Ui.MainWindow = HiddenMainWindow;
+        Ui.MainWindow = StartupMainWindow;
 
         try
         {
@@ -102,6 +102,8 @@ static public partial class AppHost
             InitializeLibraries();
             TypeStore.RegisterLoadedAssemblies();
             Registry.RegisterDescriptors();
+            Ui.RegisterThemeSetting(ConfigScopeFlags.System);
+            Ui.InitializeLocalLanguage();
             Flag = await UnlockVault();
 
             if (Flag)
@@ -109,7 +111,9 @@ static public partial class AppHost
                 RegisterCommands();
                 MainWindow = new MainWindow();
                 Ui.MainWindow = MainWindow;
+                AvaloniaDesktop.MainWindow = MainWindow;
                 MainWindow.Show();
+                StartupMainWindow.Hide();
             }
         }
         catch (Exception e)

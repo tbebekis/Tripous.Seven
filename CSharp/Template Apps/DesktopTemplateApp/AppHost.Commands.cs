@@ -46,7 +46,7 @@ static public partial class AppHost
         fCommands.Register("Shell.Themes", "Themes", null, CommandPlace.ToolBar, () =>
         {
             if (cboTheme.SelectedItem is string ThemeName)
-                Ui.ApplyTheme(ThemeName);
+                Ui.SaveConfiguredTheme(ThemeName, fUserContext);
         });
         RegisterApplicationCommands();
     }

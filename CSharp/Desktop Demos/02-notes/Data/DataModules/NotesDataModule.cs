@@ -7,23 +7,32 @@ public class NotesDataModule : DataModule
 {
     // ● protected
     /// <summary>
-    /// Sets default values for a Note row.
+    /// Initializes the pinned flag for a new note.
     /// </summary>
-    /// <param name="Table">The table.</param>
-    /// <param name="Row">The data row.</param>
-    protected override void SetDefaultValues(MemTable Table, DataRow Row)
+    protected override void SetDefaultValues()
     {
-        base.SetDefaultValues(Table, Row);
-
-        // ● Keep data defaults inside the DataModule, not inside the UI.
-        if (Table.TableName == "Note")
-        {
-            if (Sys.IsNull(Row["CreatedAt"]))
-                Row["CreatedAt"] = DateTime.Now;
-            Row["UpdatedAt"] = DateTime.Now;
-            // ● Tripous database booleans are integer-backed 0/1 values.
-            if (Sys.IsNull(Row["IsPinned"]))
-                Row["IsPinned"] = 0;
-        }
+        base.SetDefaultValues();
+        DataRow Row = CurrentRow;
+        // ● Tripous database booleans are integer-backed 0/1 values.
+        if (Sys.IsNull(Row["IsPinned"]))
+            Row["IsPinned"] = 0;
+    }
+    /// <summary>
+    /// Gives a new note the same creation and update timestamps.
+    /// Copies the creation timestamp supplied by the base audit hook.
+    /// </summary>
+    protected override void SetAuditValues()
+    {
+        base.SetAuditValues();
+        if (CurrentRow is DataRow Row && Row.RowState == DataRowState.Added)
+            Row["UpdatedAt"] = Row["CreatedAt"];
+    }
+    /// <summary>
+    /// Sets the update timestamp when an existing note is opened for editing.
+    /// </summary>
+    protected override void Edited(object RowId)
+    {
+        base.Edited(RowId);
+        CurrentRow["UpdatedAt"] = DateTime.UtcNow;
     }
 }

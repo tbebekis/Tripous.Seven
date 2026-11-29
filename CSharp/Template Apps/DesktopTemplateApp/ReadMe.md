@@ -8,6 +8,8 @@ Copy this project to start a Tripous desktop application with a toolbar, command
 
 The first run offers to set up a database and asks for the first administrator after the system schema is ready. The template initializes the localizer and database log. To expose optional system modules such as log and users, register the module with `SystemDefs`, register its desktop form with `SystemFormDefs`, then add a command. The toolbar opens the standard Config dialog.
 
+The theme selector saves the signed-in user’s theme in `SYS_CONFIG`. The System theme is the fallback, with Dark as the default. The user’s `AppUser.CultureCode` supplies the UI culture after sign-in.
+
 In Debug, the application can sign in the only active account automatically. Enable **Require login in Debug** in Config to test the login dialog. Release prompts for credentials on subsequent starts.
 
 Run from the CSharp directory with:

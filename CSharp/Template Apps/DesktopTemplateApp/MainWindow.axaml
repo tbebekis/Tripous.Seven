@@ -9,7 +9,7 @@
         <StackPanel x:Name="pnlThemes" Grid.Column="1" Classes="ToolBar" />
       </Grid>
     </Border>
-    <Border DockPanel.Dock="Bottom" Classes="StatusBar" Height="28" BorderThickness="0,1,0,0">
+    <Border DockPanel.Dock="Bottom" Classes="StatusBar ShellStatusBar" Height="28">
       <Grid ColumnDefinitions="Auto,4,Auto,4,Auto,4,Auto,4,Auto,4,*">
         <Grid.Styles>
           <Style Selector="TextBlock">
@@ -34,15 +34,11 @@
     <Grid x:Name="gridBody" ColumnDefinitions="300,4,*">
       <TabControl x:Name="pagerSideBar" />
       <GridSplitter x:Name="splitSidebar" Grid.Column="1" ResizeDirection="Columns" />
-      <Grid x:Name="gridContent" Grid.Column="2" RowDefinitions="*,4,100">
+      <Grid x:Name="gridContent" Grid.Column="2" RowDefinitions="*,4,90">
         <TabControl x:Name="pagerContent" />
         <GridSplitter x:Name="splitLog" Grid.Row="1" ResizeDirection="Rows" />
-        <TextBox x:Name="edtLog" Grid.Row="2" IsReadOnly="True" AcceptsReturn="True"
-                 TextWrapping="Wrap" VerticalContentAlignment="Top"
-                 Background="Transparent" BorderThickness="0"
-                 Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}"
-                 FontFamily="Cascadia Mono, Cascadia Code, Consolas, Courier New, Monospace"
-                 FontSize="13" />
+        <TextBox x:Name="edtLog" Classes="ShellLog" Grid.Row="2" IsReadOnly="True" AcceptsReturn="True"
+                 TextWrapping="Wrap" VerticalContentAlignment="Top" />
       </Grid>
     </Grid>
   </DockPanel>

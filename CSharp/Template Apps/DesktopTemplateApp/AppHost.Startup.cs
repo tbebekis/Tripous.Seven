@@ -21,6 +21,7 @@ static public partial class AppHost
         SampleData.Load(Connection);
 
         RegisterSettings();
+        Ui.RegisterThemeSetting(ConfigScopeFlags.System | ConfigScopeFlags.User);
 
         DbLogListener Listener = new(Connection.Name);
         Listener.Register();
@@ -159,6 +160,8 @@ static public partial class AppHost
         }
 
         fUserContext = new(User) { CompanyId = SystemSchema.DefaultCompanyId };
+        if (!string.IsNullOrWhiteSpace(User.CultureCode))
+            System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo(User.CultureCode);
         return true;
     }
     /// <summary>
@@ -168,6 +171,8 @@ static public partial class AppHost
     {
         string Value = Config.GetValue(Config.SShowDataFormFactBoxPane, fUserContext);
         Ui.Settings.ShowDataFormFactBoxPane = !bool.TryParse(Value, out bool Enabled) || Enabled;
+        Ui.SupportedThemes = Ui.StandardThemes;
+        Ui.ApplyTheme(Ui.GetConfiguredTheme(fUserContext));
     }
 
 

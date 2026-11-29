@@ -7,8 +7,7 @@ static public partial class AppHost
 {
     // ● private fields
     static readonly CommandRegistry fCommands = new();
-    // These local samples have no user accounts. The operator can edit this app profile.
-    static readonly UserContext fCommandContext = new(new AppUser { UserLevel = UserLevel.Admin });
+    static readonly UserContext fCommandContext = new(null);
     static CommandDef[] fMenuCommands;
 
     // ● private
@@ -45,7 +44,7 @@ static public partial class AppHost
         CommandDef cmdToDo = fCommands.Register("ToDo", "ToDo", "book_open.png", CommandPlace.TreeView | CommandPlace.ToolBar, () => ContentHandler.ShowDataForm("TodoTask"));
         CommandDef cmdToDoModal = fCommands.Register("ToDo Modal", "ToDo Modal", "application_go.png", CommandPlace.TreeView | CommandPlace.ToolBar, async Context => { await ShowToDoModal(); });
         CommandDef cmdAppFolder = fCommands.Register("ShowAppFolder", "ShowAppFolder", "folder.png", CommandPlace.TreeView | CommandPlace.ToolBar, () => { ShowAppFolder(); });
-        CommandDef cmdApplicationSettings = fCommands.Register("Application Settings", "Application Settings", "setting_tools.png", CommandPlace.TreeView | CommandPlace.ToolBar, async Context => { await ConfigDialog.ShowModal(Context, MainWindow); });
+        CommandDef cmdApplicationSettings = fCommands.Register("Application Settings", "Application Settings", "setting_tools.png", CommandPlace.TreeView | CommandPlace.ToolBar, _ => ConfigDialog.ShowApplicationSettings(MainWindow));
         CommandDef cmdConnectionInfo = fCommands.Register("ConnectionInfo", "ConnectionInfo", "database_edit.png", CommandPlace.TreeView | CommandPlace.ToolBar, async Context => { await ShowDbConnectionEditDialog(Db.GetDefaultConnectionInfo()); });
         CommandDef cmdToggleLog = fCommands.Register("ToggleLog", "ToggleLog", "file_extension_log.png", CommandPlace.TreeView | CommandPlace.ToolBar, () => { MainWindow.ToggleLog(); });
         CommandDef cmdClearLog = fCommands.Register("ClearLog", "ClearLog", "draw_eraser.png", CommandPlace.TreeView | CommandPlace.ToolBar, () => { LogBox.Clear(); });
