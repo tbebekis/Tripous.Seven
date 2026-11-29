@@ -371,9 +371,10 @@ public class ToolBar
     /// Adds a command button to the toolbar.
     /// </summary>
     /// <param name="Definition">The command definition.</param>
-    /// <param name="Context">The user context supplied by the host.</param>
+    /// <param name="CanExecute">The host check for command availability.</param>
+    /// <param name="Execute">The host command dispatcher.</param>
     /// <returns>The created button.</returns>
-    public Button Add(CommandDef Definition, UserContext Context)
+    public Button Add(CommandDef Definition, Func<string, bool> CanExecute, Func<string, Task> Execute)
     {
         Button Result = Definition.IsToggle ? new ToggleButton() : new Button();
         Result.Tag = Definition;
@@ -382,10 +383,8 @@ public class ToolBar
 
         async void ExecuteCommand(object Sender, RoutedEventArgs Args)
         {
-            if (Definition.IsAsync)
-                await Commands.ExecuteAsync(Definition.Name, Context);
-            else if (Definition.IsSync)
-                Commands.Execute(Definition.Name, Context);
+            if (CanExecute(Definition.Name))
+                await Execute(Definition.Name);
         }
 
         if (Result is ToggleButton Toggle)
@@ -401,11 +400,12 @@ public class ToolBar
     /// Adds command buttons to the toolbar.
     /// </summary>
     /// <param name="Definitions">The command definitions.</param>
-    /// <param name="Context">The user context supplied by the host.</param>
-    public void AddRange(IEnumerable<CommandDef> Definitions, UserContext Context)
+    /// <param name="CanExecute">The host check for command availability.</param>
+    /// <param name="Execute">The host command dispatcher.</param>
+    public void AddRange(IEnumerable<CommandDef> Definitions, Func<string, bool> CanExecute, Func<string, Task> Execute)
     {
         foreach (CommandDef Definition in Definitions)
-            Add(Definition, Context);
+            Add(Definition, CanExecute, Execute);
     }
 
     // ● repositioning

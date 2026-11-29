@@ -13,6 +13,11 @@ namespace Tripous.Avalon.Desktop;
 /// </summary>
 public partial class CommandTreeViewForm : AppForm
 {
+    /// <summary>
+    /// Holds the command tree and the callbacks provided by its host.
+    /// </summary>
+    sealed record CommandTreeSource(IEnumerable<CommandDef> Definitions, Func<string, bool> CanExecute, Func<string, Task> Execute);
+
     // ● private fields
     /// <summary>
     /// The form toolbar.
@@ -57,9 +62,9 @@ public partial class CommandTreeViewForm : AppForm
 
         tv.Items.Clear();
 
-        if (Context.Tag is IEnumerable<CommandDef> Definitions)
+        if (Context.Tag is CommandTreeSource Source)
         {
-            foreach (CommandDef Definition in Definitions)
+            foreach (CommandDef Definition in Source.Definitions)
                 AddCommandNode(tv.Items, Definition);
         }
     }
@@ -71,10 +76,8 @@ public partial class CommandTreeViewForm : AppForm
         if (tv.SelectedItem is not TreeViewItem { Tag: CommandDef Definition })
             return;
 
-        if (Definition.IsAsync)
-            await Commands.ExecuteAsync(Definition.Name, Context.UserContext);
-        else if (Definition.IsSync)
-            Commands.Execute(Definition.Name, Context.UserContext);
+        if (Context.Tag is CommandTreeSource Source && Source.CanExecute(Definition.Name))
+            await Source.Execute(Definition.Name);
     }
 
     /// <summary>
@@ -133,13 +136,9 @@ public partial class CommandTreeViewForm : AppForm
     /// Creates a form context for this form.
     /// </summary>
     /// <param name="Definitions">The command definitions to display.</param>
-    /// <param name="Context">The user context supplied by the host.</param>
+    /// <param name="CanExecute">The host check for command availability.</param>
+    /// <param name="Execute">The host command dispatcher.</param>
     /// <returns>The created form context.</returns>
-    static public FormContext CreateFormContext(IEnumerable<CommandDef> Definitions, UserContext Context)
-    {
-        FormContext Result = FormContext.Create(typeof(CommandTreeViewForm), FormDisplayMode.TabItem, Tag: Definitions);
-        Result.UserContext = Context;
-        return Result;
-    }
- 
+    static public FormContext CreateFormContext(IEnumerable<CommandDef> Definitions, Func<string, bool> CanExecute, Func<string, Task> Execute)
+        => FormContext.Create(typeof(CommandTreeViewForm), FormDisplayMode.TabItem, Tag: new CommandTreeSource(Definitions, CanExecute, Execute));
 }

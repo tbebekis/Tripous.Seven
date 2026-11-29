@@ -39,12 +39,32 @@
     <File Path="Tripous.Avalon.Controls/Docs/Images/GroupGrid.png" />
     <File Path="Tripous.Avalon.Controls/Docs/Images/PivotGrid.png" />
   </Folder>
-  <Folder Name="/Desktop Demos/">
-    <Project Path="Desktop Demos/DesktopShellDemo/DesktopShellDemo.csproj" />
-    <File Path="Desktop Demos/DesktopShellDemo/ReadMe.md" />
+  <Folder Name="/Template Apps/">
+    <Project Path="Template Apps/DesktopTemplateApp/DesktopTemplateApp.csproj" />
+    <File Path="Template Apps/DesktopTemplateApp/ReadMe.md" />
   </Folder>
-  <Folder Name="/Desktop Samples/">
-    <File Path="Desktop Samples/ReadMe.md" />
+  <Folder Name="/Desktop Demos/">
+    <File Path="Desktop Demos/ReadMe.md" />
+  </Folder>
+  <Folder Name="/Desktop Demos/01-hello-tripous/">
+    <Project Path="Desktop Demos/01-hello-tripous/HelloTripous.csproj" />
+    <File Path="Desktop Demos/01-hello-tripous/ReadMe.md" />
+  </Folder>
+  <Folder Name="/Desktop Demos/02-notes/">
+    <Project Path="Desktop Demos/02-notes/Notes.csproj" />
+    <File Path="Desktop Demos/02-notes/ReadMe.md" />
+  </Folder>
+  <Folder Name="/Desktop Demos/03-todo/">
+    <Project Path="Desktop Demos/03-todo/ToDo.csproj" />
+    <File Path="Desktop Demos/03-todo/ReadMe.md" />
+  </Folder>
+  <Folder Name="/Desktop Demos/04-password-manager/">
+    <Project Path="Desktop Demos/04-password-manager/PasswordManager.csproj" />
+    <File Path="Desktop Demos/04-password-manager/ReadMe.md" />
+  </Folder>
+  <Folder Name="/Desktop Demos/05-mini-crm/">
+    <Project Path="Desktop Demos/05-mini-crm/MiniCrm.csproj" />
+    <File Path="Desktop Demos/05-mini-crm/ReadMe.md" />
   </Folder>
   <Folder Name="/Web Demos/">
     <File Path="Web Demos/ReadMe.md" />

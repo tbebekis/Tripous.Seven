@@ -14,7 +14,7 @@ namespace Tripous.Data;
 static public class SystemDefs
 {
     // ● private
-    static ModuleDef CreateModule(DataTableDef Schema, string Name, string Title, Type ModuleType, string ConnectionName)
+    static ModuleDef CreateSingleTableModule(DataTableDef Schema, string Name, string Title, Type ModuleType, string ConnectionName)
     {
         ModuleDef Definition = new()
         {
@@ -44,10 +44,9 @@ static public class SystemDefs
 
         return Definition;
     }
-
-    static ModuleDef RegisterTable(DataTableDef Schema, string Name, string Title, string OrderBy, string ConnectionName)
+    static ModuleDef RegisterSingleTableModule(DataTableDef Schema, string Name, string Title, string OrderBy, string ConnectionName)
     {
-        ModuleDef Definition = CreateModule(Schema, Name, Title, typeof(DataModule), ConnectionName);
+        ModuleDef Definition = CreateSingleTableModule(Schema, Name, Title, typeof(DataModule), ConnectionName);
         string Fields = string.Join(", ", Schema.Fields.Where(Column => Column.DataType != DataFieldType.TextBlob).Select(Column => Column.Name));
         Definition.SelectList.Add("Default", $"select {Fields} from {Schema.Name} order by {OrderBy}");
         DataRegistry.Modules.Add(Definition);
@@ -56,12 +55,12 @@ static public class SystemDefs
 
     // ● internal
     /// <summary>
-    /// Creates the log definition for registration or independent listener writes.
+    /// Creates the system log module definition.
     /// </summary>
-    static internal ModuleDef CreateLogDefinition(string ConnectionName)
+    static internal ModuleDef CreateSysLogModule(string ConnectionName)
     {
         DataTableDef Schema = SystemSchemaVersion1.CreateLogTable();
-        ModuleDef Definition = CreateModule(Schema, "SysLog", "System log", typeof(SysLogDataModule), ConnectionName);
+        ModuleDef Definition = CreateSingleTableModule(Schema, "SysLog", "System log", typeof(SysLogDataModule), ConnectionName);
         SelectDef Select = Definition.SelectList.Add("Default",
             $"select Id, LogTime, LogUser, Host, LogLevel, Source, Scope, EventId from {Schema.Name} order by LogTime desc, Id");
         Select.AddFilter("LogTime", ConditionOp: ConditionOp.Between, TitleKey: "UTC timestamp");
@@ -73,22 +72,22 @@ static public class SystemDefs
 
     // ● static public
     /// <summary>
-    /// Registers the administrator log module with timestamp and source filters.
+    /// Registers the system log module with timestamp and source filters.
     /// </summary>
-    static public ModuleDef RegisterLogModule(string ConnectionName = null)
+    static public ModuleDef RegisterSysLogModule(string ConnectionName = null)
     {
-        ModuleDef Definition = CreateLogDefinition(ConnectionName);
+        ModuleDef Definition = CreateSysLogModule(ConnectionName);
         DataRegistry.Modules.Add(Definition);
         return Definition;
     }
     /// <summary>
-    /// Registers an administrator view of application user profiles without credential fields.
+    /// Registers the application users module without credential fields.
     /// </summary>
     static public ModuleDef RegisterAppUsersModule(string ConnectionName = null)
     {
         DataTableDef Schema = SystemSchemaVersion1.CreateAppUserTable();
         Schema.Fields.RemoveAll(Column => Column.Name is "Password" or "Salt");
-        ModuleDef Definition = CreateModule(Schema, "SysAppUsers", "Application users", typeof(SysAppUserDataModule), ConnectionName);
+        ModuleDef Definition = CreateSingleTableModule(Schema, "SysAppUsers", "Application users", typeof(SysAppUserDataModule), ConnectionName);
         SelectDef Select = Definition.SelectList.Add("Default",
             $"select Id, UserName, FullName, UserLevelId, IsActive from {Schema.Name} order by UserName");
         Select.AddFilter("UserName");
@@ -97,23 +96,23 @@ static public class SystemDefs
         return Definition;
     }
     /// <summary>
-    /// Registers the system language definitions.
+    /// Registers the system language module.
     /// </summary>
     static public ModuleDef RegisterLanguagesModule(string ConnectionName = null)
-        => RegisterTable(SystemSchemaVersion1.CreateLanguageTable(), "SysLang", "Languages", "Code", ConnectionName);
+        => RegisterSingleTableModule(SystemSchemaVersion1.CreateLanguageTable(), "SysLang", "Languages", "Code", ConnectionName);
     /// <summary>
-    /// Registers the system company definitions.
+    /// Registers the system company module.
     /// </summary>
     static public ModuleDef RegisterCompanyModule(string ConnectionName = null)
-        => RegisterTable(SystemSchemaVersion1.CreateCompanyTable(), "SysCompany", "Company", "Code", ConnectionName);
+        => RegisterSingleTableModule(SystemSchemaVersion1.CreateCompanyTable(), "SysCompany", "Company", "Code", ConnectionName);
     /// <summary>
-    /// Registers a module for inspecting stored configuration values.
+    /// Registers the system config module for inspecting stored configuration values.
     /// </summary>
     static public ModuleDef RegisterConfigModule(string ConnectionName = null)
-        => RegisterTable(SystemSchemaVersion1.CreateConfigTable(DbConfig.SysAppUserTableName), "SysConfig", "SYS_CONFIG", "ScopeId, OwnerKey, Name", ConnectionName);
+        => RegisterSingleTableModule(SystemSchemaVersion1.CreateConfigTable(DbConfig.SysAppUserTableName), "SysConfig", "SYS_CONFIG", "ScopeId, OwnerKey, Name", ConnectionName);
     /// <summary>
-    /// Registers the system number series definitions.
+    /// Registers the system number series module.
     /// </summary>
     static public ModuleDef RegisterNumberSeriesModule(string ConnectionName = null)
-        => RegisterTable(SystemSchemaVersion1.CreateNumberSeriesTable(), "SysNumberSeries", "SYS_NUMBER_SERIES", "Code", ConnectionName);
+        => RegisterSingleTableModule(SystemSchemaVersion1.CreateNumberSeriesTable(), "SysNumberSeries", "SYS_NUMBER_SERIES", "Code", ConnectionName);
 }

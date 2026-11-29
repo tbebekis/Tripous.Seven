@@ -23,7 +23,7 @@ public class DbLogListener : LogListener
     /// </summary>
     public DbLogListener(string ConnectionName = null) : base(false)
     {
-        fDefinition = SystemDefs.CreateLogDefinition(ConnectionName);
+        fDefinition = SystemDefs.CreateSysLogModule(ConnectionName);
         fDefinition.SecurityLevel = UserLevel.None;
     }
 

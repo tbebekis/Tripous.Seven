@@ -146,7 +146,7 @@ public class SchemaTests
         UserContext Admin = new(new AppUser { UserLevel = UserLevel.Admin });
         Assert.Null(DataRegistry.Modules.Find("SysLog"));
         Assert.Null(DataRegistry.Modules.Find("SysAppUsers"));
-        ModuleDef Log = SystemDefs.RegisterLogModule(Name);
+        ModuleDef Log = SystemDefs.RegisterSysLogModule(Name);
         ModuleDef Users = null;
         try
         {
