@@ -26,4 +26,8 @@ public sealed class UserContext
     /// Gets the active company ID selected by the host for this session or request.
     /// </summary>
     public string CompanyId { get; init; }
+    /// <summary>
+    /// Gets the authenticated session ID supplied by the host, when available.
+    /// </summary>
+    public string SessionId { get; init; }
 }

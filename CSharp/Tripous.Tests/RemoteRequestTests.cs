@@ -22,7 +22,7 @@ public class RemoteRequestTests
     {
         RemoteRequest Request = new() { Id = Guid.NewGuid().ToString(), OperationName = "DataModule.Edit", ClientType = RemoteClientType.Web };
         Request.Params["ModuleName"] = "SalesOrder";
-        Request.Params["Id"] = "O1";
+        Request["Id"] = "O1";
         string JsonText = Json.Serialize(Request);
         RemoteRequest Loaded = Json.Deserialize<RemoteRequest>(JsonText);
         Assert.Equal(Request.Id, Loaded.Id);
@@ -30,7 +30,8 @@ public class RemoteRequestTests
         Assert.Equal(RemoteClientType.Web, Loaded.ClientType);
         Assert.Equal(RemoteClientType.Unknown, new RemoteRequest().ClientType);
         Assert.Contains("\"Web\"", JsonText);
-        Assert.Equal("SalesOrder", Loaded.Params["ModuleName"].ToString());
+        Assert.Equal("SalesOrder", Loaded["ModuleName"].ToString());
+        Assert.Null(Loaded["Missing"]);
         Assert.Equal("O1", Loaded.Params["Id"].ToString());
     }
 }

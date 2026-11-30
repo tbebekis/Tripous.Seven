@@ -8,7 +8,8 @@ static public partial class AppHost
     /// </summary>
     static void RegisterForms()
     {
-        SystemFormDefs.RegisterAppUsers(DataRegistry.Modules.Get("SysAppUsers"));
+        FormDef AppUsers = SystemFormDefs.RegisterAppUsers(DataRegistry.Modules.Get("SysAppUsers"));
+        AppUsers.ClassName = typeof(CrmAppUsersForm).FullName;
         SystemFormDefs.RegisterLanguages(DataRegistry.Modules.Get("SysLang"));
         SystemFormDefs.RegisterSysLog(DataRegistry.Modules.Get("SysLog"));
         SystemFormDefs.RegisterNumberSeries(DataRegistry.Modules.Get("SysNumberSeries"));

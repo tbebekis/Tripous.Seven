@@ -26,8 +26,8 @@ the project directory.
 
 | Method and path | Request | Result |
 | --- | --- | --- |
-| POST `/api/login` | JSON with `userName` and `password` | `accessToken`, `refreshToken`, and `expiresIn` in seconds |
-| POST `/api/refresh` | JSON with the current `refreshToken` | A new token pair and expiry |
+| POST `/api/login` | JSON with `UserName` and `Password` | `AccessToken`, `RefreshToken`, and `ExpiresIn` in seconds |
+| POST `/api/refresh` | JSON with the current `RefreshToken` | A new token pair and expiry |
 | POST `/api/operations` | Bearer access token and a JSON `RemoteRequest` | `RemoteResponse` |
 | POST `/api/logout` | Bearer access token | 204 and revocation of the current session |
 
@@ -36,6 +36,23 @@ after login. Keep the tokens in memory on the desktop client. Serialize refresh
 calls and replace the pair after a successful refresh. Reusing a still valid
 refresh token that has already been consumed revokes the session. If the refresh
 response is lost after the database update, sign in again.
+
+Send these authenticated password operations to `POST /api/operations`.
+The request uses the standard GUID `Id`, `OperationName`, and `Params`.
+
+| Operation | Parameters |
+| --- | --- |
+| `AppUser.ChangePassword` | `CurrentPassword`, `NewPassword`. The account comes from the session. |
+| `AppUser.ResetPassword` | `UserId`, `NewPassword`. Requires an active Admin or God account. |
+
+A personal password change retains the calling API session and revokes the
+account's other sessions. A password reset revokes every session for the
+target account. A personal change in the direct desktop app revokes every API
+session for the account because it has no calling API session. Revocation
+commits with the password change.
+
+The API checks session validity on every protected request. Once an hour, its
+background worker deletes expired and revoked sessions in batches of 100.
 
 ## Production deployment
 

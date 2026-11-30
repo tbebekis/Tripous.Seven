@@ -43,8 +43,12 @@ static internal class ApiEndpoints
         Api.MapPost("/operations", (HttpRequest HttpRequest, RemoteRequest Request, ApiSessions Sessions) =>
         {
             if (Sessions.Authenticate(GetAccessToken(HttpRequest), out UserContext Context) == null)
+            {
                 return Results.Unauthorized();
-            return Results.Ok(RemoteOperations.Execute(Request, Context));
+            }
+
+            RemoteResponse Response = RemoteOperations.Execute(Request, Context);
+            return Results.Ok(Response.ToJsonObject());
         });
     }
 

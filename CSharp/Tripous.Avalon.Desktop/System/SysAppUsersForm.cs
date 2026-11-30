@@ -32,17 +32,27 @@ public class SysAppUsersForm : DataForm
         string Id = Row.Field<string>("Id");
         string UserName = Row.Field<string>("UserName");
         UserContext Context = Module.UserContext;
-        AppUserAccounts Accounts = new(Db.GetConnectionInfo(ModuleDef.ConnectionName));
         ChangePasswordDialog Dialog = await ChangePasswordDialog.ShowModal(UserName, this, RequireCurrentPassword: false);
         if (!Dialog.Result)
             return;
 
         string Password = Dialog.NewPassword;
-        await Task.Run(() => Accounts.ResetPassword(Context, Id, Password));
+        await Task.Run(() =>
+        {
+            ResetAccountPassword(Context, Id, Password);
+        });
         await MessageBox.Info("Password changed.", this);
     }
 
     // ● protected
+    /// <summary>
+    /// Resets the selected account password using the form module connection.
+    /// </summary>
+    protected virtual void ResetAccountPassword(UserContext Context, string UserId, string Password)
+    {
+        AppUserAccounts Accounts = new(Db.GetConnectionInfo(ModuleDef.ConnectionName));
+        Accounts.ResetPassword(Context, UserId, Password);
+    }
     /// <summary>
     /// Displays the user level in the list using the same lookup as the item editor.
     /// </summary>

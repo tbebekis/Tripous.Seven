@@ -147,6 +147,7 @@ where S.Id = :Id
             })
             {
                 CompanyId = SystemSchema.DefaultCompanyId,
+                SessionId = Token.SessionId,
             };
             return Token;
         }

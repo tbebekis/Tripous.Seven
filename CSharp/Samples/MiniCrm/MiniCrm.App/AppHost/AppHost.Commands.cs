@@ -34,13 +34,15 @@ static public partial class AppHost
             return;
         try
         {
-            AppUserAccounts Accounts = new(Db.GetDefaultConnectionInfo());
-            if (Accounts.Authenticate(User.UserName, Dialog.CurrentPassword) == null)
-                throw new InvalidOperationException("The current password is incorrect.");
-            string Salt = Sec.CreateSalt();
-            string Hash = Sec.HashPassword(Dialog.NewPassword, Salt, 600_000);
-            SqlParams Params = new SqlParams().Add("Id", User.Id).Add("Hash", Hash).Add("Salt", Salt);
-            Store.ExecSql($"update {DbConfig.SysAppUserTableName} set Password = :Hash, Salt = :Salt where Id = :Id", Params);
+            DbConnectionInfo Connection = Db.GetDefaultConnectionInfo();
+            AppUserAccounts Accounts = new(Connection);
+            CrmUserSessions Sessions = new(Connection);
+            string CurrentPassword = Dialog.CurrentPassword;
+            string NewPassword = Dialog.NewPassword;
+            await Task.Run(() =>
+            {
+                Accounts.ChangePassword(fCommandContext, CurrentPassword, NewPassword, Sessions.RevokeForUser);
+            });
             await MessageBox.Info("Password changed.", MainWindow);
         }
         catch (Exception e)

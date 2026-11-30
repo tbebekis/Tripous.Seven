@@ -30,4 +30,24 @@ public class RemoteRequest
     /// Gets or sets the named operation parameters.
     /// </summary>
     public Dictionary<string, object> Params { get; set; } = new();
+    /// <summary>
+    /// Gets or sets a named operation parameter. Returns null when the name is absent.
+    /// </summary>
+    public object this[string Name]
+    {
+        get
+        {
+            if (Params != null && Params.TryGetValue(Name, out object Value))
+            {
+                return Value;
+            }
+
+            return null;
+        }
+        set
+        {
+            Params ??= new();
+            Params[Name] = value;
+        }
+    }
 }

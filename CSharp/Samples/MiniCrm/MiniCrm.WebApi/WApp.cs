@@ -18,6 +18,8 @@ static internal class WApp
         Sys.Initialize();
         Db.Initialize();
         RemOp.Initialize();
+        RemoteOperations.Register(typeof(ChangePasswordOperation));
+        RemoteOperations.Register(typeof(ResetPasswordOperation));
         DbConnectionInfo Connection = new()
         {
             Name = DbConfig.DefaultConnectionName,
@@ -51,6 +53,12 @@ static internal class WApp
         Builder.Services.AddSingleton(Connection);
         Builder.Services.AddSingleton(new AppUserAccounts(Connection));
         Builder.Services.AddSingleton<ApiSessions>();
+        Builder.Services.AddHostedService<SessionCleanupWorker>();
+        Builder.Services.ConfigureHttpJsonOptions(Options =>
+        {
+            Options.SerializerOptions.PropertyNamingPolicy = null;
+            Options.SerializerOptions.DictionaryKeyPolicy = null;
+        });
         IDataProtectionBuilder Protection = Builder.Services.AddDataProtection().SetApplicationName("MiniCrm.WebApi");
         Builder.Services.Configure<KeyManagementOptions>(Options => Options.XmlRepository = new DatabaseKeyRepository(Connection));
 
@@ -86,10 +94,20 @@ static internal class WApp
     /// </summary>
     static public void Run(string[] Args)
     {
-        WebApplicationBuilder Builder = WebApplication.CreateBuilder(Args);
-        ConfigureServices(Builder);
-        WebApplication App = Builder.Build();
-        Configure(App);
-        App.Run();
+        Logger.Initialize();
+        FileLogListener LogListener = new(DefaultFileName: "MiniCrm.WebApi");
+        try
+        {
+            WebApplicationBuilder Builder = WebApplication.CreateBuilder(Args);
+            ConfigureServices(Builder);
+            WebApplication App = Builder.Build();
+            Configure(App);
+            App.Run();
+        }
+        finally
+        {
+            LogListener.Unregister();
+            Logger.Flush();
+        }
     }
 }

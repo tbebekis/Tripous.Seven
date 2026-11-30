@@ -22,9 +22,16 @@ public class AppUserAccounts
     readonly int fCommandTimeout;
 
     // ● private
+    /// <summary>
+    /// Creates a provider command in the supplied transaction without using SqlStore diagnostics.
+    /// </summary>
     DbCommand CreateCommand(SqlTransactionContext Context, string Sql, SqlParams Params = null)
         // Credential parameters must stay out of SqlStore diagnostic logs and exception metadata.
         => fStore.Provider.CreateCommand(Context.Transaction, Sql, Params ?? new(), fCommandTimeout);
+    /// <summary>
+    /// Reads the active account, verifies the password when requested, and records a successful sign-in.
+    /// Returns null when the account cannot be signed in.
+    /// </summary>
     AppUser ReadActiveUser(string UserName, string Password, string CultureCode, bool VerifyPassword)
     {
         using (SqlTransactionContext Context = fStore.BeginTransactionContext())
@@ -143,10 +150,93 @@ public class AppUserAccounts
             ? null
             : ReadActiveUser(UserName.Trim(), Password, CultureCode, VerifyPassword: true);
     /// <summary>
+    /// Changes the signed-in account password after verifying its current password.
+    /// </summary>
+    public void ChangePassword(UserContext UserContext, string CurrentPassword, string NewPassword)
+    {
+        ChangePassword(UserContext, CurrentPassword, NewPassword, null);
+    }
+    /// <summary>
+    /// Changes credentials and runs the supplied application action before committing the transaction.
+    /// </summary>
+    public void ChangePassword(UserContext UserContext, string CurrentPassword, string NewPassword, Action<DbTransaction, string> BeforeCommit)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(CurrentPassword);
+        ArgumentException.ThrowIfNullOrWhiteSpace(NewPassword);
+        string UserId = UserContext?.CurrentUser?.Id;
+        if (string.IsNullOrWhiteSpace(UserId))
+        {
+            throw new UnauthorizedAccessException("An active account is required.");
+        }
+
+        using (SqlTransactionContext Context = fStore.BeginTransactionContext())
+        {
+            string OldHash;
+            string OldSalt;
+            string SelectSql = $@"
+select Password, Salt
+from {fTableName}
+where Id = :Id
+    and IsActive = 1
+";
+            using (DbCommand Command = CreateCommand(Context, SelectSql, new SqlParams().Add("Id", UserId)))
+            using (DbDataReader Reader = Command.ExecuteReader())
+            {
+                if (!Reader.Read())
+                {
+                    throw new UnauthorizedAccessException("An active account is required.");
+                }
+
+                OldHash = Reader.GetString(0);
+                OldSalt = Reader.GetString(1);
+            }
+
+            if (!Sec.VerifyPassword(CurrentPassword, OldHash, OldSalt, fPasswordIterations))
+            {
+                throw new UnauthorizedAccessException("The current password is incorrect.");
+            }
+
+            string Salt = Sec.CreateSalt();
+            string Hash = Sec.HashPassword(NewPassword, Salt, fPasswordIterations);
+            SqlParams Params = new SqlParams()
+                .Add("Id", UserId)
+                .Add("Hash", Hash)
+                .Add("Salt", Salt)
+                .Add("OldHash", OldHash)
+                .Add("OldSalt", OldSalt);
+            string UpdateSql = $@"
+update {fTableName}
+set Password = :Hash,
+    Salt = :Salt
+where Id = :Id
+    and IsActive = 1
+    and Password = :OldHash
+    and Salt = :OldSalt
+";
+            using (DbCommand Command = CreateCommand(Context, UpdateSql, Params))
+            {
+                if (Command.ExecuteNonQuery() != 1)
+                {
+                    throw new UnauthorizedAccessException("The account or its password has changed. Sign in again.");
+                }
+            }
+
+            BeforeCommit?.Invoke(Context.Transaction, UserId);
+            Context.Commit();
+        }
+    }
+    /// <summary>
     /// Sets an account password on behalf of an active administrator or God user.
     /// The acting account's privileges are read from the database.
     /// </summary>
     public void ResetPassword(UserContext UserContext, string UserId, string NewPassword)
+    {
+        ResetPassword(UserContext, UserId, NewPassword, null);
+    }
+    /// <summary>
+    /// Changes credentials and runs the supplied application action before committing the transaction.
+    /// </summary>
+    public void ResetPassword(UserContext UserContext, string UserId, string NewPassword, Action<DbTransaction, string> BeforeCommit)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(UserId);
         ArgumentException.ThrowIfNullOrWhiteSpace(NewPassword);
@@ -174,6 +264,7 @@ public class AppUserAccounts
                 if (Update.ExecuteNonQuery() != 1)
                     throw new InvalidOperationException("The selected application user no longer exists.");
             }
+            BeforeCommit?.Invoke(Context.Transaction, UserId);
             Context.Commit();
         }
     }

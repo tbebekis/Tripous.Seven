@@ -10,4 +10,5 @@ global using Microsoft.AspNetCore.DataProtection.Repositories;
 global using MiniCrm.Lib;
 global using Tripous;
 global using Tripous.Data;
+global using Tripous.Logging;
 global using Tripous.RemoteOps;
