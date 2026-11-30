@@ -14,6 +14,8 @@ namespace Tripous.Avalon.Desktop;
 public class UiItemContext
 {
     DataModule fModule;
+    ModuleDef fModuleDef;
+    IRowProviderHost fRowProviderHost;
     int fColumnCount = 2;
 
     // ● construction
@@ -40,7 +42,24 @@ public class UiItemContext
         return Result;
     }
  
+    /// <summary>
+    /// Initializes item bindings against a remote working table tree.
+    /// </summary>
+    public void BindDataSource(ModuleDef Definition, IDataModule DataSource)
+    {
+        fModuleDef = Definition;
+        DetailReferences = DataSource as IDetailReferenceSource;
+        fRowProviderHost = DataSource.ItemTable;
+        TopTableUiInfo = UiItemInfo.CreateTopTableUiInfo(Definition.Table, Name => (MemTable)fRowProviderHost.GetRowProvider(Name));
+        ItemBinder.RowProvider = GetRowProvider(Definition.Table);
+        ItemBinder.TableInfo = TopTableUiInfo;
+    }
+
     // ● properties
+    /// <summary>
+    /// Gets the reference source used by a remote detail grid.
+    /// </summary>
+    public IDetailReferenceSource DetailReferences { get; private set; }
     /// <summary>
     /// The grid handler.
     /// </summary>
@@ -77,12 +96,12 @@ public class UiItemContext
     /// <summary>
     /// The definition of the data module.
     /// </summary>
-    public ModuleDef ModuleDef => Module.ModuleDef;
+    public ModuleDef ModuleDef => Module?.ModuleDef ?? fModuleDef;
     /// <summary>
     /// Provides access to multiple <see cref="IRowProvider"/>.
     /// <para>Useful when multiple tables are in a one-to-one relationship, such as a Trade, a StoreTrade and a FinTrade table.</para>
     /// </summary>
-    public IRowProviderHost RowProviderHost => Module.RowProviderHost;
+    public IRowProviderHost RowProviderHost => Module?.RowProviderHost ?? fRowProviderHost;
     /// <summary>
     /// The control that receives the generated item page content.
     /// </summary>

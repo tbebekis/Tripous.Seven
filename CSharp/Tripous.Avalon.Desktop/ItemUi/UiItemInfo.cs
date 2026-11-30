@@ -18,9 +18,7 @@ static public class UiItemInfo
     /// </summary>
     static public UiTableInfo CreateTopTableUiInfo(DataModule Module)
     {
-        UiTableInfo Result = CreateUiTableInfo(Module.ModuleDef.Table, Module);
-        AddDetailUiInfo(Result, Module.ModuleDef.Table, Module);
-        return Result;
+        return CreateTopTableUiInfo(Module.ModuleDef.Table, Module.GetTable);
     }
     /// <summary>
     /// Creates UI information for a table.
@@ -38,16 +36,7 @@ static public class UiItemInfo
     /// </summary>
     static public void AddDetailUiInfo(UiTableInfo RootUiInfo, TableDef ParentTableDef, DataModule Module)
     {
-        foreach (TableDef Detail in ParentTableDef.Details)
-        {
-            if (!Detail.IsUiVisible)
-                continue;
-            if (Detail.IsOneToOne)
-                RootUiInfo.OneToOneList.Add(CreateUiTableInfo(Detail, Module));
-            else
-                RootUiInfo.DetailList.Add(CreateDetailTableUiInfo(ParentTableDef, Detail, Module));
-            AddDetailUiInfo(RootUiInfo, Detail, Module);
-        }
+        AddDetailUiInfo(RootUiInfo, ParentTableDef, Module.GetTable);
     }
     /// <summary>
     /// Creates detail table UI information.
@@ -59,6 +48,44 @@ static public class UiItemInfo
         Result.TableDef = TableDef;
         Result.Table = Module.GetTable(TableDef.Name);
         return Result;
+    }
+    /// <summary>
+    /// Creates item metadata using the working tables supplied by a form data source.
+    /// </summary>
+    static internal UiTableInfo CreateTopTableUiInfo(TableDef Definition, Func<string, MemTable> GetTable)
+    {
+        UiTableInfo Root = new()
+        {
+            TableDef = Definition,
+            Table = GetTable(Definition.Name),
+        };
+        AddDetailUiInfo(Root, Definition, GetTable);
+        return Root;
+    }
+    /// <summary>
+    /// Appends the visible detail metadata for a working table tree.
+    /// </summary>
+    static void AddDetailUiInfo(UiTableInfo Root, TableDef Parent, Func<string, MemTable> GetTable)
+    {
+        foreach (TableDef Detail in Parent.Details)
+        {
+            if (!Detail.IsUiVisible)
+            {
+                continue;
+            }
+
+            MemTable Table = GetTable(Detail.Name);
+            if (Detail.IsOneToOne)
+            {
+                Root.OneToOneList.Add(new UiTableInfo { TableDef = Detail, Table = Table });
+            }
+            else
+            {
+                Root.DetailList.Add(new UiDetailTableInfo { ParentTableDef = Parent, TableDef = Detail, Table = Table });
+            }
+
+            AddDetailUiInfo(Root, Detail, GetTable);
+        }
     }
     /// <summary>
     /// Adds the runtime association between a field and its generated control.

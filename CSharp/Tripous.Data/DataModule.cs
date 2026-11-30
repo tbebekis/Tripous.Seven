@@ -12,7 +12,7 @@ namespace Tripous.Data;
 /// Holds the tables and operations of a data module.
 /// </summary>
 [TypeStore]
-public class DataModule
+public class DataModule : IDataModule
 {
     // ● private fields
     int fInserting;
@@ -266,6 +266,48 @@ public class DataModule
         }
     }
 
+    /// <summary>
+    /// Restores the item tree from a packet without saving it.
+    /// </summary>
+    void RestoreJsonItemTree(JsonDataModule Source)
+    {
+        State = (DataMode)Source.State;
+        ItemTable.EventsDisabled = true;
+        try
+        {
+            List<DataRow> DeferredDeletes = new();
+            JsonApplyTableRows(ItemTable, Source, DeferredDeletes);
+            foreach (DataRow Row in DeferredDeletes.OrderByDescending(Row => ((MemTable)Row.Table).Level))
+                Row.Delete();
+        }
+        finally
+        {
+            ItemTable.EventsDisabled = false;
+        }
+    }
+    /// <summary>
+    /// Selects a packet row and its ancestors so the detail sees its actual parent.
+    /// </summary>
+    static void SelectPacketRow(MemTable Table, DataRow Row)
+    {
+        MemTable Master = Table.Master;
+        if (Master != null)
+        {
+            DataRow Parent = Master.Rows.Cast<DataRow>().SingleOrDefault(Candidate =>
+                Candidate.RowState != DataRowState.Deleted
+                && Master.GetColumns(Table.MasterFields).Select(Column => Candidate[Column])
+                    .SequenceEqual(Table.DetailFields.Select(Name => Row[Name])));
+            if (Parent == null)
+            {
+                throw new InvalidOperationException($"The packet row in '{Table.TableName}' has no parent.");
+            }
+
+            SelectPacketRow(Master, Parent);
+        }
+
+        Table.CurrentRow = Row;
+    }
+
     // ● item editing
     /// <summary>
     /// Completes pending edits throughout the item tree before commit validation.
@@ -476,6 +518,67 @@ public class DataModule
     }
 
     // ● list
+    /// <summary>
+    /// Loads the selected list using the local data module.
+    /// </summary>
+    public Task<int> ListSelectAsync(SelectDef Select, SqlFilterDefs Filters)
+    {
+        return Task.FromResult(ListSelect(Select, Filters));
+    }
+    /// <summary>
+    /// Prepares a new item using the local data module.
+    /// </summary>
+    public Task InsertAsync()
+    {
+        Insert();
+        return Task.CompletedTask;
+    }
+    /// <summary>
+    /// Adds a detail row and applies the local module's defaults.
+    /// </summary>
+    public Task<DataRow> AddDetailAsync(MemTable Table)
+    {
+        return Task.FromResult(Table.AddNewRow());
+    }
+    /// <summary>
+    /// Deletes an item using the local data module.
+    /// </summary>
+    public Task DeleteAsync(object RowId)
+    {
+        Delete(RowId);
+        return Task.CompletedTask;
+    }
+    /// <summary>
+    /// Loads an item using the local data module.
+    /// </summary>
+    public Task EditAsync(object RowId)
+    {
+        Edit(RowId);
+        return Task.CompletedTask;
+    }
+    /// <summary>
+    /// Saves the current item using the local data module.
+    /// </summary>
+    public Task CommitAsync()
+    {
+        Commit(Reselect: false);
+        return Task.CompletedTask;
+    }
+    /// <summary>
+    /// Resolves list filters and validates their Boolean types against the local data source.
+    /// </summary>
+    public SqlFilterDefs GetListFilterDefinitions(SelectDef Select)
+    {
+        ArgumentNullException.ThrowIfNull(Select);
+        SqlFilterDefs Filters = Select.FilterDefs;
+        if (Filters == null || Filters.Count == 0)
+        {
+            Filters = Select.DefineFilters(Store);
+        }
+
+        Select.ValidateBooleanFilterTypes(Store, Filters);
+        return Filters;
+    }
     /// <summary>
     /// Selects the list using a SELECT definition.
     /// </summary>
@@ -986,6 +1089,79 @@ public class DataModule
         return new JsonDataModule(this);
     }
     /// <summary>
+    /// Prepares a new top or detail row in the supplied working tree and returns only that row.
+    /// The module must be a fresh instance; this method does not save the tree.
+    /// </summary>
+    public JsonDataTable JsonGetRowDefaults(string TableName, string ParentId, JsonDataModule Source)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(TableName);
+        ArgumentNullException.ThrowIfNull(Source);
+        if (!string.Equals(Source.Name, Name, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException("The packet does not belong to the requested module.", nameof(Source));
+        }
+
+        MemTable Target = GetTable(TableName);
+        List<MemTable> Tree = ItemTable.GetTreeAsFlatList();
+        if (Source.Tables == null || Source.Tables.Count != Tree.Count)
+        {
+            throw new ArgumentException("The packet must contain the complete item tree.", nameof(Source));
+        }
+
+        foreach (MemTable Table in Tree)
+        {
+            JsonDataTable Packet = Source.Tables.SingleOrDefault(Value =>
+                Value != null && string.Equals(Value.Name, Table.TableName, StringComparison.OrdinalIgnoreCase));
+            if (Packet?.Columns == null || !Packet.Columns.Select(Column => Column?.Name)
+                .SequenceEqual(Table.Columns.Cast<DataColumn>().Select(Column => Column.ColumnName), StringComparer.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException($"The packet columns do not match table '{Table.TableName}'.", nameof(Source));
+            }
+        }
+
+        DataRow Row;
+        if (Target == ItemTable)
+        {
+            if (!string.IsNullOrEmpty(ParentId) || Source.Tables.Any(Table => Table.Rows?.Count > 0 || Table.Deleted?.Count > 0))
+            {
+                throw new ArgumentException("A new top row requires an empty item tree and no parent.", nameof(Source));
+            }
+
+            Insert();
+            Row = CurrentRow;
+        }
+        else
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(ParentId);
+            if (Source.State != (int)DataMode.Edit && Source.State != (int)DataMode.Insert)
+            {
+                throw new ArgumentException("An active item is required to add a detail.", nameof(Source));
+            }
+
+            RestoreJsonItemTree(Source);
+            MemTable Master = Target.Master;
+            DataRow ParentRow = Master.Rows.Cast<DataRow>().SingleOrDefault(Candidate =>
+                Candidate.RowState != DataRowState.Deleted
+                && string.Equals(Convert.ToString(Candidate[Master.KeyField], System.Globalization.CultureInfo.InvariantCulture),
+                    ParentId, Master.CaseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase));
+            if (ParentRow == null)
+            {
+                throw new ArgumentException("The parent row was not found in the working tree.", nameof(ParentId));
+            }
+
+            SelectPacketRow(Master, ParentRow);
+            Row = Target.AddNewRow();
+        }
+
+        using (DataTable tblResult = Target.Clone())
+        {
+            tblResult.ImportRow(Row);
+            TableDef Definition = ModuleDef.GetTables().Single(Table =>
+                string.Equals(Table.Name, Target.TableName, StringComparison.OrdinalIgnoreCase));
+            return new JsonDataTable(tblResult, Definition);
+        }
+    }
+    /// <summary>
     /// Executes a named list SELECT and returns the table packet and selected name.
     /// An empty name selects the first registered SELECT.
     /// </summary>
@@ -1041,19 +1217,7 @@ public class DataModule
     {
         LastTableSetResult = null;
         ArgumentNullException.ThrowIfNull(Source);
-        State = (DataMode)Source.State;
-        ItemTable.EventsDisabled = true;
-        try
-        {
-            List<DataRow> DeferredDeletes = new();
-            JsonApplyTableRows(ItemTable, Source, DeferredDeletes);
-            foreach (DataRow Row in DeferredDeletes.OrderByDescending(Row => ((MemTable)Row.Table).Level))
-                Row.Delete();
-        }
-        finally
-        {
-            ItemTable.EventsDisabled = false;
-        }
+        RestoreJsonItemTree(Source);
         Commit(true);
         return new JsonDataModule(this);
     }

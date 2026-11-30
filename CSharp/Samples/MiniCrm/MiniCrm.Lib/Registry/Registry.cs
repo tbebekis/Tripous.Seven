@@ -42,6 +42,23 @@ static public partial class Registry
         return Schema;
     }
     /// <summary>
+    /// Registers the Customer, Contact and Activity Type definitions for the remote desktop client.
+    /// </summary>
+    static public ModuleDef RegisterRemoteCustomer()
+    {
+        RegistryVersion1 Version = new();
+        Version.RegisterLookupSources();
+        Version.RegisterLocators();
+        Version.RegisterCustomerModule();
+        Version.RegisterActivityTypeModule();
+        Version.RegisterContactModule();
+        DataRegistry.Locators.UpdateReferences();
+        DataRegistry.Modules.UpdateReferences();
+
+        ModuleDef Customer = DataRegistry.Modules.Get("Customer");
+        return Customer;
+    }
+    /// <summary>
     /// Registers the data modules, lookups, locators and application settings.
     /// </summary>
     static public void RegisterDescriptors()

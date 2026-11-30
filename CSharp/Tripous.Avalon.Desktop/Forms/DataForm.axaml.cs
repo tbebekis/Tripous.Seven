@@ -31,7 +31,7 @@ namespace Tripous.Avalon.Desktop;
 /// </para>
 /// <para>
 /// Startup is the only intentional exception to the general rule. <see cref="ExecuteStartAction"/>
-/// may call <c>ExecuteEdit(RowId)</c> or <c>ExecuteInsert()</c> directly and delayed through the UI
+/// may call <c>ExecuteEditAsync(RowId)</c> or <c>ExecuteInsertAsync()</c> directly and delayed through the UI
 /// dispatcher. At startup the list part may not be loaded yet, so <c>Execute(Edit)</c> cannot always
 /// resolve the desired row through the current list row. This exception is for bootstrapping only;
 /// normal UI actions should still use <see cref="Execute(DataFormAction)"/>.
@@ -322,24 +322,29 @@ public partial class DataForm : AppForm
         if (StartAction == DataFormAction.Edit && !Sys.IsNull(DataFormContext.RowId))
         {
             fListTargetId = DataFormContext.RowId;
-            Ui.Post(() =>
+            await Dispatcher.UIThread.InvokeAsync(async () =>
             {
-                ExecuteEdit(DataFormContext.RowId);
+                await ExecuteEditAsync(DataFormContext.RowId);
                 UpdateUi();
-            });
+            }, DispatcherPriority.Background);
 
             return;
         }
         else if (StartAction == DataFormAction.Insert)
         {
-            Ui.Post(() =>
+            await Dispatcher.UIThread.InvokeAsync(async () =>
             {
-                if (Module.State != DataMode.Insert)
-                    ExecuteInsert();
-                else
+                if (Module?.State == DataMode.Insert)
+                {
                     FormState = DataFormState.Insert;
+                }
+                else
+                {
+                    await ExecuteInsertAsync();
+                }
+
                 UpdateUi();
-            });
+            }, DispatcherPriority.Background);
 
             return;
         }
@@ -351,6 +356,32 @@ public partial class DataForm : AppForm
     /// </summary>
     /// <param name="Value">The action to execute.</param>
     protected virtual async Task Execute(DataFormAction Value)
+    {
+        if (Module != null)
+        {
+            await ExecuteCore(Value);
+            return;
+        }
+
+        if (!IsEnabled || Value.In(InvalidActions))
+        {
+            return;
+        }
+
+        IsEnabled = false;
+        try
+        {
+            await ExecuteCore(Value);
+        }
+        finally
+        {
+            IsEnabled = true;
+        }
+    }
+    /// <summary>
+    /// Dispatches a form action and updates the controls on completion.
+    /// </summary>
+    async Task ExecuteCore(DataFormAction Value)
     {
         if (!Executing(Value))
         {
@@ -374,12 +405,14 @@ public partial class DataForm : AppForm
                     await ExecuteList();
                     break;
                 case DataFormAction.Insert:
-                    ExecuteInsert();
+                    await ExecuteInsertAsync();
                     break;
                 case DataFormAction.Edit:
                     oId = GetCurrentListId();
                     if (!Sys.IsNull(oId))
-                        ExecuteEdit(oId);
+                    {
+                        await ExecuteEditAsync(oId);
+                    }
                     break;
                 case DataFormAction.Delete:
                     oId = GetCurrentListId();
@@ -579,6 +612,21 @@ public partial class DataForm : AppForm
         this.FormState = DataFormState.Insert;
     }
     /// <summary>
+    /// Prepares an item and enters Insert after the data source returns it.
+    /// </summary>
+    protected virtual async Task ExecuteInsertAsync()
+    {
+        if (Module != null)
+        {
+            ExecuteInsert();
+            return;
+        }
+
+        await DataFormContext.DataSource.InsertAsync();
+        ItemPage?.Refresh();
+        FormState = DataFormState.Insert;
+    }
+    /// <summary>
     /// Executes the Edit action.
     /// </summary>
     /// <param name="oId">The row identifier to edit.</param>
@@ -596,6 +644,22 @@ public partial class DataForm : AppForm
         }
     }
     /// <summary>
+    /// Opens an item for editing and waits for the load to finish.
+    /// </summary>
+    protected virtual async Task ExecuteEditAsync(object RowId)
+    {
+        if (Module != null)
+        {
+            ExecuteEdit(RowId);
+            return;
+        }
+
+        await DataFormContext.DataSource.EditAsync(RowId);
+        UiLog($"Loaded {GetItemLogText(RowId)}");
+        ItemPage?.Refresh();
+        FormState = DataFormState.Edit;
+    }
+    /// <summary>
     /// Executes the Delete action.
     /// </summary>
     /// <param name="oId">The row identifier to delete.</param>
@@ -610,12 +674,30 @@ public partial class DataForm : AppForm
             
             if (await MessageBox.YesNo($"Delete item: {LogText}?", this))
             {
-                Delete(oId);
+                if (Module != null)
+                {
+                    Delete(oId);
+                }
+                else
+                {
+                    await DataFormContext.DataSource.DeleteAsync(oId);
+                    ListIsDirty = true;
+                }
+
                 string Message = $"Deleted {LogText}";
-                UiLogStatement($"DELETE - {Message}", Module.ItemTable.Sqls.DeleteRowSql);
+                UiLogStatement($"DELETE - {Message}", Module?.ItemTable.Sqls.DeleteRowSql);
                 Ui.SuccessNote(Message);
                 if (IsInListState)
-                    await Execute(DataFormAction.RefreshList);
+                {
+                    if (Module != null)
+                    {
+                        await Execute(DataFormAction.RefreshList);
+                    }
+                    else
+                    {
+                        await ExecuteRefreshList();
+                    }
+                }
             }
         }
     }
@@ -629,13 +711,13 @@ public partial class DataForm : AppForm
         Saving = true;
         try
         {
-            Save();
-            fListTargetId = Module.LastCommittedId;
-            string Message = $"Saved {GetItemLogText(Module.LastCommittedId)}";
+            await SaveAsync();
+            fListTargetId = DataFormContext.DataSource.LastCommittedId;
+            string Message = $"Saved {GetItemLogText(fListTargetId)}";
             if (WasInsert)
-                UiLogStatement($"INSERT - {Message}", Module.ItemTable.Sqls.InsertRowSql);
+                UiLogStatement($"INSERT - {Message}", Module?.ItemTable.Sqls.InsertRowSql);
             else
-                UiLogStatement($"UPDATE - {Message}", Module.ItemTable.Sqls.UpdateRowSql);
+                UiLogStatement($"UPDATE - {Message}", Module?.ItemTable.Sqls.UpdateRowSql);
             Ui.SuccessNote(Message);
             ItemPage?.RestoreDetailGridSelection(DetailGridSelection);
         }
@@ -645,7 +727,6 @@ public partial class DataForm : AppForm
         }
 
         this.FormState = DataFormState.Edit;
-        await Task.CompletedTask;
     }
     /// <summary>
     /// Confirms pending changes and reloads the current item from the database.
@@ -664,7 +745,17 @@ public partial class DataForm : AppForm
             CancelChanges();
         }
 
-        Refresh();
+        if (Module != null)
+        {
+            Refresh();
+        }
+        else
+        {
+            await DataFormContext.DataSource.EditAsync(Id);
+            ListIsDirty = true;
+            ItemPage?.Refresh();
+        }
+
         UiLog($"Refreshed {GetItemLogText(Id)}");
     }
     /// <summary>
@@ -728,15 +819,27 @@ public partial class DataForm : AppForm
 
             cboSelectList.Focus();
  
-            await Dispatcher.UIThread.InvokeAsync(() => 
+            await Dispatcher.UIThread.InvokeAsync(async () =>
             {
                 UnBindListGrid();
-                int RowCount = Module.ListSelect(SelectDef, Filters);
+                int RowCount;
+                try
+                {
+                    RowCount = await DataFormContext.DataSource.ListSelectAsync(SelectDef, Filters);
+                }
+                catch
+                {
+                    BindListGrid(SelectDef);
+                    ApplyIdColumnsVisible();
+                    GoToListOID(LastOID);
+                    throw;
+                }
+
                 ListIsDirty = false;
                 BindListGrid(SelectDef);
                 ApplyIdColumnsVisible();
 
-                UiLogStatement($"List SELECT - Rows: {RowCount}", SelectDef.SqlText);
+                UiLogStatement($"List SELECT - Rows: {RowCount}", Module != null ? SelectDef.SqlText : null);
                 
                 GoToListOID(LastOID);
             });
@@ -750,14 +853,14 @@ public partial class DataForm : AppForm
     /// <returns>True if the row was found and selected; otherwise, false.</returns>
     protected virtual bool GoToListOID(object oId)
     {
-        DataView DataView = Module.ListTable.DataView;
+        DataView DataView = DataFormContext.DataSource.ListTable.DataView;
         
         if (!Sys.IsNull(oId))
         {
             object RowOID;
-            if (DataView.Table.FindColumn(Module.ItemTable.KeyField) != null)
+            if (DataView.Table.FindColumn(DataFormContext.DataSource.ItemTable.KeyField) != null)
             {
-                string FieldName = Module.ItemTable.KeyField;
+                string FieldName = DataFormContext.DataSource.ItemTable.KeyField;
                 
                 for (int Index = 0; Index < DataView.Count; Index++)
                 {
@@ -799,7 +902,7 @@ public partial class DataForm : AppForm
         if (!IsModal || DataFormContext == null || ModalResult != ModalResult.Ok)
             return;
 
-        object ResultData = Module?.LastCommittedId;
+        object ResultData = DataFormContext.DataSource.LastCommittedId;
         if (Sys.IsNull(ResultData))
             ResultData = GetCurrentListId();
 
@@ -836,6 +939,22 @@ public partial class DataForm : AppForm
         Broadcaster.Send("DataModule.Saved", this, CreateSavedBroadcasterArgs(Module.LastCommittedId, WasInsert));
     }
     /// <summary>
+    /// Saves the current item and waits for the save to finish.
+    /// </summary>
+    protected virtual async Task SaveAsync()
+    {
+        if (Module != null)
+        {
+            Save();
+            return;
+        }
+
+        await DataFormContext.DataSource.CommitAsync();
+        ListIsDirty = true;
+        Broadcaster.Send("DataModule.Saved", this,
+            CreateSavedBroadcasterArgs(DataFormContext.DataSource.LastCommittedId, WasInsert: FormState == DataFormState.Insert));
+    }
+    /// <summary>
     /// Reloads the current item and refreshes its controls.
     /// </summary>
     protected virtual void Refresh()
@@ -853,13 +972,13 @@ public partial class DataForm : AppForm
     /// Returns true when the data module has changes.
     /// </summary>
     /// <returns>True if the data module has changes; otherwise, false.</returns>
-    protected virtual bool HasChanges() => Module.HasChanges();
+    protected virtual bool HasChanges() => DataFormContext.DataSource.HasChanges();
     /// <summary>
     /// Cancels changes in the data module.
     /// </summary>
     protected virtual void CancelChanges()
     {
-        Module.Cancel();
+        DataFormContext.DataSource.Cancel();
     }
     /// <summary>
     /// Returns true when a detail grid command can execute.
@@ -976,7 +1095,7 @@ public partial class DataForm : AppForm
     protected virtual void BindListGrid(SelectDef SelectDef)
     {
         gridList.SettingsSuggestedFileName = $"{ModuleDef.Name}-ListGrid.json";
-        GroupGridBinder.BindGrid(SelectDef, gridList, Module.ListTable.DataView, GoToFirst: true, TableDef: ModuleDef.Table);
+        GroupGridBinder.BindGrid(SelectDef, gridList, DataFormContext.DataSource.ListTable.DataView, GoToFirst: true, TableDef: ModuleDef.Table);
         ApplyIdColumnsVisible();
     }
     /// <summary>
@@ -1119,7 +1238,7 @@ public partial class DataForm : AppForm
         btnToggleIds.IsEnabled = true;
         
         btnInsert.IsEnabled = IsEditableForm && !DataFormAction.Insert.In(InvalidActions) && FormState.In(DataFormState.List | DataFormState.Edit);
-        btnEdit.IsEnabled = !DataFormAction.Insert.In(InvalidActions) && FormState.In(DataFormState.List) && !IsListEmpty; 
+        btnEdit.IsEnabled = !DataFormAction.Edit.In(InvalidActions) && FormState.In(DataFormState.List) && !IsListEmpty;
         btnDelete.IsEnabled = IsEditableForm && !DataFormAction.Delete.In(InvalidActions) && FormState.In(DataFormState.List) && !IsListEmpty;
         btnRefresh.IsEnabled = !DataFormAction.Refresh.In(InvalidActions) && FormState == DataFormState.Edit && CurrentRow != null;
         btnSave.IsEnabled = IsEditableForm && FormState.In(DataFormState.Insert | DataFormState.Edit);
@@ -1192,13 +1311,7 @@ public partial class DataForm : AppForm
         SelectDef SelectDef = cboSelectList.SelectedItem as SelectDef;
         if (SelectDef != null && (SelectDef.UseFilters || ModuleDef.UseFilters))
         {
-            SqlFilterDefs FilterDefs = null;
-            if (SelectDef.FilterDefs == null || SelectDef.FilterDefs.Count == 0)
-                FilterDefs = SelectDef.DefineFilters(Module.Store);
-            else
-                FilterDefs = SelectDef.FilterDefs;
-
-            SelectDef.ValidateBooleanFilterTypes(Module.Store, FilterDefs);
+            SqlFilterDefs FilterDefs = DataFormContext.DataSource.GetListFilterDefinitions(SelectDef);
             FilterDefs = GetSavedFilterValues(SelectDef, FilterDefs);
             FilterPanelHandler.CreateFilterControls(FilterDefs);
         }
@@ -1304,7 +1417,7 @@ public partial class DataForm : AppForm
     /// <summary>
     /// The current row in the item part
     /// </summary>
-    public DataRow CurrentRow => Module?.ItemTable?.CurrentRow;
+    public DataRow CurrentRow => DataFormContext?.DataSource?.ItemTable?.CurrentRow;
     /// <summary>
     /// The state of a data-form indicates the UI the form is currently displaying
     /// </summary>
@@ -1341,7 +1454,7 @@ public partial class DataForm : AppForm
     /// <summary>
     /// True when the list grid/table is empty.
     /// </summary>
-    public bool IsListEmpty => Module == null || Module.ListTable == null || Module.ListTable.Rows.Count == 0;
+    public bool IsListEmpty => DataFormContext?.DataSource?.ListTable?.Rows.Count is null or 0;
     /// <summary>
     /// True when the list should be reloaded.
     /// </summary>

@@ -2,6 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>Tripous.Seven.MiniCrm.WebApi</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../MiniCrm.Lib/MiniCrm.Lib.csproj" />

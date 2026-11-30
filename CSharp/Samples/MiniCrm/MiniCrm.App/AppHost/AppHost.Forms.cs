@@ -15,6 +15,7 @@ static public partial class AppHost
         SystemFormDefs.RegisterNumberSeries(DataRegistry.Modules.Get("SysNumberSeries"));
         DesktopRegistry.AddForm("ActivityType", TitleKey: "Activity Types", Module: "ActivityType", Group: "Setup");
         DesktopRegistry.AddForm("Customer", TitleKey: "Customers", Module: "Customer", Group: "CRM");
+        DataRegistry.Modules.Get("Customer").FactBoxes.Get("Structure").DesktopControlClassName = typeof(ItemStructureFactBoxControl).FullName;
         DesktopRegistry.AddForm("Contact", TitleKey: "Contacts", Module: "Contact", Group: "CRM");
         DesktopRegistry.AddForm("Activity", TitleKey: "Activities", Module: "Activity", Group: "CRM");
         DesktopRegistry.Forms.UpdateReferences();

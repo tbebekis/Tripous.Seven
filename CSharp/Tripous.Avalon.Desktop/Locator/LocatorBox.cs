@@ -14,6 +14,7 @@ namespace Tripous.Avalon.Desktop;
 public class LocatorBox: UserControl
 {
     // ● private fields
+    int fRemoteSearchVersion;
     /// <summary>
     /// The root panel.
     /// </summary>
@@ -306,35 +307,77 @@ public class LocatorBox: UserControl
         try
         {
             fLastResult = Locators.Execute(CreateRequest(TextBox));
-            if (fLastResult.HasTooManyResults)
-            {
-                ClosePopup();
-                LogBox.AppendLine($"Locator: Too many rows for term: {LogTerm}");
-                Ui.Post(async () => await MessageBox.Info(fLastResult.Message, this));
-            }
-            else if (fLastResult.Status == LocatorResultStatus.NoResult)
-            {
-                ClosePopup();
-                LogBox.AppendLine($"Locator: No rows found for term: {LogTerm}");
-                Ui.Post(async () => await MessageBox.Info("No rows found.", this));
-            }
-            else if (fLastResult.HasSingleResult)
-            {
-                ClosePopup();
-                LogBox.AppendLine($"Locator: Found 1 row for term: {LogTerm}");
-                AssignRow(fLastResult.Table.Rows[0]);
-            }
-            else
-            {
-                LogBox.AppendLine($"Locator: Found {fLastResult.Count} rows for term: {LogTerm}");
-                OpenPopup(TextBox);
-            }
+            ShowSearchResult(TextBox, LogTerm);
         }
         catch (Exception e)
         {
             ClosePopup();
             LogBox.AppendLine($"Locator: {e.Message}");
             Ui.Post(async () => await MessageBox.Error(e, this));
+        }
+    }
+    /// <summary>
+    /// Shows the active locator result or applies the single matching row.
+    /// </summary>
+    void ShowSearchResult(TextBox TextBox, string LogTerm)
+    {
+        if (fLastResult.HasError)
+        {
+            throw new InvalidOperationException(fLastResult.Message);
+        }
+
+        if (fLastResult.HasTooManyResults)
+        {
+            ClosePopup();
+            LogBox.AppendLine($"Locator: Too many rows for term: {LogTerm}");
+            Ui.Post(async () => await MessageBox.Info(fLastResult.Message, this));
+        }
+        else if (fLastResult.Status == LocatorResultStatus.NoResult)
+        {
+            ClosePopup();
+            LogBox.AppendLine($"Locator: No rows found for term: {LogTerm}");
+            Ui.Post(async () => await MessageBox.Info("No rows found.", this));
+        }
+        else if (fLastResult.HasSingleResult)
+        {
+            ClosePopup();
+            LogBox.AppendLine($"Locator: Found 1 row for term: {LogTerm}");
+            AssignRow(fLastResult.Table.Rows[0]);
+        }
+        else
+        {
+            LogBox.AppendLine($"Locator: Found {fLastResult.Count} rows for term: {LogTerm}");
+            OpenPopup(TextBox);
+        }
+    }
+    /// <summary>
+    /// Runs a remote search and ignores results for an inactive row or superseded input.
+    /// </summary>
+    async Task SearchRemoteAsync(TextBox TextBox)
+    {
+        int Version = fRemoteSearchVersion;
+        DataRow Row = ContextRowProvider?.CurrentRow;
+        LocatorRequest Request = CreateRequest(TextBox);
+        try
+        {
+            LocatorResult Result = await RemoteSearchAsync(Request);
+            if (Version != fRemoteSearchVersion || !ReferenceEquals(Row, ContextRowProvider?.CurrentRow)
+                || TopLevel.GetTopLevel(this) == null)
+            {
+                Result.Table?.Dispose();
+                return;
+            }
+
+            fLastResult = Result;
+            ShowSearchResult(TextBox, Request.SearchTerm);
+        }
+        catch (Exception Error)
+        {
+            if (Version == fRemoteSearchVersion)
+            {
+                ClosePopup();
+                Ui.Post(async () => await MessageBox.Error(Error, this));
+            }
         }
     }
     /// <summary>
@@ -365,10 +408,22 @@ public class LocatorBox: UserControl
     /// <summary>
     /// Handles text changes.
     /// </summary>
-    protected virtual void TextBox_TextChanged(object Sender, TextChangedEventArgs Args)
+    protected virtual async void TextBox_TextChanged(object Sender, TextChangedEventArgs Args)
     {
-        if (Sender is TextBox TextBox && ContainsSearchTrigger(TextBox.Text))
+        fRemoteSearchVersion++;
+        if (Sender is not TextBox TextBox || !ContainsSearchTrigger(TextBox.Text))
+        {
+            return;
+        }
+
+        if (RemoteSearchAsync != null)
+        {
+            await SearchRemoteAsync(TextBox);
+        }
+        else
+        {
             Search(TextBox);
+        }
     }
     /// <summary>
     /// Handles result grid key down.
@@ -520,6 +575,10 @@ public class LocatorBox: UserControl
     /// Provides the current row context.
     /// </summary>
     public IRowProvider ContextRowProvider { get; set; }
+    /// <summary>
+    /// Gets or sets the search used by an editor on a remote form.
+    /// </summary>
+    internal Func<LocatorRequest, Task<LocatorResult>> RemoteSearchAsync { get; set; }
     /// <summary>
     /// The reference menu button.
     /// </summary>

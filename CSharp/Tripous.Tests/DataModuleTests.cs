@@ -110,6 +110,23 @@ public class DataModuleTests
     }
 
     /// <summary>
+    /// Derives a nested detail default from the unsaved item and selected parent.
+    /// </summary>
+    public sealed class WorkingTreeDefaultsModule : DataModule
+    {
+        /// <summary>
+        /// Sets a note from values in two levels of the working tree.
+        /// </summary>
+        protected override void SetDefaultValues(MemTable Table, DataRow Row)
+        {
+            if (Table.TableName == "AddressNote")
+            {
+                Row["Text"] = $"{ItemTable.CurrentRow["Name"]} / {Table.Master.CurrentRow["City"]}";
+            }
+        }
+    }
+
+    /// <summary>
     /// A module that rejects operations through its overridable checks.
     /// </summary>
     public class CheckedModule : DataModule
@@ -308,6 +325,57 @@ public class DataModuleTests
     }
 
     // ● public
+    /// <summary>
+    /// Prepares top and nested detail rows and resolves a parent from unsaved packet data.
+    /// </summary>
+    [Fact]
+    public void RowDefaultsUseUnsavedTreeAndSelectedParent()
+    {
+        string ConnectionName = $"Connection_{Guid.NewGuid():N}";
+        Db.Connections.Add(new DbConnectionInfo { Name = ConnectionName, ConnectionString = "Data Source=:memory:" });
+        try
+        {
+            ModuleDef Definition = CreateDefinition("CustomerModule", ConnectionName);
+            TableDef AddressDefinition = Definition.Table.Details.Get("Address");
+            TableDef NoteDefinition = AddressDefinition.AddDetail("AddressNote", "Id", "AddressId");
+            NoteDefinition.AddId();
+            NoteDefinition.AddString("AddressId", 40);
+            NoteDefinition.AddString("Text", 128);
+
+            WorkingTreeDefaultsModule Client = new();
+            Client.Initialize(Definition);
+            WorkingTreeDefaultsModule TopServer = new();
+            TopServer.Initialize(Definition);
+            JsonDataTable Top = TopServer.JsonGetRowDefaults("Customer", null, Client.JsonInitialize());
+            Assert.Equal((int)DataRowState.Added, Assert.Single(Top.Rows).State);
+
+            Client.Insert();
+            Client.CurrentRow["Name"] = "Unsaved customer";
+            MemTable Addresses = Client.GetTable("Address");
+            Addresses.AddNewRow()["City"] = "First city";
+            DataRow Parent = Addresses.AddNewRow();
+            Parent["City"] = "Selected city";
+            string ParentId = Parent.Field<string>("Id");
+            JsonDataModule Working = Client.JsonInitialize();
+
+            WorkingTreeDefaultsModule Server = new();
+            Server.Initialize(Definition);
+            JsonDataTable Result = Server.JsonGetRowDefaults("AddressNote", ParentId, Working);
+            JsonDataRow Draft = Assert.Single(Result.Rows);
+            Assert.Equal((int)DataRowState.Added, Draft.State);
+            Assert.Equal(ParentId, Draft.Data[Result.Columns.FindIndex(Column => Column.Name == "AddressId")]);
+            Assert.Equal("Unsaved customer / Selected city", Draft.Data[Result.Columns.FindIndex(Column => Column.Name == "Text")]);
+            Assert.Empty(Client.GetTable("AddressNote").Rows);
+
+            WorkingTreeDefaultsModule Invalid = new();
+            Invalid.Initialize(Definition);
+            Assert.Throws<ArgumentException>(() => Invalid.JsonGetRowDefaults("AddressNote", "missing", Working));
+        }
+        finally
+        {
+            Db.Connections.Remove(ConnectionName);
+        }
+    }
     /// <summary>
     /// Declared user audit fields require an application user and are saved on the main item.
     /// </summary>

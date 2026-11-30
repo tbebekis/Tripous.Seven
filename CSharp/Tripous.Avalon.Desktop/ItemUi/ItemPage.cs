@@ -59,6 +59,7 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
     /// The grid of the built-in item data FactBox.
     /// </summary>
     protected GroupGrid fDataFactBoxGrid;
+    int fRemoteFactBoxVersion;
     /// <summary>
     /// The created FactBox controls by definition.
     /// </summary>
@@ -224,7 +225,9 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
         try
         {
             ItemFactBoxContext FactBoxContext = CreateFactBoxContext(Def);
-            object Data = GetFactBoxData(Def, FactBoxContext);
+            object Data = DataFormContext.DataSource is IFactBoxDataSource
+                ? null
+                : GetFactBoxData(Def, FactBoxContext);
             ItemFactBoxControl Control = string.IsNullOrWhiteSpace(Def.DesktopControlClassName)
                 ? null
                 : TypeStore.CreateInstance<ItemFactBoxControl>(Def.DesktopControlClassName);
@@ -294,7 +297,7 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
     /// <returns>The item tables.</returns>
     protected virtual List<MemTable> GetDataFactBoxTables()
     {
-        return Module?.ItemTable?.GetTreeAsFlatList() ?? [];
+        return DataFormContext.DataSource.ItemTable.GetTreeAsFlatList() ?? [];
     }
     /// <summary>
     /// Binds the item data FactBox grid to a table.
@@ -328,7 +331,7 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
             return;
 
         string TableName = fDataFactBoxTableList.SelectedItem as string;
-        MemTable Table = !string.IsNullOrWhiteSpace(TableName) ? Module?.FindTable(TableName) : null;
+        MemTable Table = !string.IsNullOrWhiteSpace(TableName) ? GetDataFactBoxTables().FirstOrDefault(Table => Table.TableName.IsSameText(TableName)) : null;
         BindDataFactBoxGrid(Table);
     }
     /// <summary>
@@ -413,6 +416,12 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
     {
         RefreshStandardInfoFactBox();
         RefreshDataFactBox();
+        if (DataFormContext.DataSource is IFactBoxDataSource Source)
+        {
+            QueueRemoteFactBoxes(Source);
+            return;
+        }
+
         foreach (Tuple<ItemFactBoxDef, ItemFactBoxControl> Pair in fFactBoxControls)
         {
             try
@@ -426,6 +435,75 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
                 // Ignore a FactBox refresh failure. The initial creation path shows errors in the tab content.
             }
         }
+    }
+    /// <summary>
+    /// Loads the remote FactBoxes for the current saved row when the pane is visible.
+    /// </summary>
+    void QueueRemoteFactBoxes(IFactBoxDataSource Source)
+    {
+        int Version = ++fRemoteFactBoxVersion;
+        DataRow Row = CurrentRow;
+        if (Row == null || Row.RowState == DataRowState.Added || Row.RowState == DataRowState.Deleted)
+        {
+            foreach (Tuple<ItemFactBoxDef, ItemFactBoxControl> Pair in fFactBoxControls)
+            {
+                Pair.Item2.BindFactBox(CreateFactBoxContext(Pair.Item1), null);
+            }
+
+            return;
+        }
+
+        if (!FactBoxPaneVisible || fFactBoxControls.Count == 0)
+        {
+            return;
+        }
+
+        foreach (Tuple<ItemFactBoxDef, ItemFactBoxControl> Pair in fFactBoxControls)
+        {
+            if (!ReferenceEquals(Pair.Item2.Context?.Row, Row))
+            {
+                Pair.Item2.BindFactBox(CreateFactBoxContext(Pair.Item1), null);
+            }
+        }
+
+        object Id = Row[ModuleDef.Table.KeyField];
+        Ui.Post(async () =>
+        {
+            if (Version != fRemoteFactBoxVersion)
+            {
+                return;
+            }
+
+            try
+            {
+                List<JsonItemFactBox> Packets = await Source.LoadFactBoxesAsync(Id);
+                if (Version != fRemoteFactBoxVersion || !FactBoxPaneVisible || !ReferenceEquals(Row, CurrentRow))
+                {
+                    return;
+                }
+
+                foreach (Tuple<ItemFactBoxDef, ItemFactBoxControl> Pair in fFactBoxControls)
+                {
+                    JsonItemFactBox Packet = Packets.Find(Value => Value.Name.IsSameText(Pair.Item1.Name));
+                    ItemFactBoxContext FactBoxContext = CreateFactBoxContext(Pair.Item1);
+                    if (Packet?.Data is JsonElement Element)
+                    {
+                        Pair.Item2.BindRemoteFactBox(FactBoxContext, Element);
+                    }
+                    else
+                    {
+                        Pair.Item2.BindFactBox(FactBoxContext, null);
+                    }
+                }
+            }
+            catch (Exception Error)
+            {
+                if (Version == fRemoteFactBoxVersion)
+                {
+                    LogBox.AppendLine($"FactBox: {Error.Message}");
+                }
+            }
+        });
     }
     /// <summary>
     /// Creates a tab for a FactBox definition.
@@ -531,6 +609,11 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
         if (!string.IsNullOrWhiteSpace(Field.Locator))
         {
             LocatorBox LocatorBox = new();
+            if (Context.DetailReferences != null)
+            {
+                LocatorBox.RemoteSearchAsync = Request => Context.DetailReferences.SearchLocatorAsync(Field, Request);
+            }
+
             ControlBinding Binding = Binder.Bind(LocatorBox, Field);
             if (!Field.IsReadOnly && !Field.IsReadOnlyUI)
             {
@@ -934,6 +1017,33 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
         if (IsReadOnly || Context == null || Context.Binding == null)
             return false;
 
+        if (this.Context.DetailReferences != null)
+        {
+            if (!DataForm.IsEnabled || !DataForm.FormState.In(DataFormState.Insert | DataFormState.Edit))
+            {
+                return false;
+            }
+
+            if (Context.ActionType == ReferenceMenuActionType.Reload)
+            {
+                return Context.Binding is GroupGridColumnBinding Binding
+                    && Binding.GridColumn is GroupGridLookupColumn && Binding.LookupSource != null;
+            }
+
+            if (Context.ActionType is ReferenceMenuActionType.ShowList or ReferenceMenuActionType.Edit or ReferenceMenuActionType.Add)
+            {
+                return (Context.Binding.LookupSource != null || Context.Binding.LocatorDef != null)
+                    && DataFormContext.ReferenceDataSourceFactory != null
+                    && !string.IsNullOrWhiteSpace(Context.FormName)
+                    && DesktopRegistry.Forms.Find(Context.FormName) != null
+                    && (Context.ActionType != ReferenceMenuActionType.Edit || !Sys.IsNull(Context.RowId));
+            }
+
+            return Context.ActionType == ReferenceMenuActionType.Clear
+                && Context.Binding.FieldDef?.IsRequired == false
+                && Context.Binding.Table?.CurrentRow != null;
+        }
+
         switch (Context.ActionType)
         {
             case ReferenceMenuActionType.ShowList:
@@ -984,6 +1094,11 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
     /// <returns>The data form context.</returns>
     public virtual async Task<DataFormContext> ExecuteReferenceShowList(ReferenceMenuCommandContext Context)
     {
+        if (this.Context.DetailReferences != null)
+        {
+            return await ExecuteRemoteReferenceAsync(Context, DataFormAction.List);
+        }
+
         Context.FormContext = await DataFormContext.ShowFormModal(Context.FormName, DataFormAction.List, null, Context.Caller);
         if (IsSuccessfulReferenceResult(Context))
             SetReferenceValue(Context, Context.FormContext.ResultData);
@@ -996,9 +1111,38 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
     /// <returns>The command result.</returns>
     public virtual object ExecuteReferenceReload(ReferenceMenuCommandContext Context)
     {
+        if (this.Context.DetailReferences != null)
+        {
+            return ReloadRemoteReferenceAsync(Context);
+        }
+
         ReloadReferenceLookup(Context);
         RefreshReferenceBinding(Context);
         return null;
+    }
+    /// <summary>
+    /// Replaces the detail grid's lookup choices after an API reload succeeds.
+    /// </summary>
+    async Task ReloadRemoteReferenceAsync(ReferenceMenuCommandContext Command)
+    {
+        GroupGridColumnBinding Binding = (GroupGridColumnBinding)Command.Binding;
+        GroupGridLookupColumn Column = (GroupGridLookupColumn)Binding.GridColumn;
+        DataForm.IsEnabled = false;
+        try
+        {
+            LookupSource Lookup = await Context.DetailReferences.ReloadLookupAsync(Binding.FieldDef);
+            Binding.LookupSource = Lookup;
+            Column.LookupItemsSource = Lookup.GetList();
+            RefreshReferenceBinding(Command);
+        }
+        catch (Exception Error)
+        {
+            await MessageBox.Error(Error, Command.Caller);
+        }
+        finally
+        {
+            DataForm.IsEnabled = true;
+        }
     }
     /// <summary>
     /// Executes the Edit reference command.
@@ -1007,6 +1151,11 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
     /// <returns>The data form context.</returns>
     public virtual async Task<DataFormContext> ExecuteReferenceEdit(ReferenceMenuCommandContext Context)
     {
+        if (this.Context.DetailReferences != null)
+        {
+            return await ExecuteRemoteReferenceAsync(Context, DataFormAction.Edit);
+        }
+
         Context.FormContext = await DataFormContext.ShowFormModal(Context.FormName, DataFormAction.Edit, Context.RowId, Context.Caller);
         if (IsSuccessfulReferenceResult(Context))
         {
@@ -1022,6 +1171,11 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
     /// <returns>The data form context.</returns>
     public virtual async Task<DataFormContext> ExecuteReferenceAdd(ReferenceMenuCommandContext Context)
     {
+        if (this.Context.DetailReferences != null)
+        {
+            return await ExecuteRemoteReferenceAsync(Context, DataFormAction.Insert);
+        }
+
         Context.FormContext = await DataFormContext.ShowFormModal(Context.FormName, DataFormAction.Insert, null, Context.Caller);
         if (IsSuccessfulReferenceResult(Context))
         {
@@ -1029,6 +1183,73 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
             SetReferenceValue(Context, Context.FormContext.ResultData);
         }
         return Context.FormContext;
+    }
+    /// <summary>
+    /// Opens a registered remote reference form and applies its accepted result.
+    /// </summary>
+    async Task<DataFormContext> ExecuteRemoteReferenceAsync(ReferenceMenuCommandContext Command, DataFormAction StartAction)
+    {
+        IDataModule Source = await DataFormContext.ReferenceDataSourceFactory(Command.FormName);
+        DataFormContext Dialog = DataFormContext.CreateWithDataSource(Command.FormName, Source, Command.Caller);
+        Dialog.StartAction = StartAction;
+        Dialog.RowId = Command.RowId;
+        Dialog.ReferenceDataSourceFactory = DataFormContext.ReferenceDataSourceFactory;
+        Command.FormContext = await AppFormDialog.ShowModalDataForm(Dialog);
+        if (IsSuccessfulReferenceResult(Command))
+        {
+            object Value = Command.FormContext.ResultData;
+            if (Command.Binding.LocatorDef != null)
+            {
+                await ApplyRemoteLocatorSelectionAsync(Command, Value);
+            }
+            else
+            {
+                if (StartAction != DataFormAction.List || Source.LastCommittedId != null)
+                {
+                    await ReloadRemoteReferenceAsync(Command);
+                }
+
+                SetReferenceValue(Command, Value);
+            }
+        }
+
+        return Command.FormContext;
+    }
+    /// <summary>
+    /// Resolves an accepted locator choice and updates the reference and its display fields.
+    /// </summary>
+    async Task ApplyRemoteLocatorSelectionAsync(ReferenceMenuCommandContext Command, object Value)
+    {
+        DataRow Target = Command.Binding.Table?.CurrentRow;
+        if (Target == null || Sys.IsNull(Value))
+        {
+            return;
+        }
+
+        DataForm.IsEnabled = false;
+        try
+        {
+            LocatorRequest Request = new() { KeyValue = Value };
+            LocatorResult Result = await Context.DetailReferences.SearchLocatorAsync(Command.Binding.FieldDef, Request);
+            using (MemTable tblMatches = Result.Table)
+            {
+                if (!Result.HasSingleResult)
+                {
+                    throw new InvalidOperationException(Result.Message ?? "The selected reference was not found.");
+                }
+
+                new LocatorMapper().Apply(Command.Binding.LocatorMapPlan, tblMatches.Rows[0], Target);
+                RefreshReferenceBinding(Command);
+            }
+        }
+        catch (Exception Error)
+        {
+            await MessageBox.Error(Error, Command.Caller);
+        }
+        finally
+        {
+            DataForm.IsEnabled = true;
+        }
     }
     /// <summary>
     /// Executes the Clear reference command.
@@ -1068,7 +1289,14 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
                 throw new ArgumentNullException(nameof(DataForm));
             
             fDataForm = value;
-            Context.Module = fDataForm.Module;
+            if (fDataForm.Module != null)
+            {
+                Context.Module = fDataForm.Module;
+            }
+            else
+            {
+                Context.BindDataSource(ModuleDef, DataFormContext.DataSource);
+            }
         }
     }
     /// <summary>
@@ -1120,6 +1348,10 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
                 fFactBoxSplitterColumn.Width = new GridLength(fFactBoxPaneVisible ? 4 : 0);
             if (fFactBoxColumn != null)
                 fFactBoxColumn.Width = new GridLength(fFactBoxPaneVisible ? fFactBoxPaneWidth : 0);
+            if (DataFormContext?.DataSource is IFactBoxDataSource Source)
+            {
+                QueueRemoteFactBoxes(Source);
+            }
         }
     }
     /// <summary>
@@ -1188,7 +1420,7 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
         if (Context == null || Context.Command == null || Context.Grid == null || Context.Table == null)
             return false;
 
-        if (IsReadOnly || !DataForm.IsEditableForm)
+        if (IsReadOnly || !DataForm.IsEditableForm || !DataForm.IsEnabled)
             return false;
 
         if (!DataForm.FormState.In(DataFormState.Insert | DataFormState.Edit))
@@ -1237,7 +1469,40 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
         if (Context == null || Context.Table == null || Context.Grid == null)
             return null;
 
+        if (Module == null)
+        {
+            return AddRemoteDetailAsync(Context);
+        }
+
         DataRow Row = Context.Table.AddNewRow();
+        SelectAddedDetailRow(Context, Row);
+        return Row;
+    }
+    /// <summary>
+    /// Loads remote detail defaults and selects the new row after it is added.
+    /// </summary>
+    async Task AddRemoteDetailAsync(GridCommandContext Context)
+    {
+        DataForm.IsEnabled = false;
+        try
+        {
+            DataRow Row = await DataFormContext.DataSource.AddDetailAsync(Context.Table);
+            SelectAddedDetailRow(Context, Row);
+        }
+        catch (Exception Error)
+        {
+            await MessageBox.Error(Error, Context.Grid);
+        }
+        finally
+        {
+            DataForm.IsEnabled = true;
+        }
+    }
+    /// <summary>
+    /// Selects the newly added detail once the grid has updated its rows.
+    /// </summary>
+    void SelectAddedDetailRow(GridCommandContext Context, DataRow Row)
+    {
         DataRowView RowView = MemTable.FindDataRowView(Row, Context.Table.DataView);
 
         Dispatcher.UIThread.Post(() =>
@@ -1250,7 +1515,6 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
             Context.Grid.Focus();
         }, DispatcherPriority.Input);
 
-        return Row;
     }
     /// <summary>
     /// Deletes the selected row from a detail grid table.

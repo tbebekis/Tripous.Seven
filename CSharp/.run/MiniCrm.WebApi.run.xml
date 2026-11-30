@@ -1,0 +1,16 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="MiniCrm.WebApi" type="DotNetProject" factoryName=".NET Project">
+    <option name="PROJECT_PATH" value="$PROJECT_DIR$/Samples/MiniCrm/MiniCrm.WebApi/MiniCrm.WebApi.csproj" />
+    <option name="PROJECT_TFM" value="net10.0" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/Samples/MiniCrm/MiniCrm.WebApi" />
+    <envs>
+      <env name="ASPNETCORE_ENVIRONMENT" value="Development" />
+      <env name="ASPNETCORE_URLS" value="https://localhost:7443" />
+      <env name="ConnectionStrings__MiniCrm" value="Data Source=bin/mini-crm-rider.db3;Foreign Keys=True" />
+      <env name="MiniCrm__LoadSampleData" value="true" />
+    </envs>
+    <method v="2">
+      <option name="Build" enabled="true" />
+    </method>
+  </configuration>
+</component>

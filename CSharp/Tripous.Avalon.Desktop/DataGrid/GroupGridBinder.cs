@@ -320,8 +320,13 @@ static public class GroupGridBinder
     static public GroupGridColumn CreateLookupColumn(FieldDef FieldDef, LookupDef LookupDef = null)
     {
         LookupDef = LookupDef ?? DataRegistry.Lookups.Get(FieldDef.LookupSource);
-        LookupSource LookupSource = LookupDef.Create();
-
+        return CreateLookupColumnFromSource(FieldDef, LookupDef.Create());
+    }
+    /// <summary>
+    /// Creates a lookup group grid column using a supplied lookup source.
+    /// </summary>
+    static internal GroupGridColumn CreateLookupColumnFromSource(FieldDef FieldDef, LookupSource LookupSource)
+    {
         GroupGridLookupColumn Result = new()
         {
             Name = FieldDef.Name,

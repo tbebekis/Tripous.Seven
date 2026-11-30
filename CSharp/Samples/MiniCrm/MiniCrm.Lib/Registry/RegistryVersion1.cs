@@ -9,7 +9,7 @@ public partial class RegistryVersion1 : RegistryVersion
     /// <summary>
     /// Registers the activity type lookup module.
     /// </summary>
-    private void RegisterActivityTypeModule()
+    internal void RegisterActivityTypeModule()
     {
         string SqlText = @"
                          select
@@ -31,7 +31,7 @@ public partial class RegistryVersion1 : RegistryVersion
     /// <summary>
     /// Registers the customer master module.
     /// </summary>
-    private void RegisterCustomerModule()
+    internal void RegisterCustomerModule()
     {
         string SqlText = @"
                          select
@@ -49,6 +49,12 @@ public partial class RegistryVersion1 : RegistryVersion
                              Name
 ";
         ModuleDef Module = DataRegistry.AddModule("Customer", TitleKey: "Customers", ClassName: typeof(MiniCrmDataModule).FullName, ListSelectSql: SqlText, IsSingleSelect: true);
+        Module.FactBoxes.Add(new ItemFactBoxDef
+        {
+            Name = "Structure",
+            TitleKey = "Structure",
+            ProviderClassName = typeof(DataModuleStructureFactBoxProvider).FullName,
+        });
         TableDef Table = Module.Table;
         Table.Name = "Customer";
         Table.AddId();
@@ -99,7 +105,7 @@ public partial class RegistryVersion1 : RegistryVersion
     /// <summary>
     /// Registers the contact module.
     /// </summary>
-    private void RegisterContactModule()
+    internal void RegisterContactModule()
     {
         string SqlText = @"
                          select
@@ -238,7 +244,7 @@ public partial class RegistryVersion1 : RegistryVersion
         Locator.Add("CustomerId", DataFieldType.String);
         Locator.Add("FirstName", DataFieldType.String);
         Locator.Add("LastName", DataFieldType.String);
-        Locator.AddResultFields("Id", "CustomerId", "FirstName", "LastName");
+        Locator.AddResultFields("Id", "FirstName", "LastName");
         Locator.AddSearchFields("FirstName", "LastName");
     }
     /// <summary>

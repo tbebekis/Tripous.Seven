@@ -220,8 +220,11 @@ static public class UiItemDetails
     /// </summary>
     static public void CreateDetailGridReferenceMenus(UiItemContext context, UiDetailTableInfo DetailUiInfo)
     {
-        if (DetailUiInfo.Grid == null || DetailUiInfo.Table == null || context.GridHandler is not IReferenceContextMenuHost MenuHost)
+        if (DetailUiInfo.Grid == null || DetailUiInfo.Table == null
+            || context.GridHandler is not IReferenceContextMenuHost MenuHost)
+        {
             return;
+        }
 
         FormDef FormDef = (context.GridHandler as ItemPage)?.FormDef;
         foreach (GroupGridColumnBinding Binding in DetailUiInfo.Grid.GetInfoList())
@@ -288,7 +291,7 @@ static public class UiItemDetails
             IsSettingsMenuItemsVisible = true,
             SettingsSuggestedFileName = $"{context.ModuleDef.Name}-{TableDef.Name}-DetailGrid.json",
         };
-        CreateDetailGridColumns(Result, TableDef);
+        CreateDetailGridColumns(Result, TableDef, context.DetailReferences);
         BindDetailGrid(context, Result, DetailUiInfo);
         return Result;
     }
@@ -296,6 +299,13 @@ static public class UiItemDetails
     /// Creates the columns of a detail data grid.
     /// </summary>
     static public void CreateDetailGridColumns(GroupGrid Grid, TableDef TableDef)
+    {
+        CreateDetailGridColumns(Grid, TableDef, null);
+    }
+    /// <summary>
+    /// Creates detail columns using the supplied reference data source when available.
+    /// </summary>
+    static void CreateDetailGridColumns(GroupGrid Grid, TableDef TableDef, IDetailReferenceSource References)
     {
         HashSet<string> AddedFields = new(StringComparer.OrdinalIgnoreCase);
         foreach (FieldDef Field in TableDef.GetBindableFields())
@@ -307,11 +317,26 @@ static public class UiItemDetails
             if (AddedFields.Contains(Field.Name))
                 continue;
 
-            foreach (GroupGridColumn Column in CreateDetailGridColumns(Field))
+            List<GroupGridColumn> Columns;
+            if (References != null && Field.IsLookup)
+            {
+                Columns = [GroupGridBinder.CreateLookupColumnFromSource(Field, References.GetLookup(Field))];
+            }
+            else
+            {
+                Columns = CreateDetailGridColumns(Field);
+            }
+
+            foreach (GroupGridColumn Column in Columns)
             {
                 Grid.Columns.Add(Column);
 
                 GroupGridColumnBinding Binding = Column.GetInfo();
+                if (References != null && Binding?.LocatorDef != null)
+                {
+                    Binding.SearchLocatorAsync = Request => References.SearchLocatorAsync(Field, Request);
+                }
+
                 if (!string.IsNullOrWhiteSpace(Binding?.DisplayFieldName))
                     AddedFields.Add(Binding.DisplayFieldName);
                 if (!string.IsNullOrWhiteSpace(Column.Name))
@@ -441,7 +466,8 @@ static public class UiItemDetails
         if (Binding.LocatorDef == null || Binding.GridColumn.IsReadOnly)
             return;
 
-        Args.Editor = new GroupGridLocatorInplaceEditor(Binding.LocatorDef, Binding.LocatorSourceFieldName, Grid.CurrentRow as DataRowView, Binding.ReferenceContextMenu);
+        Args.Editor = new GroupGridLocatorInplaceEditor(Binding.LocatorDef, Binding.LocatorSourceFieldName,
+            Grid.CurrentRow as DataRowView, Binding.ReferenceContextMenu, Binding.SearchLocatorAsync);
         Args.Handled = true;
     }
     /// <summary>
@@ -450,7 +476,7 @@ static public class UiItemDetails
     static public void BindDetailGrid(UiItemContext context, GroupGrid Grid, UiDetailTableInfo DetailUiInfo)
     {
         TableDef TableDef = DetailUiInfo.TableDef;
-        MemTable Table = context.Module.GetTable(TableDef.Name);
+        MemTable Table = context.Module?.GetTable(TableDef.Name) ?? (MemTable)context.GetRowProvider(TableDef);
         DataView DataView = Table.DataView;
         UpdateDetailGridColumnBindings(Grid, Table);
         Grid.ItemsSource = DataView;

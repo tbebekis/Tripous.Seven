@@ -34,6 +34,11 @@ static internal class WApp
         Provider.EnsureConnection(Connection);
         SystemSchema.Register(Connection.Name).Execute();
         Registry.RegisterSchemas(Connection.Name).Execute();
+        if (Configuration.GetValue("MiniCrm:LoadSampleData", false))
+        {
+            SampleData.Load(Connection);
+        }
+
         Registry.RegisterDescriptors();
 
         string FirstPassword = Configuration["MiniCrm:Bootstrap:Password"];
@@ -84,6 +89,10 @@ static internal class WApp
 
             Context.Response.Headers.CacheControl = "no-store";
             await Next(Context);
+        });
+        App.MapGet("/health/ready", () =>
+        {
+            return Results.NoContent();
         });
         ApiEndpoints.Map(App);
     }

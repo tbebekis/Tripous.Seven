@@ -270,6 +270,14 @@ public class ItemStructureFactBoxControl: ItemFactBoxControl
 
     // ● public
     /// <summary>
+    /// Reads the server's structure packet and binds it to the existing renderer.
+    /// </summary>
+    public override void BindRemoteFactBox(ItemFactBoxContext Context, JsonElement Data)
+    {
+        DataModuleStructureFactBoxData Structure = Json.Deserialize<DataModuleStructureFactBoxData>(Data.GetRawText());
+        BindFactBox(Context, Structure);
+    }
+    /// <summary>
     /// Binds this control to FactBox data.
     /// </summary>
     /// <param name="Context">The FactBox context.</param>

@@ -59,6 +59,10 @@ public class GroupGridColumnBinding: TripousBinding
     /// </summary>
     public string DisplayFieldName { get; set; }
     /// <summary>
+    /// Gets or sets the asynchronous search for a remotely bound locator.
+    /// </summary>
+    internal Func<LocatorRequest, Task<LocatorResult>> SearchLocatorAsync { get; set; }
+    /// <summary>
     /// Gets a value indicating whether this binding points to a reference field.
     /// </summary>
     public bool IsReference => LookupSource != null || LocatorDef != null || (FieldDef != null && (FieldDef.IsLookup || !string.IsNullOrWhiteSpace(FieldDef.Locator)));

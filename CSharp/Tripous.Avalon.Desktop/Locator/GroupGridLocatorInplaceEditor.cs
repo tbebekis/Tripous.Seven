@@ -22,6 +22,8 @@ public class GroupGridLocatorInplaceEditor: GroupGridDropDownInplaceEditorBase
     GroupGrid fDropDownGrid;
     DataRow fSelectedRow;
     bool fIsSettingText;
+    readonly Func<LocatorRequest, Task<LocatorResult>> fSearchAsync;
+    int fSearchVersion;
 
     // ● private methods
     bool ContainsSearchTrigger(string Term) => !string.IsNullOrWhiteSpace(Term) && Term.TrimEnd().EndsWith("?");
@@ -131,22 +133,33 @@ public class GroupGridLocatorInplaceEditor: GroupGridDropDownInplaceEditorBase
 
         DropDownHost?.CommitDropDownValue(Row);
     }
-    void Search(bool CommitSingleResult)
+    /// <summary>
+    /// Searches for rows, discarding a result when the editor or search text changes.
+    /// </summary>
+    async Task SearchAsync(bool CommitSingleResult, string SearchTerm)
     {
         if (fLocatorDef == null)
             return;
 
-        Search(CommitSingleResult, GetSearchTerm(TextBox.Text));
-    }
-    void Search(bool CommitSingleResult, string SearchTerm)
-    {
-        if (fLocatorDef == null)
-            return;
-
+        int Version = ++fSearchVersion;
         LogBox.AppendLine($"Grid Locator: Searching for term: {SearchTerm}");
         try
         {
-            LocatorResult Result = Locators.Execute(CreateRequest(SearchTerm));
+            LocatorRequest Request = CreateRequest(SearchTerm);
+            LocatorResult Result = fSearchAsync != null
+                ? await fSearchAsync(Request)
+                : Locators.Execute(Request);
+            if (Version != fSearchVersion)
+            {
+                Result.Table?.Dispose();
+                return;
+            }
+
+            if (Result.HasError)
+            {
+                throw new InvalidOperationException(Result.Message);
+            }
+
             if (Result.HasTooManyResults)
             {
                 fDropDownTable = null;
@@ -180,6 +193,11 @@ public class GroupGridLocatorInplaceEditor: GroupGridDropDownInplaceEditorBase
         }
         catch (Exception e)
         {
+            if (Version != fSearchVersion)
+            {
+                return;
+            }
+
             fDropDownTable = null;
             LogBox.AppendLine($"Grid Locator: {e.Message}");
             Ui.Post(async () => await MessageBox.Error(e, this));
@@ -270,15 +288,32 @@ public class GroupGridLocatorInplaceEditor: GroupGridDropDownInplaceEditorBase
     /// Constructor.
     /// </summary>
     public GroupGridLocatorInplaceEditor(LocatorDef LocatorDef, string SearchField, DataRowView TargetRowView, ReferenceContextMenu ReferenceContextMenu = null)
+        : this(LocatorDef, SearchField, TargetRowView, ReferenceContextMenu, null)
     {
+    }
+    /// <summary>
+    /// Creates an editor with an optional asynchronous locator search.
+    /// </summary>
+    internal GroupGridLocatorInplaceEditor(LocatorDef LocatorDef, string SearchField, DataRowView TargetRowView,
+        ReferenceContextMenu ReferenceContextMenu, Func<LocatorRequest, Task<LocatorResult>> SearchAsync)
+    {
+        fSearchAsync = SearchAsync;
         fLocatorDef = LocatorDef;
         fSearchField = SearchField;
         fTargetRowView = TargetRowView;
         fReferenceContextMenu = ReferenceContextMenu;
-        TextBox.TextChanged += (Sender, Args) =>
+        TextBox.TextChanged += async (Sender, Args) =>
         {
-            if (!fIsSettingText && ContainsSearchTrigger(TextBox.Text))
-                Search(CommitSingleResult: true);
+            if (fIsSettingText)
+            {
+                return;
+            }
+
+            fSearchVersion++;
+            if (ContainsSearchTrigger(TextBox.Text))
+            {
+                await this.SearchAsync(CommitSingleResult: true, GetSearchTerm(TextBox.Text));
+            }
         };
     }
 
@@ -286,6 +321,7 @@ public class GroupGridLocatorInplaceEditor: GroupGridDropDownInplaceEditorBase
     /// <inheritdoc />
     public override void Cleanup()
     {
+        fSearchVersion++;
         base.Cleanup();
         ClearDropDownGrid();
     }

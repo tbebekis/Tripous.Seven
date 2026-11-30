@@ -35,6 +35,14 @@ public class ItemFactBoxControl: UserControl
     }
 
     /// <summary>
+    /// Binds the JSON payload received from a remote FactBox provider.
+    /// </summary>
+    public virtual void BindRemoteFactBox(ItemFactBoxContext Context, JsonElement Data)
+    {
+        BindFactBox(Context, Data);
+    }
+
+    /// <summary>
     /// Returns the visible contents for copying. Custom FactBoxes can override this for their own data controls.
     /// </summary>
     public virtual string GetClipboardText() => FactBoxText.FormatControl(this);

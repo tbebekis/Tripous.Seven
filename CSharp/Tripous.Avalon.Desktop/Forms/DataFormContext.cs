@@ -43,7 +43,7 @@ public class DataFormContext: FormContext
             RegistryName = FormRegistryName,
             FormDef = FormDef,
             ModuleDef = ModuleDef,
-            Module = Module ?? ModuleDef.Create(),
+            DataSource = Module ?? ModuleDef.Create(),
             Title = FormDef.Title,
         };
     }
@@ -85,6 +85,26 @@ public class DataFormContext: FormContext
         return CreateCore(FormId, FormRegistryName, null, Caller);
     }
  
+    /// <summary>
+    /// Creates a form context using a supplied data source and the registered form definition.
+    /// </summary>
+    static public DataFormContext CreateWithDataSource(string FormRegistryName, IDataModule DataSource, Control Caller = null)
+    {
+        ArgumentNullException.ThrowIfNull(DataSource);
+        FormDef Definition = DesktopRegistry.Forms.Get(FormRegistryName);
+        return new DataFormContext
+        {
+            FormId = FormRegistryName,
+            ClassName = Definition.ClassName,
+            Caller = Caller ?? Ui.MainWindow,
+            RegistryName = FormRegistryName,
+            FormDef = Definition,
+            ModuleDef = DataRegistry.Modules.Get(Definition.Module),
+            DataSource = DataSource,
+            Title = Definition.Title,
+        };
+    }
+
     /// <summary>
     /// Creates or returns the form instance.
     /// </summary>
@@ -131,7 +151,15 @@ public class DataFormContext: FormContext
     /// <summary>
     /// The created module instance.
     /// </summary>
-    public DataModule Module { get; private set; }
+    public DataModule Module => DataSource as DataModule;
+    /// <summary>
+    /// Gets or sets the factory for registered remote reference forms in this host.
+    /// </summary>
+    public Func<string, Task<IDataModule>> ReferenceDataSourceFactory { get; set; }
+    /// <summary>
+    /// Gets the local or remote source that supplies the form's working data.
+    /// </summary>
+    public IDataModule DataSource { get; private set; }
     /// <summary>
     /// The created form instance.
     /// </summary>

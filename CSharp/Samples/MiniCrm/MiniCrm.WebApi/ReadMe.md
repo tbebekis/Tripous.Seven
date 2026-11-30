@@ -12,6 +12,11 @@ than SQLite. For SQLite, an example value is
 `Data Source=/path/to/mini-crm.db3;Foreign Keys=True`. Startup applies the system
 and MiniCrm schemas.
 
+For a fresh demo database, set `MiniCrm__LoadSampleData=true` to install the
+sample records and the `CUSTOMER` number series used to generate customer codes.
+For a database containing your own data, provision that number series in the
+desktop Number Series form.
+
 For an empty account table, supply `MiniCrm__Bootstrap__UserName`,
 `MiniCrm__Bootstrap__FullName`, and `MiniCrm__Bootstrap__Password` through local
 configuration or a secret store. Startup creates the first account as God. Remove

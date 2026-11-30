@@ -30,6 +30,7 @@ static public class RemOp
             RemoteOperations.Register(typeof(Ping));
             RemoteOperations.Register(typeof(DataModuleInitialize));
             RemoteOperations.Register(typeof(DataModuleInsert));
+            RemoteOperations.Register(typeof(DataModuleGetRowDefaults));
             RemoteOperations.Register(typeof(DataModuleEdit));
             RemoteOperations.Register(typeof(DataModuleGetFactBoxes));
             RemoteOperations.Register(typeof(DataModuleDelete));
