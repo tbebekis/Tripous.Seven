@@ -1,0 +1,95 @@
+namespace MiniCrm.WebApi;
+
+/// <summary>
+/// Coordinates startup and configuration for the MiniCrm Web API.
+/// </summary>
+static internal class WApp
+{
+    // ● private
+    /// <summary>
+    /// Applies the schemas and optionally provisions the first administrator at startup.
+    /// </summary>
+    static DbConnectionInfo PrepareDatabase(IConfiguration Configuration)
+    {
+        string ConnectionString = Configuration.GetConnectionString("MiniCrm");
+        if (string.IsNullOrWhiteSpace(ConnectionString))
+            throw new InvalidOperationException("Configure the MiniCrm database in ConnectionStrings:MiniCrm.");
+
+        Sys.Initialize();
+        Db.Initialize();
+        RemOp.Initialize();
+        DbConnectionInfo Connection = new()
+        {
+            Name = DbConfig.DefaultConnectionName,
+            ConnectionString = ConnectionString,
+            DbServerType = Configuration.GetValue("MiniCrm:DbServerType", DbServerType.Sqlite),
+        };
+        Db.Connections.Add(Connection);
+        SqlProvider Provider = Connection.GetSqlProvider();
+        if (Provider.CanCreateDatabases && !Provider.DatabaseExists(Connection))
+            Provider.CreateDatabase(Connection);
+
+        Provider.EnsureConnection(Connection);
+        SystemSchema.Register(Connection.Name).Execute();
+        Registry.RegisterSchemas(Connection.Name).Execute();
+        Registry.RegisterDescriptors();
+
+        string FirstPassword = Configuration["MiniCrm:Bootstrap:Password"];
+        AppUserAccounts Accounts = new(Connection);
+        if (!string.IsNullOrEmpty(FirstPassword) && !Accounts.HasUsers())
+            Accounts.CreateFirstAdministrator(Configuration["MiniCrm:Bootstrap:UserName"],
+                Configuration["MiniCrm:Bootstrap:FullName"], FirstPassword);
+
+        return Connection;
+    }
+    /// <summary>
+    /// Registers the API services and configures the shared Data Protection key ring.
+    /// </summary>
+    static void ConfigureServices(WebApplicationBuilder Builder)
+    {
+        DbConnectionInfo Connection = PrepareDatabase(Builder.Configuration);
+        Builder.Services.AddSingleton(Connection);
+        Builder.Services.AddSingleton(new AppUserAccounts(Connection));
+        Builder.Services.AddSingleton<ApiSessions>();
+        IDataProtectionBuilder Protection = Builder.Services.AddDataProtection().SetApplicationName("MiniCrm.WebApi");
+        Builder.Services.Configure<KeyManagementOptions>(Options => Options.XmlRepository = new DatabaseKeyRepository(Connection));
+
+        string CertificatePath = Builder.Configuration["MiniCrm:KeyCertificatePath"];
+        if (!string.IsNullOrWhiteSpace(CertificatePath))
+        {
+            Protection.ProtectKeysWithCertificate(X509CertificateLoader.LoadPkcs12FromFile(
+                CertificatePath, Builder.Configuration["MiniCrm:KeyCertificatePassword"]));
+        }
+    }
+    /// <summary>
+    /// Configures HTTPS enforcement and maps the API routes.
+    /// </summary>
+    static void Configure(WebApplication App)
+    {
+        App.Use(async (Context, Next) =>
+        {
+            if (!Context.Request.IsHttps)
+            {
+                Context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                return;
+            }
+
+            Context.Response.Headers.CacheControl = "no-store";
+            await Next(Context);
+        });
+        ApiEndpoints.Map(App);
+    }
+
+    // ● static public
+    /// <summary>
+    /// Builds and runs the MiniCrm Web API host.
+    /// </summary>
+    static public void Run(string[] Args)
+    {
+        WebApplicationBuilder Builder = WebApplication.CreateBuilder(Args);
+        ConfigureServices(Builder);
+        WebApplication App = Builder.Build();
+        Configure(App);
+        App.Run();
+    }
+}

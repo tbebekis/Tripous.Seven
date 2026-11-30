@@ -22,7 +22,8 @@ static public partial class Registry
     static Registry()
     {
         fSchemaVersionList.AddRange([
-            new SchemaVersion1()
+            new SchemaVersion1(),
+            new SchemaVersion2()
         ]);
         fRegistryVersionList.AddRange([
             new RegistryVersion1()

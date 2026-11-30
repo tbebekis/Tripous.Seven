@@ -48,3 +48,26 @@ CREATE TABLE Activity (
    FOREIGN KEY (ContactId) REFERENCES Contact(Id),
    FOREIGN KEY (ActivityTypeId) REFERENCES ActivityType(Id)
 );
+
+-- Version 2 of the Mini CRM schema. Keep this section in sync with SchemaVersion2.cs.
+
+CREATE TABLE AppUserSession (
+   Id @NVARCHAR(40) @NOT_NULL primary key,
+   AppUserId @NVARCHAR(40) @NOT_NULL,
+   CreatedAt @DATE_TIME @NOT_NULL,
+   ExpiresAt @DATE_TIME @NOT_NULL,
+   RevokedAt @DATE_TIME @NULL,
+   RefreshTokenVersion @INT64 @NOT_NULL,
+   CONSTRAINT FK_AppUserSession_AppUser
+      FOREIGN KEY (AppUserId) REFERENCES SYS_APP_USER (Id)
+);
+
+CREATE TABLE DataProtectionKey (
+   Id @NVARCHAR(40) @NOT_NULL primary key,
+   FriendlyName @NVARCHAR(256) @NOT_NULL,
+   Xml @NBLOB_TEXT @NOT_NULL
+);
+
+CREATE INDEX IX_AppUserSession_AppUserId ON AppUserSession (AppUserId);
+CREATE INDEX IX_AppUserSession_ExpiresAt ON AppUserSession (ExpiresAt);
+CREATE INDEX IX_AppUserSession_RevokedAt ON AppUserSession (RevokedAt);

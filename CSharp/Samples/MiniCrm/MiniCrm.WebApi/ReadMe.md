@@ -1,0 +1,57 @@
+# MiniCrm.WebApi
+
+ASP.NET Core service for the remote MiniCrm clients. It uses `MiniCrm.Lib`
+for shared definitions and `Tripous.RemoteOps` to dispatch operations with
+a server-created `UserContext`.
+
+## Run locally
+
+Set `ConnectionStrings__MiniCrm` to a connection string and
+`MiniCrm__DbServerType` to the Tripous provider name if using a provider other
+than SQLite. For SQLite, an example value is
+`Data Source=/path/to/mini-crm.db3;Foreign Keys=True`. Startup applies the system
+and MiniCrm schemas.
+
+For an empty account table, supply `MiniCrm__Bootstrap__UserName`,
+`MiniCrm__Bootstrap__FullName`, and `MiniCrm__Bootstrap__Password` through local
+configuration or a secret store. Startup creates the first account as God. Remove
+the bootstrap credentials from configuration after provisioning. On an existing
+database, sign in with an existing active account.
+
+Configure an HTTPS endpoint in Kestrel. For local development with a trusted ASP.NET
+Core development certificate, run `dotnet run --urls https://localhost:7443` from
+the project directory.
+
+## API
+
+| Method and path | Request | Result |
+| --- | --- | --- |
+| POST `/api/login` | JSON with `userName` and `password` | `accessToken`, `refreshToken`, and `expiresIn` in seconds |
+| POST `/api/refresh` | JSON with the current `refreshToken` | A new token pair and expiry |
+| POST `/api/operations` | Bearer access token and a JSON `RemoteRequest` | `RemoteResponse` |
+| POST `/api/logout` | Bearer access token | 204 and revocation of the current session |
+
+The access token lives for up to 15 minutes and the session expires eight hours
+after login. Keep the tokens in memory on the desktop client. Serialize refresh
+calls and replace the pair after a successful refresh. Reusing a still valid
+refresh token that has already been consumed revokes the session. If the refresh
+response is lost after the database update, sign in again.
+
+## Production deployment
+
+- Configure HTTPS to the API. Behind a load balancer, use TLS passthrough or
+  re-encrypt to Kestrel. The sample requires HTTPS as observed by the API.
+- Configure all instances of one deployment to use the same database for
+  sessions and the Data Protection key ring. The app uses `MiniCrm.WebApi` as
+  its Data Protection application name. Give separate deployments separate
+  key stores. Apply schema changes from one instance before starting the rest.
+- Encrypt the persisted key ring with a certificate. Configure
+  `MiniCrm__KeyCertificatePath` with the path to a PKCS#12 file and supply
+  `MiniCrm__KeyCertificatePassword` through secret configuration. Make the
+  same private key available to the API service accounts and manage it
+  separately from the database. Configure the certificate before first use.
+  When rotating it, configure Data Protection to decrypt with the previous
+  certificate for as long as stored keys encrypted with it are needed.
+- Keep request bodies for login and refresh, Authorization headers, and token
+  responses out of application and proxy logs. Apply rate limits at the API
+  gateway or reverse proxy, especially for sign-in and refresh.

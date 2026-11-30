@@ -60,5 +60,6 @@
   <Folder Name="/Samples/MiniCrm/">
     <Project Path="Samples/MiniCrm/MiniCrm.Lib/MiniCrm.Lib.csproj" />
     <Project Path="Samples/MiniCrm/MiniCrm.App/MiniCrm.App.csproj" />
+    <Project Path="Samples/MiniCrm/MiniCrm.WebApi/MiniCrm.WebApi.csproj" />
   </Folder>
 </Solution>

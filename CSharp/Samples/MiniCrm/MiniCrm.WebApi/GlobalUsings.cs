@@ -1,0 +1,13 @@
+global using System.Data;
+global using System.Data.Common;
+global using System.Security.Cryptography;
+global using System.Security.Cryptography.X509Certificates;
+global using System.Text.Json;
+global using System.Xml.Linq;
+global using Microsoft.AspNetCore.DataProtection;
+global using Microsoft.AspNetCore.DataProtection.KeyManagement;
+global using Microsoft.AspNetCore.DataProtection.Repositories;
+global using MiniCrm.Lib;
+global using Tripous;
+global using Tripous.Data;
+global using Tripous.RemoteOps;
