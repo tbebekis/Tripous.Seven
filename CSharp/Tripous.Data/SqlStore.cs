@@ -16,6 +16,7 @@ namespace Tripous.Data;
 public class SqlStore
 {
     // ● private fields
+    static readonly AsyncLocal<Action<string>> fSqlStatementSink = new();
     readonly DbConnectionInfo fConnectionInfo;
     readonly SqlProvider fProvider;
 
@@ -93,6 +94,7 @@ public class SqlStore
             return;
         try
         {
+            fSqlStatementSink.Value?.Invoke(Command.CommandText);
             StringBuilder Text = new();
             Text.AppendLine(Command.CommandText);
             if (Sys.DebugMode)
@@ -117,6 +119,23 @@ public class SqlStore
         catch
         {
             // Logging must not prevent SQL execution.
+        }
+    }
+
+    /// <summary>
+    /// Captures SQL statement text while executing an operation with SQL logging enabled.
+    /// </summary>
+    static public TResult CaptureSqlStatements<TResult>(Func<TResult> Execute, Action<string> AddStatement)
+    {
+        Action<string> Previous = fSqlStatementSink.Value;
+        try
+        {
+            fSqlStatementSink.Value = AddStatement;
+            return Execute();
+        }
+        finally
+        {
+            fSqlStatementSink.Value = Previous;
         }
     }
     /// <summary>

@@ -41,6 +41,12 @@ public partial class FirstRunDialog : DialogWindow
         
         BoxData = InputData as FirstRunBoxData;
         ResultData = BoxData;
+        if (BoxData.IsStandardAccount)
+        {
+            Title = "Create User";
+            lblTitle.Text = Title;
+            lblDescription.Text = "Create an active account with the User role.";
+        }
  
         edtFullName.Focus();
         
@@ -98,10 +104,11 @@ public partial class FirstRunDialog : DialogWindow
     /// Shows the dialog modally.
     /// </summary>
     /// <param name="Caller">The caller control.</param>
+    /// <param name="IsStandardAccount">Whether to create a standard account.</param>
     /// <returns>The first run dialog data.</returns>
-    static public async Task<FirstRunBoxData> ShowModal(Control Caller = null)
+    static public async Task<FirstRunBoxData> ShowModal(Control Caller = null, bool IsStandardAccount = false)
     {
-        FirstRunBoxData BoxData = new() ;
+        FirstRunBoxData BoxData = new() { IsStandardAccount = IsStandardAccount };
         DialogInfo Info = await  ShowModal<FirstRunDialog>(BoxData, Caller);
         BoxData.Info = Info;
         return BoxData;
@@ -114,6 +121,10 @@ public partial class FirstRunDialog : DialogWindow
 public class FirstRunBoxData
 {
     // ● properties
+    /// <summary>
+    /// Indicates whether the dialog is creating a standard account.
+    /// </summary>
+    internal bool IsStandardAccount { get; init; }
     /// <summary>
     /// Gets or sets the full name.
     /// </summary>

@@ -821,6 +821,14 @@ static public class ControlBindingHelper
     /// <returns>The created control binding.</returns>
     static public ControlBinding BindLookup(IRowProvider RowProvider, ComboBox Box, string FieldName, DataColumn DataColumn, string LookupSourceName, FieldDef FieldDef = null)
     {
+        return BindLookup(RowProvider, Box, FieldName, DataColumn, LookupSourceName, FieldDef, StaticRegistryItemFinder.Instance);
+    }
+    /// <summary>
+    /// Binds a lookup using the definition finder for the current form.
+    /// </summary>
+    static internal ControlBinding BindLookup(IRowProvider RowProvider, ComboBox Box, string FieldName, DataColumn DataColumn,
+        string LookupSourceName, FieldDef FieldDef, IRegistryItemFinder Finder, LookupSource Source = null)
+    {
         if (RowProvider == null)
             throw new ArgumentNullException(nameof(RowProvider));
         if (Box == null)
@@ -830,7 +838,12 @@ static public class ControlBindingHelper
         if (string.IsNullOrWhiteSpace(LookupSourceName))
             throw new ArgumentNullException(nameof(LookupSourceName));
 
-        LookupDef LookupDef = DataRegistry.Lookups.Get(LookupSourceName);  
+        if (Source == null)
+        {
+            LookupDef LookupDef = Finder.FindLookup(LookupSourceName)
+                ?? throw new KeyNotFoundException($"Lookup '{LookupSourceName}' was not found.");
+            Source = LookupDef.Create();
+        }
 
         ControlBinding Result = new()
         {
@@ -838,7 +851,7 @@ static public class ControlBindingHelper
             FieldName =  FieldName,
             DataColumn = DataColumn,
             FieldDef = FieldDef,
-            LookupSource = LookupDef.Create(),
+            LookupSource = Source,
         };
 
         Box.ItemsSource = Result.LookupSource.GetList();
@@ -937,6 +950,13 @@ static public class ControlBindingHelper
     /// <returns>The created control binding.</returns>
     static public ControlBinding Bind(IRowProvider RowProvider, LocatorBox Box, FieldDef FieldDef)
     {
+        return Bind(RowProvider, Box, FieldDef, StaticRegistryItemFinder.Instance);
+    }
+    /// <summary>
+    /// Binds a locator box using the definition finder for the current form.
+    /// </summary>
+    static internal ControlBinding Bind(IRowProvider RowProvider, LocatorBox Box, FieldDef FieldDef, IRegistryItemFinder Finder)
+    {
         if (Box == null)
             throw new ArgumentNullException(nameof(Box));
         if (FieldDef == null)
@@ -944,7 +964,8 @@ static public class ControlBindingHelper
         if (string.IsNullOrWhiteSpace(FieldDef.Locator))
             throw new InvalidOperationException($"Field '{FieldDef.Name}' has no locator.");
 
-        LocatorDef LocatorDef = DataRegistry.Locators.Get(FieldDef.Locator);
+        LocatorDef LocatorDef = Finder.FindLocator(FieldDef.Locator)
+            ?? throw new KeyNotFoundException($"Locator '{FieldDef.Locator}' was not found.");
 
         Box.LocatorDef = LocatorDef;
         Box.ContextRowProvider = RowProvider;

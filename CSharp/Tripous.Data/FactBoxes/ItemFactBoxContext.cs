@@ -13,6 +13,10 @@ namespace Tripous.Data;
 /// </summary>
 public class ItemFactBoxContext
 {
+    // ● private fields
+    ModuleDef fModuleDef;
+
+    // ● properties
     /// <summary>
     /// Gets the FactBox definition.
     /// </summary>
@@ -23,10 +27,14 @@ public class ItemFactBoxContext
     [JsonIgnore]
     public DataModule Module { get; init; }
     /// <summary>
-    /// Gets the module definition.
+    /// Gets the module definition. A remote form can supply its registered definition.
     /// </summary>
     [JsonIgnore]
-    public ModuleDef ModuleDef => Module?.ModuleDef;
+    public ModuleDef ModuleDef
+    {
+        get { return Module?.ModuleDef ?? fModuleDef; }
+        init { fModuleDef = value; }
+    }
     /// <summary>
     /// Gets the top table definition.
     /// </summary>

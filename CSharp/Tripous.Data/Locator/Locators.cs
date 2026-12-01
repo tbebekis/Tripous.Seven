@@ -22,6 +22,14 @@ static public class Locators
         ArgumentNullException.ThrowIfNull(Request);
         string Name = Request.Context.LocatorName;
         LocatorDef Definition = string.IsNullOrWhiteSpace(Name) ? null : DataRegistry.Locators.Find(Name);
+        return Execute(Definition, Request);
+    }
+    /// <summary>
+    /// Executes a request using a resolved locator definition.
+    /// </summary>
+    static public LocatorResult Execute(LocatorDef Definition, LocatorRequest Request)
+    {
+        ArgumentNullException.ThrowIfNull(Request);
         if (Definition == null)
             return new LocatorResult { Status = LocatorResultStatus.InvalidContext, Message = "A registered locator name is required." };
 

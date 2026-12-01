@@ -3,7 +3,7 @@ namespace MiniCrm.RemApp;
 /// <summary>
 /// Sends list, edit and commit operations for a registered server data module.
 /// </summary>
-public sealed class DataModuleRemClient(MiniCrmApiClient Api, string ModuleName)
+public sealed class DataModuleRemClient(MiniCrmApiClient Api, string ModuleName, IRegistryItemFinder RegistryFinder)
 {
     // ● private
     /// <summary>
@@ -138,7 +138,10 @@ public sealed class DataModuleRemClient(MiniCrmApiClient Api, string ModuleName)
         RemoteRequest Request = CreateReferenceRequest("Lookup.GetList", Field);
         JsonObject Response = await Api.ExecuteAsync(Request, Cancellation);
         JsonDataTable Packet = ReadPacket<JsonDataTable>(Response, "Table");
-        LookupSource Source = DataRegistry.Lookups.Get(Field.LookupSource).Create();
+        LookupDef Definition = RegistryFinder.FindLookup(Field.LookupSource)
+            ?? throw new KeyNotFoundException($"Lookup '{Field.LookupSource}' was not found.");
+        LookupSource Source = new();
+        Source.Initialize(Definition);
         Source.ClearList();
         List<LookupItem> Items = Source.GetList();
 

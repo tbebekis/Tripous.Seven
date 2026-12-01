@@ -17,7 +17,7 @@ internal sealed class RemoteFormDataModule : IDataModule, IDetailReferenceSource
     /// </summary>
     static MemTable CreateItemTree(TableDef Definition)
     {
-        MemTable Table = Definition.CreateDescriptorTable();
+        MemTable Table = Definition.CreateWorkingTable();
         foreach (TableDef Detail in Definition.Details)
         {
             Table.AddDetail(CreateItemTree(Detail));
@@ -117,13 +117,13 @@ internal sealed class RemoteFormDataModule : IDataModule, IDetailReferenceSource
 
     // ● public
     /// <summary>
-    /// Loads detail lookup lists before the view creates its columns.
+    /// Loads lookup lists before the view creates its editors.
     /// </summary>
     public async Task LoadLookupsAsync(ModuleDef Definition)
     {
-        foreach (TableDef Detail in Definition.Table.Details)
+        foreach (TableDef Table in Definition.GetTables())
         {
-            foreach (FieldDef Field in Detail.Fields)
+            foreach (FieldDef Field in Table.Fields)
             {
                 if (Field.IsLookup)
                 {

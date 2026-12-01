@@ -141,7 +141,8 @@ public class SchemaTests
         AppUser SecondAdmin = Accounts.Authenticate("admin-2", Password);
         const string ChangedPassword = "Replacement password";
         Assert.Throws<UnauthorizedAccessException>(() => Accounts.ResetPassword(null, Admin.Id, ChangedPassword));
-        Accounts.ResetPassword(new UserContext(SecondAdmin), Admin.Id, ChangedPassword);
+        Assert.Throws<UnauthorizedAccessException>(() => Accounts.ResetPassword(new UserContext(SecondAdmin), Admin.Id, ChangedPassword));
+        Accounts.ResetPassword(new UserContext(Admin), Admin.Id, ChangedPassword);
         Assert.Null(Accounts.Authenticate(Admin.UserName, Password));
         Assert.NotNull(Accounts.Authenticate(Admin.UserName, ChangedPassword));
         Assert.NotEqual(OriginalSalt, Store.SelectResult("SELECT Salt FROM SYS_APP_USER WHERE UserName = 'demo-admin'", ""));

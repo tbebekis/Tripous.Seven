@@ -2,6 +2,9 @@ namespace MiniCrm.App;
 
 static public partial class AppHost
 {
+    // ● private fields
+    static DesktopSessionRegistry fSessionRegistry;
+
     // ● private
     /// <summary>
     /// Selects the desktop forms for the direct database application.
@@ -28,7 +31,9 @@ static public partial class AppHost
     static object ShowForm(Command Cmd, UserContext Context)
     {
         string Name = Cmd.Definition.Form;
-        DataModule Module = DataRegistry.CreateModule(DesktopRegistry.Forms.Get(Name).Module, Context);
-        return ContentHandler.ShowDataForm(DataFormContext.Create(Name, Module, MainWindow));
+        FormDef Form = fSessionRegistry.FindForm(Name)
+            ?? throw new KeyNotFoundException($"Form '{Name}' was not found.");
+        DataModule Module = fSessionRegistry.FindModule(Form.Module).Create(Context);
+        return ContentHandler.ShowDataForm(DataFormContext.CreateWithDataSource(Name, Module, MainWindow, fSessionRegistry));
     }
 }

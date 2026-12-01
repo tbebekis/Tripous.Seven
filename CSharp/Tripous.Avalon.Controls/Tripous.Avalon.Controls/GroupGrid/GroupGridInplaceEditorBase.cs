@@ -114,6 +114,13 @@ public abstract class GroupGridInplaceEditorBase: Border
     /// </summary>
     public virtual bool HasDropDown => false;
     /// <summary>
+    /// Gets whether the editor has an open menu that can receive focus.
+    /// </summary>
+    public virtual bool IsMenuOpen
+    {
+        get { return false; }
+    }
+    /// <summary>
     /// Gets the drop-down items.
     /// </summary>
     public virtual IEnumerable DropDownItems => null;

@@ -18,11 +18,23 @@ public partial class ConfigDialog : Window
     readonly Dictionary<ConfigPropertyDef, IConfigEditor> fEditors = new();
     readonly UserContext fUserContext;
     readonly bool fApplicationOnly;
+    readonly ConfigDialogPacket fPacket;
+    readonly Func<string, Task> fSaveJson;
+    readonly Dictionary<string, string> fInitialValues = new(StringComparer.OrdinalIgnoreCase);
     bool fLoading;
 
     // ● private methods
     IEnumerable<ConfigScope> GetEditableScopes()
     {
+        if (fPacket != null)
+        {
+            foreach (ConfigScope Scope in fPacket.Scopes.Keys)
+            {
+                yield return Scope;
+            }
+            yield break;
+        }
+
         if (fApplicationOnly)
         {
             yield return ConfigScope.System;
@@ -57,6 +69,11 @@ public partial class ConfigDialog : Window
     }
     string GetEffectiveValue(ConfigPropertyDef Def)
     {
+        if (fPacket != null)
+        {
+            return fPacket.Scopes[GetScope()].First(Entry => Entry.Definition == Def).Value;
+        }
+
         string Value = Config.GetValue(Def.Name, GetScope(), fUserContext);
         if (Value == null)
             Value = Config.GetValue(Def.Name, fUserContext);
@@ -103,7 +120,10 @@ public partial class ConfigDialog : Window
         }
         if (Def.Kind == ConfigValueKind.Lookup)
         {
-            List<LookupItem> Items = DataRegistry.Lookups.Get(Def.TypeName).Create().GetList();
+            List<LookupItem> Items = fPacket != null
+                ? fPacket.Scopes[GetScope()].First(Entry => Entry.Definition == Def).Choices
+                    .Select(Choice => new LookupItem(Choice.Key, Choice.Value)).ToList()
+                : DataRegistry.Lookups.Get(Def.TypeName).Create().GetList();
             ComboBox Result = new() { ItemsSource = Items };
             Result.SelectedItem = Items.FirstOrDefault(Item => string.Equals(
                 Convert.ToString(Item.Value, CultureInfo.InvariantCulture), Value, StringComparison.Ordinal));
@@ -168,6 +188,12 @@ public partial class ConfigDialog : Window
     IEnumerable<ConfigPropertyDef> GetVisibleDefs()
     {
         ConfigScope Scope = GetScope();
+        if (fPacket != null)
+        {
+            return fPacket.Scopes[Scope].Select(Entry => Entry.Definition)
+                .OrderBy(Def => Def.GroupName).ThenBy(GetTitle);
+        }
+
         return DataRegistry.ConfigProperties
             .Where(Def => Def.CanAccess(fUserContext))
             .Where(Def => Def.SupportsScope(Scope))
@@ -224,16 +250,30 @@ public partial class ConfigDialog : Window
         fControls.Clear();
         fEditors.Clear();
         tabControl.Items.Clear();
+        fInitialValues.Clear();
         List<ConfigPropertyDef> Defs = GetVisibleDefs().ToList();
         List<ConfigPropertyDef> ScalarDefs = Defs.Where(Def => Def.Kind != ConfigValueKind.Object).ToList();
         List<ConfigPropertyDef> ObjectDefs = Defs.Where(Def => Def.Kind == ConfigValueKind.Object).ToList();
         AddScalarTab(ScalarDefs);
         AddEditorTabs(ObjectDefs);
+        if (fPacket != null)
+        {
+            foreach (var Pair in fControls)
+            {
+                fInitialValues.Add(Pair.Key.Name, GetScalarValue(Pair.Key, Pair.Value));
+            }
+        }
         if (tabControl.Items.Count > 0)
             tabControl.SelectedIndex = 0;
     }
     void RefreshOwnerText()
     {
+        if (fPacket != null)
+        {
+            txtOwner.Text = string.Empty;
+            return;
+        }
+
         string OwnerName = GetScope() switch
         {
             ConfigScope.Company => GetCompanyName(),
@@ -280,16 +320,41 @@ public partial class ConfigDialog : Window
         else
             Config.SetValue(Definition.Name, Value, Scope, fUserContext);
     }
-    void OkButtonClick()
+    /// <summary>
+    /// Saves edited JSON settings or uses the original direct settings path.
+    /// </summary>
+    async Task OkButtonClickAsync()
     {
         try
         {
-            SaveSettings();
+            if (fSaveJson == null)
+            {
+                SaveSettings();
+            }
+            else
+            {
+                Dictionary<string, string> Values = new();
+                foreach (var Pair in fControls)
+                {
+                    string Value = GetScalarValue(Pair.Key, Pair.Value);
+                    if (Value != fInitialValues[Pair.Key.Name])
+                    {
+                        Values.Add(Pair.Key.Name, Value);
+                    }
+                }
+                if (Values.Count > 0)
+                {
+                    IsEnabled = false;
+                    await fSaveJson(Json.Serialize(new ConfigDialogChanges(GetScope(), Values)));
+                }
+            }
+
             Close();
         }
         catch (Exception e)
         {
             txtMessage.Text = e.Message;
+            IsEnabled = true;
         }
     }
     void ScopeChanged()
@@ -316,8 +381,10 @@ public partial class ConfigDialog : Window
     /// <summary>
     /// Initializes the dialog for user settings or for an application without accounts.
     /// </summary>
-    ConfigDialog(UserContext Context, bool ApplicationOnly)
+    ConfigDialog(UserContext Context, bool ApplicationOnly, ConfigDialogPacket Packet = null, Func<string, Task> SaveJson = null)
     {
+        fPacket = Packet;
+        fSaveJson = SaveJson;
         fApplicationOnly = ApplicationOnly;
         fUserContext = Context;
         InitializeComponent();
@@ -327,13 +394,13 @@ public partial class ConfigDialog : Window
         btnOK.IsEnabled = Scopes.Length > 0;
         if (Scopes.Length > 0)
         {
-            cboScope.SelectedIndex = 0;
+            cboScope.SelectedItem = Scopes.Contains(ConfigScope.User) ? ConfigScope.User : Scopes[0];
             RefreshOwnerText();
             LoadSettings();
         }
         fLoading = false;
         cboScope.SelectionChanged += (Sender, Args) => ScopeChanged();
-        btnOK.Click += (Sender, Args) => OkButtonClick();
+        btnOK.Click += async (Sender, Args) => await OkButtonClickAsync();
         btnCancel.Click += (Sender, Args) => Close();
         Loaded += (Sender, Args) => btnCancel.Focus(NavigationMethod.Tab, KeyModifiers.None);
     }
@@ -345,6 +412,17 @@ public partial class ConfigDialog : Window
     static public async Task ShowModal(UserContext Context, Control Caller = null)
     {
         ConfigDialog Dialog = new(Context);
+        await Dialog.ShowDialog((Caller ?? Ui.MainWindow).GetOwnerWindow());
+    }
+    /// <summary>
+    /// Shows the configuration dialog using a JSON packet and a JSON save callback.
+    /// </summary>
+    static public async Task ShowJsonModal(string Text, Func<string, Task> SaveJson, Control Caller)
+    {
+        ArgumentNullException.ThrowIfNull(SaveJson);
+        ConfigDialogPacket Packet = Json.Deserialize<ConfigDialogPacket>(Text)
+            ?? throw new InvalidOperationException("The settings packet is empty.");
+        ConfigDialog Dialog = new(null, false, Packet, SaveJson);
         await Dialog.ShowDialog((Caller ?? Ui.MainWindow).GetOwnerWindow());
     }
     /// <summary>

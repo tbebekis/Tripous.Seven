@@ -306,7 +306,7 @@ public class LocatorBox: UserControl
         LogBox.AppendLine($"Locator: Searching for term: {LogTerm}");
         try
         {
-            fLastResult = Locators.Execute(CreateRequest(TextBox));
+            fLastResult = Locators.Execute(LocatorDef, CreateRequest(TextBox));
             ShowSearchResult(TextBox, LogTerm);
         }
         catch (Exception e)

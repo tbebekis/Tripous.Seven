@@ -1,6 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        x:Class="MiniCrm.App.MainWindow"
+        x:Class="MiniCrm.Desktop.MainWindow"
         Title="Mini CRM"
         Width="960"
         Height="640"

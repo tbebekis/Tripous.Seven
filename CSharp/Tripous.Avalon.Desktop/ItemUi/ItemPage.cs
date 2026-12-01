@@ -212,6 +212,7 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
         {
             FactBoxDef = Def,
             Module = Module,
+            ModuleDef = ModuleDef,
             Row = CurrentRow,
         };
     }
@@ -626,7 +627,18 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
         else if (Field.IsLookup)
         {
             ComboBox Box = new();
-            ControlBinding Binding = Binder.BindLookup(Box, Field.Name, DataColumn, Field);
+            ControlBinding Binding;
+            if (Context.DetailReferences == null)
+            {
+                Binding = Binder.BindLookup(Box, Field.Name, DataColumn, Field);
+            }
+            else
+            {
+                LookupSource Source = Context.DetailReferences.GetLookup(Field);
+                Binding = ControlBindingHelper.BindLookup(Binder.RowProvider, Box, Field.Name, DataColumn,
+                    Field.LookupSource, Field, Context.RegistryFinder, Source);
+                Binder.Bindings.Add(Binding);
+            }
             if (!Field.IsReadOnly && !Field.IsReadOnlyUI)
             {
                 // context menu for lookup combo boxes and locator box controls.
@@ -781,7 +793,7 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
                 };
                 Request.Context.Params["Row"] = Context.Binding.Table.CurrentRow;
                 Request.Context.Params["DataRow"] = Context.Binding.Table.CurrentRow;
-                LocatorResult Result = Locators.Execute(Request);
+                LocatorResult Result = Locators.Execute(Context.Binding.LocatorDef, Request);
                 if (Result.HasSingleResult)
                     Mapper.Apply(Context.Binding.LocatorMapPlan, Result.Table.Rows[0], Context.Binding.Table.CurrentRow);
                 else
@@ -956,6 +968,8 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
         if (IsBindingDone)
             throw new TripousDesktopException($"{this.GetType().FullName} data binding is already done.");
         
+        Context.RegistryFinder = DataFormContext.RegistryFinder;
+        ItemBinder.RegistryFinder = Context.RegistryFinder;
         Context.CreateEditorFunc = CreateEditor;
  
         ItemBinder.CurrentRowChanging += (s, ea) => CurrentRowChanging?.Invoke(this, EventArgs.Empty);
@@ -1026,8 +1040,9 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
 
             if (Context.ActionType == ReferenceMenuActionType.Reload)
             {
-                return Context.Binding is GroupGridColumnBinding Binding
-                    && Binding.GridColumn is GroupGridLookupColumn && Binding.LookupSource != null;
+                return Context.Binding.LookupSource != null
+                    && (Context.Binding is GroupGridColumnBinding { GridColumn: GroupGridLookupColumn }
+                        || Context.Binding is ControlBinding { Control: ComboBox });
             }
 
             if (Context.ActionType is ReferenceMenuActionType.ShowList or ReferenceMenuActionType.Edit or ReferenceMenuActionType.Add)
@@ -1035,7 +1050,7 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
                 return (Context.Binding.LookupSource != null || Context.Binding.LocatorDef != null)
                     && DataFormContext.ReferenceDataSourceFactory != null
                     && !string.IsNullOrWhiteSpace(Context.FormName)
-                    && DesktopRegistry.Forms.Find(Context.FormName) != null
+                    && DataFormContext.RegistryFinder.FindForm(Context.FormName) != null
                     && (Context.ActionType != ReferenceMenuActionType.Edit || !Sys.IsNull(Context.RowId));
             }
 
@@ -1099,7 +1114,7 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
             return await ExecuteRemoteReferenceAsync(Context, DataFormAction.List);
         }
 
-        Context.FormContext = await DataFormContext.ShowFormModal(Context.FormName, DataFormAction.List, null, Context.Caller);
+        Context.FormContext = await ShowLocalReferenceFormAsync(Context, DataFormAction.List, null);
         if (IsSuccessfulReferenceResult(Context))
             SetReferenceValue(Context, Context.FormContext.ResultData);
         return Context.FormContext;
@@ -1121,18 +1136,32 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
         return null;
     }
     /// <summary>
-    /// Replaces the detail grid's lookup choices after an API reload succeeds.
+    /// Replaces the lookup choices after an API reload succeeds.
     /// </summary>
     async Task ReloadRemoteReferenceAsync(ReferenceMenuCommandContext Command)
     {
-        GroupGridColumnBinding Binding = (GroupGridColumnBinding)Command.Binding;
-        GroupGridLookupColumn Column = (GroupGridLookupColumn)Binding.GridColumn;
+        var Binding = Command.Binding;
         DataForm.IsEnabled = false;
         try
         {
             LookupSource Lookup = await Context.DetailReferences.ReloadLookupAsync(Binding.FieldDef);
             Binding.LookupSource = Lookup;
-            Column.LookupItemsSource = Lookup.GetList();
+            if (Binding is GroupGridColumnBinding { GridColumn: GroupGridLookupColumn Column })
+            {
+                Column.LookupItemsSource = Lookup.GetList();
+            }
+            else if (Binding is ControlBinding { Control: ComboBox Box } ControlBinding)
+            {
+                ControlBinding.IsRefreshing = true;
+                try
+                {
+                    Box.ItemsSource = Lookup.GetList();
+                }
+                finally
+                {
+                    ControlBinding.IsRefreshing = false;
+                }
+            }
             RefreshReferenceBinding(Command);
         }
         catch (Exception Error)
@@ -1156,7 +1185,7 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
             return await ExecuteRemoteReferenceAsync(Context, DataFormAction.Edit);
         }
 
-        Context.FormContext = await DataFormContext.ShowFormModal(Context.FormName, DataFormAction.Edit, Context.RowId, Context.Caller);
+        Context.FormContext = await ShowLocalReferenceFormAsync(Context, DataFormAction.Edit, Context.RowId);
         if (IsSuccessfulReferenceResult(Context))
         {
             ReloadReferenceLookup(Context);
@@ -1176,7 +1205,7 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
             return await ExecuteRemoteReferenceAsync(Context, DataFormAction.Insert);
         }
 
-        Context.FormContext = await DataFormContext.ShowFormModal(Context.FormName, DataFormAction.Insert, null, Context.Caller);
+        Context.FormContext = await ShowLocalReferenceFormAsync(Context, DataFormAction.Insert, null);
         if (IsSuccessfulReferenceResult(Context))
         {
             ReloadReferenceLookup(Context);
@@ -1185,12 +1214,28 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
         return Context.FormContext;
     }
     /// <summary>
+    /// Opens a direct reference form using the parent form's session definitions.
+    /// </summary>
+    async Task<DataFormContext> ShowLocalReferenceFormAsync(ReferenceMenuCommandContext Command, DataFormAction Action, object RowId)
+    {
+        IRegistryItemFinder Finder = DataFormContext.RegistryFinder;
+        FormDef Definition = Finder.FindForm(Command.FormName)
+            ?? throw new KeyNotFoundException($"Form '{Command.FormName}' was not found.");
+        ModuleDef ModuleDefinition = Finder.FindModule(Definition.Module)
+            ?? throw new KeyNotFoundException($"Module '{Definition.Module}' was not found.");
+        DataModule Source = ModuleDefinition.Create(Module?.UserContext);
+        DataFormContext Dialog = DataFormContext.CreateWithDataSource(Command.FormName, Source, Command.Caller, Finder);
+        Dialog.StartAction = Action;
+        Dialog.RowId = RowId;
+        return await AppFormDialog.ShowModalDataForm(Dialog);
+    }
+    /// <summary>
     /// Opens a registered remote reference form and applies its accepted result.
     /// </summary>
     async Task<DataFormContext> ExecuteRemoteReferenceAsync(ReferenceMenuCommandContext Command, DataFormAction StartAction)
     {
         IDataModule Source = await DataFormContext.ReferenceDataSourceFactory(Command.FormName);
-        DataFormContext Dialog = DataFormContext.CreateWithDataSource(Command.FormName, Source, Command.Caller);
+        DataFormContext Dialog = DataFormContext.CreateWithDataSource(Command.FormName, Source, Command.Caller, DataFormContext.RegistryFinder);
         Dialog.StartAction = StartAction;
         Dialog.RowId = Command.RowId;
         Dialog.ReferenceDataSourceFactory = DataFormContext.ReferenceDataSourceFactory;

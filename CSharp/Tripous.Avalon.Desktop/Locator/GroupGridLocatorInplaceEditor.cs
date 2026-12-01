@@ -148,7 +148,7 @@ public class GroupGridLocatorInplaceEditor: GroupGridDropDownInplaceEditorBase
             LocatorRequest Request = CreateRequest(SearchTerm);
             LocatorResult Result = fSearchAsync != null
                 ? await fSearchAsync(Request)
-                : Locators.Execute(Request);
+                : Locators.Execute(fLocatorDef, Request);
             if (Version != fSearchVersion)
             {
                 Result.Table?.Dispose();
@@ -322,6 +322,7 @@ public class GroupGridLocatorInplaceEditor: GroupGridDropDownInplaceEditorBase
     public override void Cleanup()
     {
         fSearchVersion++;
+        fReferenceContextMenu?.Menu.Close();
         base.Cleanup();
         ClearDropDownGrid();
     }
@@ -356,6 +357,11 @@ public class GroupGridLocatorInplaceEditor: GroupGridDropDownInplaceEditorBase
     }
 
     // ● properties
+    /// <inheritdoc />
+    public override bool IsMenuOpen
+    {
+        get { return fReferenceContextMenu?.Menu.IsOpen == true; }
+    }
     /// <inheritdoc />
     public override object Value
     {

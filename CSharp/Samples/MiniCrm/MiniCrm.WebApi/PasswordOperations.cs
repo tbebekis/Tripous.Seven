@@ -101,3 +101,19 @@ internal sealed class ResetPasswordOperation : PasswordOperation
         });
     }
 }
+
+/// <summary>
+/// Provisions an active standard account for an administrator.
+/// </summary>
+[RemoteOperation("AppUser.Create")]
+internal sealed class CreateUserOperation : PasswordOperation
+{
+    /// <inheritdoc />
+    public override RemoteResponse Execute(RemoteRequest Request)
+    {
+        string UserName = ReadText(Request, "UserName");
+        string FullName = ReadText(Request, "FullName");
+        string Password = ReadText(Request, "Password");
+        return ExecuteAccountOperation((Accounts, _) => Accounts.CreateUser(UserContext, UserName, FullName, Password));
+    }
+}

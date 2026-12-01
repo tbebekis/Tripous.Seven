@@ -31,7 +31,8 @@ the project directory.
 
 | Method and path | Request | Result |
 | --- | --- | --- |
-| POST `/api/login` | JSON with `UserName` and `Password` | `AccessToken`, `RefreshToken`, and `ExpiresIn` in seconds |
+| GET `/api/login/cultures` | HTTPS | Active login cultures, with the default first |
+| POST `/api/login` | JSON with `UserName`, `Password` and optional `CultureCode` | `AccessToken`, `RefreshToken`, and `ExpiresIn` in seconds |
 | POST `/api/refresh` | JSON with the current `RefreshToken` | A new token pair and expiry |
 | POST `/api/operations` | Bearer access token and a JSON `RemoteRequest` | `RemoteResponse` |
 | POST `/api/logout` | Bearer access token | 204 and revocation of the current session |
@@ -48,7 +49,8 @@ The request uses the standard GUID `Id`, `OperationName`, and `Params`.
 | Operation | Parameters |
 | --- | --- |
 | `AppUser.ChangePassword` | `CurrentPassword`, `NewPassword`. The account comes from the session. |
-| `AppUser.ResetPassword` | `UserId`, `NewPassword`. Requires an active Admin or God account. |
+| `AppUser.ResetPassword` | `UserId`, `NewPassword`. Requires Admin or God. Resetting a God account requires God. |
+| `AppUser.Create` | `UserName`, `FullName`, `Password`. Requires Admin or God and creates an active standard user. |
 
 A personal password change retains the calling API session and revokes the
 account's other sessions. A password reset revokes every session for the
@@ -58,6 +60,17 @@ commits with the password change.
 
 The API checks session validity on every protected request. Once an hour, its
 background worker deletes expired and revoked sessions in batches of 100.
+
+The desktop client loads the authorized form descriptors with
+`App.GetDesktopRegistry` and the effective language dictionary with
+`App.GetStringResources`. `Settings.Load` and `Settings.Save` share account
+preferences with the direct desktop app. Admins and God users can manage
+translations through `App.ResourceTranslations.Load`, `.Save`, and `.Delete`.
+
+`App.ToggleLogSql` toggles statement logging on the API host. While enabled,
+an Admin or God can set `IncludeSqlLog` to true in an operation's `Params`.
+The response includes captured `SqlStatements` for that request without
+parameter values.
 
 ## Production deployment
 

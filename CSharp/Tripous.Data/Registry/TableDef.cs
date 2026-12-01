@@ -248,6 +248,14 @@ public class TableDef : BaseDef
     public MemTable CreateDescriptorTable()
     {
         CheckDescriptor();
+        return CreateWorkingTable();
+    }
+
+    /// <summary>
+    /// Creates an in-memory table from descriptors already validated by the server.
+    /// </summary>
+    public MemTable CreateWorkingTable()
+    {
         UpdateReferences();
         MemTable Table = new(Name) { KeyField = KeyField };
         if (!string.IsNullOrWhiteSpace(MasterField))
@@ -257,7 +265,7 @@ public class TableDef : BaseDef
 
         foreach (FieldDef Field in Fields)
             AddColumn(Table, Field, Field.Name, UseDefault: true);
-        foreach (var Projection in GetJoinProjections(new()))
+        foreach (var Projection in GetJoinProjections(new(), CheckFields: false))
             AddColumn(Table, Projection.Field, Projection.ColumnName, UseDefault: false);
         foreach (FieldDef Field in Fields)
         {
@@ -562,7 +570,7 @@ public class TableDef : BaseDef
     /// <summary>
     /// Collects projected columns and their required joins in SQL order.
     /// </summary>
-    List<(FieldDef Field, string ColumnName, string Sql)> GetJoinProjections(List<string> JoinClauses)
+    List<(FieldDef Field, string ColumnName, string Sql)> GetJoinProjections(List<string> JoinClauses, bool CheckFields = true)
     {
         List<(FieldDef Field, string ColumnName, string Sql)> Projections = new();
         HashSet<string> Aliases = new(StringComparer.OrdinalIgnoreCase) { Name };
@@ -597,7 +605,10 @@ public class TableDef : BaseDef
 
             int FirstProjection = Projections.Count;
             int ClauseIndex = JoinClauses.Count;
-            Join.Fields.CheckDescriptors();
+            if (CheckFields)
+            {
+                Join.Fields.CheckDescriptors();
+            }
             foreach (FieldDef Field in Join.Fields)
             {
                 if (!Field.IsNativeField || !string.IsNullOrWhiteSpace(Field.SnapshotOf))

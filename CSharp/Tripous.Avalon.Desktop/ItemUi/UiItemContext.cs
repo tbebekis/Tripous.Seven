@@ -39,6 +39,7 @@ public class UiItemContext
     {
         ItemBinder Result = new();
         Result.RowProvider = GetRowProvider(TableDef);
+        Result.RegistryFinder = RegistryFinder;
         return Result;
     }
  
@@ -56,6 +57,10 @@ public class UiItemContext
     }
 
     // ● properties
+    /// <summary>
+    /// Gets or sets the definition finder for the item page.
+    /// </summary>
+    internal IRegistryItemFinder RegistryFinder { get; set; } = StaticRegistryItemFinder.Instance;
     /// <summary>
     /// Gets the reference source used by a remote detail grid.
     /// </summary>

@@ -135,6 +135,33 @@ public class SysStrResLocalizer : ILocalizer
 
     // ● public
     /// <summary>
+    /// Copies the effective translations for a culture without inserting missing keys.
+    /// </summary>
+    public Dictionary<string, string> GetResources(string CultureName)
+    {
+        lock (fLock)
+        {
+            EnsureLoaded();
+            Dictionary<string, string> Result = new(StringComparer.OrdinalIgnoreCase);
+            foreach (string LanguageId in new[] { fEnglishId, FindLanguage(CultureName ?? string.Empty) })
+            {
+                if (LanguageId == null || !fResources.TryGetValue(LanguageId, out Dictionary<string, string> Entries))
+                {
+                    continue;
+                }
+
+                foreach ((string Key, string Value) in Entries)
+                {
+                    if (!string.IsNullOrWhiteSpace(Value))
+                    {
+                        Result[Key] = Value;
+                    }
+                }
+            }
+            return Result;
+        }
+    }
+    /// <summary>
     /// Invalidates the cache so the next lookup reloads languages and resources.
     /// </summary>
     public void MarkDirty()

@@ -1678,14 +1678,15 @@ public class GroupGrid: Control, IGroupGridDropDownEditorHost
         if (fIsClosingEditor)
             return;
 
+        GroupGridInplaceEditorBase Editor = fActiveEditor;
         Dispatcher.UIThread.Post(() =>
         {
-            if (fIsClosingEditor || fActiveEditor == null || fActiveDropDownHost != null)
+            if (fIsClosingEditor || Editor == null || Editor != fActiveEditor || fActiveDropDownHost != null)
                 return;
-            if (fActiveEditor.IsKeyboardFocusWithin)
+            if (Editor.IsKeyboardFocusWithin || Editor.IsMenuOpen)
                 return;
 
-            if (fActiveEditor is GroupGridNumberInplaceEditor)
+            if (Editor is GroupGridNumberInplaceEditor)
                 CommitCellEdit();
             else
                 CancelCellEdit();

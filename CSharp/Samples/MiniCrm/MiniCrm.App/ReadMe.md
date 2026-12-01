@@ -45,7 +45,11 @@ In [RegistryVersion1.cs](../MiniCrm.Lib/Registry/RegistryVersion1.cs), compare t
 
 ## Shell, settings and language
 
-The sidebar groups commands under General, System, Setup and CRM. The form pager hosts the data forms. **Application Settings** opens `ConfigDialog`. The auto-open option applies after login, and the default activity type applies to new activities.
+The sidebar groups commands under General, System, Setup and CRM. The form pager hosts the data forms. The main window is shared with the RemApp through [MiniCrm.Desktop](../MiniCrm.Desktop/ReadMe.md). After login, the host loads the form definitions into a session registry from local PascalCase JSON.
+
+**Application Settings** opens the shared `ConfigDialog`. The auto-open option applies after login, and the default activity type applies to new activities. To share account preferences with the RemApp in Rider, select **MiniCrm.App (Shared Database)**.
+
+Admins and God users can create an active standard account from **System → Application Users → Home → Create User**.
 
 The toolbar saves the selected theme in the signed-in user’s settings. The System theme serves as a fallback, with Dark as the default. The sign-in culture comes from the user account.
 

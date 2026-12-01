@@ -7,6 +7,7 @@ public class SysAppUsersForm : DataForm
 {
     // ● private fields
     MenuItem mnuChangePassword;
+    MenuItem mnuCreateUser;
 
     // ● private
     /// <summary>
@@ -14,8 +15,7 @@ public class SysAppUsersForm : DataForm
     /// </summary>
     DataRow GetPasswordTarget()
     {
-        AppUser Actor = Module?.UserContext?.CurrentUser;
-        if (FormState != DataFormState.Edit || Actor == null || !(Actor.IsAdmin || Actor.IsGod))
+        if (FormState != DataFormState.Edit || !CanManageAccounts())
             return null;
 
         return CurrentRow;
@@ -31,20 +31,82 @@ public class SysAppUsersForm : DataForm
 
         string Id = Row.Field<string>("Id");
         string UserName = Row.Field<string>("UserName");
-        UserContext Context = Module.UserContext;
+        UserContext Context = Module?.UserContext;
         ChangePasswordDialog Dialog = await ChangePasswordDialog.ShowModal(UserName, this, RequireCurrentPassword: false);
         if (!Dialog.Result)
             return;
 
         string Password = Dialog.NewPassword;
-        await Task.Run(() =>
-        {
-            ResetAccountPassword(Context, Id, Password);
-        });
+        await ResetAccountPasswordAsync(Context, Id, Password);
         await MessageBox.Info("Password changed.", this);
     }
 
+    /// <summary>
+    /// Creates a standard account and refreshes the profile list.
+    /// </summary>
+    async Task CreateAccount()
+    {
+        if (FormState != DataFormState.List || !CanManageAccounts())
+        {
+            return;
+        }
+
+        FirstRunBoxData Login = await FirstRunDialog.ShowModal(this, IsStandardAccount: true);
+        if (!Login.Result)
+        {
+            return;
+        }
+
+        try
+        {
+            await CreateAccountAsync(Login.UserName, Login.FullName, Login.Password);
+            await ExecuteRefreshList();
+        }
+        finally
+        {
+            Login.Password = null;
+        }
+    }
+
+    /// <summary>
+    /// Reports errors from account administration without leaving the form.
+    /// </summary>
+    async Task ExecuteAccountActionAsync(Func<Task> Action)
+    {
+        try
+        {
+            await Action();
+        }
+        catch (Exception Error)
+        {
+            await MessageBox.Error(Error.Message, this);
+        }
+    }
+
     // ● protected
+    /// <summary>
+    /// Checks whether this form may show account administration actions.
+    /// </summary>
+    protected virtual bool CanManageAccounts()
+    {
+        AppUser Actor = Module?.UserContext?.CurrentUser;
+        return Actor?.IsActive == true && (Actor.IsAdmin || Actor.IsGod);
+    }
+    /// <summary>
+    /// Creates a new standard account using the form's connection.
+    /// </summary>
+    protected virtual Task CreateAccountAsync(string UserName, string FullName, string Password)
+    {
+        AppUserAccounts Accounts = new(Db.GetConnectionInfo(ModuleDef.ConnectionName));
+        return Task.Run(() => Accounts.CreateUser(Module.UserContext, UserName, FullName, Password));
+    }
+    /// <summary>
+    /// Resets the password without blocking the desktop.
+    /// </summary>
+    protected virtual Task ResetAccountPasswordAsync(UserContext Context, string UserId, string Password)
+    {
+        return Task.Run(() => ResetAccountPassword(Context, UserId, Password));
+    }
     /// <summary>
     /// Resets the selected account password using the form module connection.
     /// </summary>
@@ -65,7 +127,9 @@ public class SysAppUsersForm : DataForm
             return;
 
         FieldDef Field = ModuleDef.Table.Fields.Get("UserLevelId");
-        GroupGridColumn LookupColumn = GroupGridBinder.CreateLookupColumn(Field);
+        GroupGridColumn LookupColumn = DataFormContext.DataSource is IDetailReferenceSource Source
+            ? GroupGridBinder.CreateLookupColumnFromSource(Field, Source.GetLookup(Field))
+            : GroupGridBinder.CreateLookupColumn(Field, DataFormContext.RegistryFinder.FindLookup(Field.LookupSource));
         LookupColumn.Name = Column.Name;
         LookupColumn.IsReadOnly = true;
         int Index = gridList.Columns.IndexOf(Column);
@@ -79,12 +143,12 @@ public class SysAppUsersForm : DataForm
     protected override ContextMenu CreateHomeMenu()
     {
         ContextMenu Menu = base.CreateHomeMenu();
-        AppUser Actor = Module?.UserContext?.CurrentUser;
-        if (Actor == null || !(Actor.IsAdmin || Actor.IsGod))
+        if (!CanManageAccounts())
             return Menu;
 
         Menu ??= new();
-        mnuChangePassword = Menu.Items.AddMenuItem("Change Password", async (_, _) => await ChangePassword());
+        mnuChangePassword = Menu.Items.AddMenuItem("Change Password", async (_, _) => await ExecuteAccountActionAsync(ChangePassword));
+        mnuCreateUser = Menu.Items.AddMenuItem("Create User", async (_, _) => await ExecuteAccountActionAsync(CreateAccount));
         return Menu;
     }
     /// <summary>
@@ -95,6 +159,8 @@ public class SysAppUsersForm : DataForm
         base.UpdateHomeMenuItems();
         if (mnuChangePassword != null)
             mnuChangePassword.IsEnabled = GetPasswordTarget() != null;
+        if (mnuCreateUser != null)
+            mnuCreateUser.IsEnabled = FormState == DataFormState.List && CanManageAccounts();
     }
     /// <summary>
     /// Keeps profile updates available and hides commands for creating or deleting accounts.

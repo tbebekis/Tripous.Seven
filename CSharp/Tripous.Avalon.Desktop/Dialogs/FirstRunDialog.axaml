@@ -17,10 +17,10 @@
               RowSpacing="18">
 
             <StackPanel Grid.Row="0" Spacing="4">
-                <TextBlock Text="First Application Run"
+                <TextBlock x:Name="lblTitle" Text="First Application Run"
                            FontSize="20"
                            FontWeight="SemiBold"/>
-                <TextBlock Text="Create the first account with God privileges."
+                <TextBlock x:Name="lblDescription" Text="Create the first account with God privileges."
                            Opacity="0.75"/>
             </StackPanel>
 

@@ -13,16 +13,10 @@ static public partial class AppHost
     /// </summary>
     static void RegisterDesktopSettings()
     {
-        Ui.RegisterThemeSetting(ConfigScopeFlags.System | ConfigScopeFlags.User);
-        ConfigPropertyDef Property = DataRegistry.AddConfigProperty("MiniCrm.AutoOpenCustomerList");
-        Property.TitleKey = "Auto Open Customer List";
-        Property.GroupName = "Mini CRM";
-        Property.SecurityLevel = UserLevel.None;
-        Property.Kind = ConfigValueKind.Boolean;
-        Property.DefaultValue = "true";
+        MiniCrmSettings.RegisterDesktopPreferences();
 #if DEBUG
         // Startup reads this setting before sign-in. Only administrators can edit System settings.
-        Property = DataRegistry.AddConfigProperty("UseUsers");
+        ConfigPropertyDef Property = DataRegistry.AddConfigProperty("UseUsers");
         Property.TitleKey = "Use Users";
         Property.GroupName = "Mini CRM";
         Property.Kind = ConfigValueKind.Boolean;
@@ -199,6 +193,8 @@ static public partial class AppHost
         SysConfig.AppName = "Tripous.MiniCrm";
 
         PleaseWaitDialog Wait = ShowStartupWait(Startup, "Loading desktop settings and database connections.");
+
+        // create a folder for application files
         try
         {
             await Task.Run(() =>
@@ -215,6 +211,18 @@ static public partial class AppHost
             Wait.CloseDialog();
         }
 
+        // load db connections and see if we have a default connection
+        string RiderConnection = Environment.GetEnvironmentVariable("TRIPOUS_MINI_CRM_CONNECTION");
+        if (!string.IsNullOrWhiteSpace(RiderConnection))
+        {
+            Db.Connections.Remove(DbConfig.DefaultConnectionName);
+            Db.Connections.Add(new DbConnectionInfo
+            {
+                Name = DbConfig.DefaultConnectionName,
+                DbServerType = DbServerType.Sqlite,
+                ConnectionString = new SqliteConnectionStringBuilder { DataSource = RiderConnection, ForeignKeys = true }.ConnectionString,
+            });
+        }
         DbConnectionInfo SavedConnection = Db.Connections.Find(DbConfig.DefaultConnectionName);
         bool NeedsConnection = string.IsNullOrWhiteSpace(SavedConnection?.ConnectionString);
         if (NeedsConnection)
@@ -230,6 +238,8 @@ static public partial class AppHost
 
         // Database initialization can take time, so leave the startup window responsive.
         Wait = ShowStartupWait(Startup, "Preparing the demo database and schemas.");
+
+        // ensure a database exists and apply system and application schema, i.e. create tables
         try
         {
             await Task.Run(() =>
@@ -264,6 +274,9 @@ static public partial class AppHost
 
             Ui.SupportedThemes = Ui.StandardThemes;
             Ui.ApplyTheme(Ui.GetConfiguredTheme(fCommandContext));
+
+            // load definitions from the static registries
+            fSessionRegistry = DesktopSessionRegistry.LoadJson(DesktopRegistryPacket.ExportLocalJson());
             RegisterCommands();
         }
         catch (Exception Error)
@@ -273,8 +286,14 @@ static public partial class AppHost
             return;
         }
 
+        // display the real main window
         MainWindow = new();
-        MainWindow.UpdateSessionStatus(fCommandContext.CurrentUser);
+        AppUser User = fCommandContext.CurrentUser;
+        DbConnectionInfo Connection = Db.GetDefaultConnectionInfo();
+        MainWindow.UpdateSessionStatus(typeof(AppHost).Assembly.GetName().Version.ToString(2),
+            $"{Connection.Name} · {Connection.DbServerType}", User.UserName, User.UserLevel.ToString(), User.CultureCode);
+        MainWindow.ConfigureUi(ToolBarCommands, CanExecute, ExecuteAsync, InitializeThemeSelector, InitializeUi);
+        MainWindow.Closed += (Sender, Args) => Dispatcher.UIThread.Post(() => StartupMainWindow.Close(), DispatcherPriority.Background);
         Ui.MainWindow = MainWindow;
         AvaloniaDesktop.MainWindow = MainWindow;
         MainWindow.Show();
@@ -292,7 +311,7 @@ static public partial class AppHost
             AppHost.SideBarHandler = SideBarHandler;
             AppHost.ContentHandler = ContentHandler;
             ShowSideBarPages();
-            if (Convert.ToBoolean(Config.GetValue("MiniCrm.AutoOpenCustomerList", fCommandContext), CultureInfo.InvariantCulture))
+            if (Convert.ToBoolean(Config.GetValue(MiniCrmSettings.AutoOpenCustomers, fCommandContext), CultureInfo.InvariantCulture))
                 ShowForm(fCommands.Get("Customer"), fCommandContext);
         }
     }

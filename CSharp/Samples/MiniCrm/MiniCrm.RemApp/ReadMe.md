@@ -13,18 +13,27 @@ trusted by the machine running the client.
 Open `Tripous.Seven.slnx` and select the shared **MiniCrm Remote** compound
 configuration. It starts the API on `https://localhost:7443` and the desktop
 client waits up to one minute for the API startup probe before showing login.
+While waiting, the RemApp displays a connection status at the top of its window.
 The API profile uses its own SQLite database under `MiniCrm.WebApi/bin`
 and installs the demo data.
 
 Before the first run, trust the .NET development HTTPS certificate and set
 `MiniCrm:Bootstrap:UserName`, `MiniCrm:Bootstrap:FullName` and
 `MiniCrm:Bootstrap:Password` in the Web API project's local user secrets.
-The API creates the first account once. Remove the bootstrap secrets after
-the account is created. Keep these values outside the shared run configurations.
+The API creates the first account once. In Rider, the Debug RemApp uses the
+local development credentials to sign in over HTTPS to the loopback API.
+Keep the credentials in user secrets to use automatic sign-in. If the
+credentials are unavailable or rejected, the normal login dialog opens.
+Keep these values outside the shared run configurations.
 
 On the development machine, run `dotnet dev-certs https --trust`. Add the
 following keys to the Web API project's local user secrets and replace the
 example values before running the compound configuration.
+
+On Linux, if OpenSSL needs an explicit trust directory, set
+`SSL_CERT_DIR` to `$HOME/.aspnet/dev-certs/trust:/usr/lib/ssl/certs` before
+running the trust command. The shared RemApp Rider configuration passes the
+same directories to the client.
 
 ```json
 {
@@ -45,9 +54,44 @@ the client still closes and the session expires on the server.
 `DataModuleRemClient` sends list, edit and commit operations
 using PascalCase JSON.
 
-After sign-in, the shared Customer form opens with the default list. Open Find
+After sign-in, the sidebar builds navigation commands from the form definitions.
+**CRM** contains **Customers**, **Contacts** and **Activities**, and **Setup**
+contains **Activity Types** and **Number Series**. Choose **Customers** to open the shared
+Customer form. The main toolbar toggles the sidebar and changes the theme. Open Find
 to filter by code, name, city or active status, then use Refresh List to apply
 the filters. Open a customer, edit a Contact in its detail grid and save.
+
+The application host prepares the sidebar and toolbar commands before opening
+the main window shared with `MiniCrm.App` in `MiniCrm.Desktop`. The remote form and its reference dialogs resolve definitions
+through a finder for the signed-in session. Both desktop apps load that finder
+from a PascalCase JSON packet. After login, the RemApp requests its packet
+from the API using `App.GetDesktopRegistry`.
+
+**Application Settings** opens the same dialog as the direct desktop app.
+The Web API reads and saves the values in the MiniCrm database. When both apps
+use the same database and account, they share the theme, customer-list startup
+preference, and default activity type.
+
+Use **General → Change Password** to change the password of the signed-in
+account. For Rider automatic sign-in, update the password in local user secrets
+after changing it.
+
+The login dialog lists the active languages from the API. The client loads the
+signed-in user's string resources in one API call.
+Administrators can use **System → String Resources** to edit translations in
+the same grid as the direct desktop app. The English source column is read-only.
+
+Admins and God users can open **System → Application Users**. In the list,
+choose **Home → Create User** to create an active standard account. Open an
+existing profile and choose **Home → Change Password** to reset its password.
+The **Log Sql** toolbar command toggles SQL statement logging on the API host.
+The client log pane shows the current state and the SQL statements returned
+for the client's subsequent operations. The responses include statement text
+without parameter values.
+
+To check that preferences follow the account in Rider, run the direct app with
+**MiniCrm.App (Shared Database)**. This profile opens the same SQLite file as
+**MiniCrm Remote**. The regular direct app profile uses its saved connection.
 Use Insert and Save to create a customer with a server-generated code, or
 select a customer in the list and confirm Delete to remove it. The API database
 needs the `CUSTOMER` number series to generate codes.

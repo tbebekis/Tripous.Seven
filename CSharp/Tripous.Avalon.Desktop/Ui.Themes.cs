@@ -123,7 +123,7 @@ static public partial class Ui
 
         Selector.SelectionChanged += (_, _) =>
         {
-            if (Selector.SelectedItem is string SelectedTheme)
+            if (Selector.SelectedItem is string SelectedTheme && SelectedTheme != GetConfiguredTheme(Context))
                 SaveConfiguredTheme(SelectedTheme, Context);
         };
     }

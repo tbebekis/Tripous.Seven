@@ -59,7 +59,8 @@ public partial class LoginDialog : DialogWindow
     protected override async Task ItemToControls()
     {
         cboLanguage.ItemsSource = BoxData.SupportedCultures;
-        cboLanguage.SelectedIndex = 0;
+        int CultureIndex = Array.IndexOf(BoxData.SupportedCultures, BoxData.CultureCode);
+        cboLanguage.SelectedIndex = CultureIndex < 0 ? 0 : CultureIndex;
         lblMessage.Text = BoxData.Message;
         edtUserName.Text = !string.IsNullOrWhiteSpace(BoxData.UserName) ? BoxData.UserName : string.Empty;
         

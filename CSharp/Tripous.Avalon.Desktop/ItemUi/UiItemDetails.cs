@@ -246,6 +246,13 @@ static public class UiItemDetails
     /// </summary>
     static public FieldDef FindLookupDisplaySnapshotField(TableDef TableDef, FieldDef LookupField)
     {
+        return FindLookupDisplaySnapshotField(TableDef, LookupField, StaticRegistryItemFinder.Instance);
+    }
+    /// <summary>
+    /// Resolves reference definitions through the item page finder.
+    /// </summary>
+    static FieldDef FindLookupDisplaySnapshotField(TableDef TableDef, FieldDef LookupField, IRegistryItemFinder Finder)
+    {
         if (TableDef == null || LookupField == null || !LookupField.IsLookup)
             return null;
 
@@ -253,7 +260,7 @@ static public class UiItemDetails
         string SourceName = JoinTable?.Alias;
         if (string.IsNullOrWhiteSpace(SourceName))
         {
-            LookupDef LookupDef = DataRegistry.Lookups.Find(LookupField.LookupSource);
+            LookupDef LookupDef = Finder.FindLookup(LookupField.LookupSource);
             SourceName = LookupDef?.TableName;
             if (string.IsNullOrWhiteSpace(SourceName))
                 SourceName = LookupDef?.Name;
@@ -291,7 +298,7 @@ static public class UiItemDetails
             IsSettingsMenuItemsVisible = true,
             SettingsSuggestedFileName = $"{context.ModuleDef.Name}-{TableDef.Name}-DetailGrid.json",
         };
-        CreateDetailGridColumns(Result, TableDef, context.DetailReferences);
+        CreateDetailGridColumns(Result, TableDef, context.DetailReferences, context.RegistryFinder);
         BindDetailGrid(context, Result, DetailUiInfo);
         return Result;
     }
@@ -300,12 +307,12 @@ static public class UiItemDetails
     /// </summary>
     static public void CreateDetailGridColumns(GroupGrid Grid, TableDef TableDef)
     {
-        CreateDetailGridColumns(Grid, TableDef, null);
+        CreateDetailGridColumns(Grid, TableDef, null, StaticRegistryItemFinder.Instance);
     }
     /// <summary>
     /// Creates detail columns using the supplied reference data source when available.
     /// </summary>
-    static void CreateDetailGridColumns(GroupGrid Grid, TableDef TableDef, IDetailReferenceSource References)
+    static void CreateDetailGridColumns(GroupGrid Grid, TableDef TableDef, IDetailReferenceSource References, IRegistryItemFinder Finder)
     {
         HashSet<string> AddedFields = new(StringComparer.OrdinalIgnoreCase);
         foreach (FieldDef Field in TableDef.GetBindableFields())
@@ -324,7 +331,7 @@ static public class UiItemDetails
             }
             else
             {
-                Columns = CreateDetailGridColumns(Field);
+                Columns = CreateDetailGridColumns(Field, Finder);
             }
 
             foreach (GroupGridColumn Column in Columns)
@@ -350,15 +357,29 @@ static public class UiItemDetails
     /// </summary>
     static public List<GroupGridColumn> CreateDetailGridColumns(FieldDef Field)
     {
+        return CreateDetailGridColumns(Field, StaticRegistryItemFinder.Instance);
+    }
+    /// <summary>
+    /// Resolves reference definitions through the item page finder.
+    /// </summary>
+    static List<GroupGridColumn> CreateDetailGridColumns(FieldDef Field, IRegistryItemFinder Finder)
+    {
         if (Field.IsLocator)
         {
-            List<GroupGridColumn> LocatorColumns = CreateLocatorDetailGridColumns(Field);
+            List<GroupGridColumn> LocatorColumns = CreateLocatorDetailGridColumns(Field, Finder);
             if (LocatorColumns.Count > 0)
                 return LocatorColumns;
         }
 
         if (Field.IsDateTime && Field.DateTimeDisplayMode != DateTimeDisplayMode.Default)
             return GroupGridBinder.CreateDatePartColumns(Field);
+
+        if (Field.IsLookup)
+        {
+            LookupDef Lookup = Finder.FindLookup(Field.LookupSource)
+                ?? throw new KeyNotFoundException($"Lookup '{Field.LookupSource}' was not found.");
+            return [GroupGridBinder.CreateLookupColumn(Field, Lookup)];
+        }
 
         return [CreateDetailGridColumn(Field)];
     }
@@ -367,11 +388,18 @@ static public class UiItemDetails
     /// </summary>
     static public List<GroupGridColumn> CreateLocatorDetailGridColumns(FieldDef Field)
     {
+        return CreateLocatorDetailGridColumns(Field, StaticRegistryItemFinder.Instance);
+    }
+    /// <summary>
+    /// Resolves reference definitions through the item page finder.
+    /// </summary>
+    static List<GroupGridColumn> CreateLocatorDetailGridColumns(FieldDef Field, IRegistryItemFinder Finder)
+    {
         List<GroupGridColumn> Result = [];
         if (Field.TableDef == null)
             return Result;
 
-        LocatorDef locatorDef = DataRegistry.Locators.Find(Field.Locator);
+        LocatorDef locatorDef = Finder.FindLocator(Field.Locator);
         if (locatorDef != null)
         {
             LocatorMapPlan MapPlan = new LocatorMapper().CreatePlan(locatorDef, Field.TableDef, Field);
@@ -389,7 +417,7 @@ static public class UiItemDetails
                     continue;
                 if (TargetField.IsLookup)
                     continue;
-                if (!string.IsNullOrWhiteSpace(TargetField.SnapshotOf) && Field.TableDef.Fields.Any(x => x.IsLookup && FindLookupDisplaySnapshotField(Field.TableDef, x) == TargetField))
+                if (!string.IsNullOrWhiteSpace(TargetField.SnapshotOf) && Field.TableDef.Fields.Any(x => x.IsLookup && FindLookupDisplaySnapshotField(Field.TableDef, x, Finder) == TargetField))
                     continue;
 
                 Result.Add(GroupGridBinder.CreateLocatorColumn2(Item.TargetField, TargetField.Title, Field, LocatorField, locatorDef, MapPlan));

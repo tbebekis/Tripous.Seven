@@ -90,8 +90,20 @@ public class DataFormContext: FormContext
     /// </summary>
     static public DataFormContext CreateWithDataSource(string FormRegistryName, IDataModule DataSource, Control Caller = null)
     {
+        return CreateWithDataSource(FormRegistryName, DataSource, Caller, StaticRegistryItemFinder.Instance);
+    }
+    /// <summary>
+    /// Creates a form context using definitions from the supplied registry finder.
+    /// </summary>
+    static public DataFormContext CreateWithDataSource(string FormRegistryName, IDataModule DataSource, Control Caller,
+        IRegistryItemFinder RegistryFinder)
+    {
         ArgumentNullException.ThrowIfNull(DataSource);
-        FormDef Definition = DesktopRegistry.Forms.Get(FormRegistryName);
+        ArgumentNullException.ThrowIfNull(RegistryFinder);
+        FormDef Definition = RegistryFinder.FindForm(FormRegistryName)
+            ?? throw new KeyNotFoundException($"Form '{FormRegistryName}' was not found.");
+        ModuleDef Module = RegistryFinder.FindModule(Definition.Module)
+            ?? throw new KeyNotFoundException($"Module '{Definition.Module}' was not found for form '{FormRegistryName}'.");
         return new DataFormContext
         {
             FormId = FormRegistryName,
@@ -99,7 +111,8 @@ public class DataFormContext: FormContext
             Caller = Caller ?? Ui.MainWindow,
             RegistryName = FormRegistryName,
             FormDef = Definition,
-            ModuleDef = DataRegistry.Modules.Get(Definition.Module),
+            ModuleDef = Module,
+            RegistryFinder = RegistryFinder,
             DataSource = DataSource,
             Title = Definition.Title,
         };
@@ -136,6 +149,10 @@ public class DataFormContext: FormContext
     }
     
     // ● properties
+    /// <summary>
+    /// Gets the source of definitions for this form and its reference dialogs.
+    /// </summary>
+    public IRegistryItemFinder RegistryFinder { get; private init; } = StaticRegistryItemFinder.Instance;
     /// <summary>
     /// The form registration key.
     /// </summary>

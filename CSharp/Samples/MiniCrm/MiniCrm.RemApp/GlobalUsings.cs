@@ -12,4 +12,5 @@ global using Tripous.Avalon.Desktop;
 global using Tripous.Data;
 global using Tripous.RemoteOps;
 global using System.Data;
-global using MiniCrm.Lib;
+
+global using MiniCrm.Desktop;

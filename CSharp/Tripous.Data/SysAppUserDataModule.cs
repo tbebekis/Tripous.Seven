@@ -56,6 +56,40 @@ public class SysAppUserDataModule : DataModule
         }
     }
     /// <summary>
+    /// Applies permitted profile values to the current database row.
+    /// </summary>
+    public override JsonDataModule JsonCommit(JsonDataModule Source)
+    {
+        JsonDataTable Packet = Source?.Tables?.SingleOrDefault();
+        if (Packet?.Name != ItemTable.TableName || Packet.Rows?.Count != 1 || Packet.Deleted?.Count > 0
+            || Packet.Rows[0]?.State != (int)DataRowState.Modified)
+        {
+            throw new InvalidOperationException("An updated user profile is required.");
+        }
+
+        using (DataTable tblProfile = ItemTable.Clone())
+        {
+            Packet.RowsTo(tblProfile);
+            DataRow Profile = tblProfile.Rows[0];
+            if (!Edit(Profile["Id"]))
+            {
+                throw new InvalidOperationException("The selected user profile no longer exists.");
+            }
+
+            foreach (DataColumn Column in tblProfile.Columns)
+            {
+                if (IsEditableProfileField(Column.ColumnName))
+                {
+                    CurrentRow[Column.ColumnName] = Profile[Column];
+                }
+            }
+
+            Commit(true);
+            return new JsonDataModule(this);
+        }
+    }
+
+    /// <summary>
     /// Rejects saving edits made on the profile list.
     /// </summary>
     public override void ListSave() => throw new NotSupportedException("User profiles can only be updated through the item form.");

@@ -20,6 +20,15 @@ static internal class WApp
         RemOp.Initialize();
         RemoteOperations.Register(typeof(ChangePasswordOperation));
         RemoteOperations.Register(typeof(ResetPasswordOperation));
+        RemoteOperations.Register(typeof(CreateUserOperation));
+        RemoteOperations.Register(typeof(ToggleLogSqlOperation));
+        RemoteOperations.Register(typeof(LoadSettingsOperation));
+        RemoteOperations.Register(typeof(SaveSettingsOperation));
+        RemoteOperations.Register(typeof(GetDesktopRegistryOperation));
+        RemoteOperations.Register(typeof(GetStringResourcesOperation));
+        RemoteOperations.Register(typeof(LoadResourceTranslationsOperation));
+        RemoteOperations.Register(typeof(SaveResourceTranslationOperation));
+        RemoteOperations.Register(typeof(DeleteResourceTranslationOperation));
         DbConnectionInfo Connection = new()
         {
             Name = DbConfig.DefaultConnectionName,
@@ -40,6 +49,7 @@ static internal class WApp
         }
 
         Registry.RegisterDescriptors();
+        MiniCrmSettings.RegisterDesktopPreferences();
 
         string FirstPassword = Configuration["MiniCrm:Bootstrap:Password"];
         AppUserAccounts Accounts = new(Connection);

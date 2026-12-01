@@ -143,6 +143,54 @@ public class AppUserAccounts
         return User;
     }
     /// <summary>
+    /// Creates an active standard account on behalf of an administrator.
+    /// </summary>
+    public void CreateUser(UserContext Context, string UserName, string FullName, string Password)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(UserName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(FullName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(Password);
+        UserName = UserName.Trim();
+        FullName = FullName.Trim();
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(UserName.Length, 64);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(FullName.Length, 96);
+
+        AppUser Actor = Context?.CurrentUser;
+        if (Actor?.IsActive != true || !(Actor.IsAdmin || Actor.IsGod))
+        {
+            throw new UnauthorizedAccessException("Only an active administrator or God user can create an account.");
+        }
+
+        string Salt = Sec.CreateSalt();
+        string Hash = Sec.HashPassword(Password, Salt, fPasswordIterations);
+        using (SqlTransactionContext Transaction = fStore.BeginTransactionContext())
+        {
+            using (DbCommand Check = CreateCommand(Transaction,
+                $"select UserLevelId from {fTableName} where Id = :Id and IsActive = 1",
+                new SqlParams().Add("Id", Actor.Id)))
+            {
+                UserLevel Level = (UserLevel)Convert.ToInt32(Check.ExecuteScalar());
+                if ((Level & (UserLevel.Admin | UserLevel.God)) == 0)
+                {
+                    throw new UnauthorizedAccessException("Only an active administrator or God user can create an account.");
+                }
+            }
+
+            string SqlText = $@"
+                insert into {fTableName} (Id, UserName, FullName, Password, Salt, UserLevelId, CultureCode, IsActive)
+                values (:Id, :UserName, :FullName, :Password, :Salt, :Level, :CultureCode, 1)";
+            SqlParams Params = new SqlParams().Add("Id", Guid.NewGuid().ToString("D"))
+                .Add("UserName", UserName).Add("FullName", FullName).Add("Password", Hash)
+                .Add("Salt", Salt).Add("Level", (int)UserLevel.User).Add("CultureCode", Actor.CultureCode ?? "en-US");
+            using (DbCommand Insert = CreateCommand(Transaction, SqlText, Params))
+            {
+                Insert.ExecuteNonQuery();
+            }
+            Transaction.Commit();
+        }
+    }
+
+    /// <summary>
     /// Returns the active profile after a successful password check and records the login.
     /// </summary>
     public AppUser Authenticate(string UserName, string Password, string CultureCode = null)
@@ -246,13 +294,25 @@ where Id = :Id
 
         using (SqlTransactionContext Context = fStore.BeginTransactionContext())
         {
+            UserLevel ActorLevel;
             using (DbCommand Check = CreateCommand(Context,
                 $"select UserLevelId from {fTableName} where Id = :Id and IsActive = 1",
                 new SqlParams().Add("Id", Actor.Id)))
             {
-                UserLevel Level = (UserLevel)Convert.ToInt32(Check.ExecuteScalar());
-                if ((Level & (UserLevel.Admin | UserLevel.God)) == 0)
+                ActorLevel = (UserLevel)Convert.ToInt32(Check.ExecuteScalar());
+                if ((ActorLevel & (UserLevel.Admin | UserLevel.God)) == 0)
                     throw new UnauthorizedAccessException("Only an active administrator or God user can change another account's password.");
+            }
+
+            using (DbCommand Check = CreateCommand(Context,
+                $"select UserLevelId from {fTableName} where Id = :Id",
+                new SqlParams().Add("Id", UserId)))
+            {
+                UserLevel Level = (UserLevel)Convert.ToInt32(Check.ExecuteScalar());
+                if ((Level & UserLevel.God) != 0 && (ActorLevel & UserLevel.God) == 0)
+                {
+                    throw new UnauthorizedAccessException("Only a God user can reset a God account's password.");
+                }
             }
 
             string Salt = Sec.CreateSalt();

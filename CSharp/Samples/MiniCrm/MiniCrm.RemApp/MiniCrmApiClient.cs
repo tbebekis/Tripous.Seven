@@ -112,9 +112,18 @@ public sealed class MiniCrmApiClient(HttpClient Http)
         }
     }
     /// <summary>
+    /// Loads the active language cultures for the login dialog.
+    /// </summary>
+    public async Task<string[]> LoadLoginCulturesAsync(CancellationToken Cancellation)
+    {
+        return await Http.GetFromJsonAsync<string[]>("api/login/cultures", fJsonOptions, Cancellation)
+            ?? throw new InvalidOperationException("The API returned no login languages.");
+    }
+    /// <summary>
     /// Signs in with an active account and keeps its token pair in memory.
     /// </summary>
-    public async Task<bool> SignInAsync(string UserName, string Password, CancellationToken Cancellation = default)
+    public async Task<bool> SignInAsync(string UserName, string Password, CancellationToken Cancellation = default,
+        string CultureCode = null)
     {
         await fRefreshGate.WaitAsync(Cancellation);
         try
@@ -122,7 +131,7 @@ public sealed class MiniCrmApiClient(HttpClient Http)
             fTokens = null;
             DateTimeOffset StartedAt = DateTimeOffset.UtcNow;
             using (HttpResponseMessage Response = await Http.PostAsJsonAsync(
-                "api/login", new { UserName, Password }, fJsonOptions, Cancellation))
+                "api/login", new { UserName, Password, CultureCode }, fJsonOptions, Cancellation))
             {
                 if (Response.StatusCode == HttpStatusCode.Unauthorized)
                 {
@@ -175,6 +184,7 @@ public sealed class MiniCrmApiClient(HttpClient Http)
     /// </summary>
     public async Task<JsonObject> ExecuteAsync(RemoteRequest Request, CancellationToken Cancellation = default)
     {
+        Request["IncludeSqlLog"] = IncludeSqlLog;
         string AccessToken = await GetAccessTokenAsync(Cancellation);
         using (HttpRequestMessage Message = new(HttpMethod.Post, "api/operations"))
         {
@@ -183,11 +193,24 @@ public sealed class MiniCrmApiClient(HttpClient Http)
             using (HttpResponseMessage Response = await Http.SendAsync(Message, Cancellation))
             {
                 Response.EnsureSuccessStatusCode();
-                JsonObject Result = await Response.Content.ReadFromJsonAsync<JsonObject>(fJsonOptions, Cancellation);
-                return Result ?? throw new InvalidOperationException("The API did not return an operation response.");
+                JsonObject Result = await Response.Content.ReadFromJsonAsync<JsonObject>(fJsonOptions, Cancellation)
+                    ?? throw new InvalidOperationException("The API did not return an operation response.");
+                if (Result["SqlStatements"] is JsonArray Statements)
+                {
+                    foreach (JsonNode Statement in Statements)
+                    {
+                        LogBox.AppendLine(Statement.GetValue<string>());
+                    }
+                }
+                return Result;
             }
         }
     }
+
+    /// <summary>
+    /// Gets or sets whether to request SQL diagnostics for this client's operations.
+    /// </summary>
+    public bool IncludeSqlLog { get; set; }
 
     /// <summary>
     /// Holds the credentials and access lifetime returned by the API.

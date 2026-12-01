@@ -141,7 +141,7 @@ public class ItemBinder
     /// </summary>
     public ControlBinding BindLookup(ComboBox Box, string FieldName, DataColumn DataColumn, FieldDef FieldDef)
     {
-        ControlBinding Result = ControlBindingHelper.BindLookup(RowProvider, Box, FieldName, DataColumn, FieldDef);
+        ControlBinding Result = ControlBindingHelper.BindLookup(RowProvider, Box, FieldName, DataColumn, FieldDef?.LookupSource, FieldDef, RegistryFinder);
         Bindings.Add(Result);
         return  Result;
     }
@@ -150,7 +150,7 @@ public class ItemBinder
     /// </summary>
     public ControlBinding BindLookup(ComboBox Box, string FieldName, DataColumn DataColumn, string LookupSourceName, FieldDef FieldDef = null)
     {
-        ControlBinding Result = ControlBindingHelper.BindLookup(RowProvider, Box, FieldName, DataColumn, LookupSourceName, FieldDef);
+        ControlBinding Result = ControlBindingHelper.BindLookup(RowProvider, Box, FieldName, DataColumn, LookupSourceName, FieldDef, RegistryFinder);
         Bindings.Add(Result);
         return  Result;
     }
@@ -171,7 +171,7 @@ public class ItemBinder
         if (Field != null && Field.TableDef == null)
             Field.TableDef = TableInfo?.TableDef;
 
-        ControlBinding Result = ControlBindingHelper.Bind(RowProvider, Box, Field);
+        ControlBinding Result = ControlBindingHelper.Bind(RowProvider, Box, Field, RegistryFinder);
         Result.DataColumn = TableInfo?.Table?.FindColumn(Field.Name);
         Bindings.Add(Result);
         return Result;
@@ -179,6 +179,10 @@ public class ItemBinder
  
 
     // ● properties
+    /// <summary>
+    /// Gets or sets the definition finder for reference bindings.
+    /// </summary>
+    internal IRegistryItemFinder RegistryFinder { get; set; } = StaticRegistryItemFinder.Instance;
     /// <summary>
     /// Provides the <see cref="CurrentRow"/> and change notifications.
     /// </summary>

@@ -25,6 +25,35 @@ public class SysLogDataModule : DataModule
 
     // ● public
     /// <summary>
+    /// Rejects insertion through the data form operations.
+    /// </summary>
+    public override void CheckCanInsert()
+    {
+        throw new NotSupportedException("System log entries are read-only.");
+    }
+    /// <summary>
+    /// Rejects deletion through the data form operations.
+    /// </summary>
+    public override void CheckCanDelete(object RowId)
+    {
+        throw new NotSupportedException("System log entries are read-only.");
+    }
+    /// <summary>
+    /// Rejects updates through the data form operations.
+    /// </summary>
+    public override void CheckCanCommit(bool Reselect)
+    {
+        throw new NotSupportedException("System log entries are read-only.");
+    }
+    /// <summary>
+    /// Rejects edits made through the list view.
+    /// </summary>
+    public override void ListSave()
+    {
+        throw new NotSupportedException("System log entries are read-only.");
+    }
+
+    /// <summary>
     /// Appends one record to the system log.
     /// </summary>
     public void Append(LogRecord Record)

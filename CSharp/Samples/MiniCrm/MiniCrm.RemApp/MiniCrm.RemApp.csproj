@@ -5,8 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../../Tripous.Avalon.Desktop/Tripous.Avalon.Desktop.csproj" />
+    <ProjectReference Include="../MiniCrm.Desktop/MiniCrm.Desktop.csproj" />
     <ProjectReference Include="../../../Tripous.RemoteOps/Tripous.RemoteOps.csproj" />
-    <ProjectReference Include="../MiniCrm.Lib/MiniCrm.Lib.csproj" />
   </ItemGroup>
 </Project>

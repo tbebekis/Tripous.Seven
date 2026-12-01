@@ -14,14 +14,6 @@ static public partial class AppHost
 
     // ● private
     /// <summary>
-    /// Opens the application folder.
-    /// </summary>
-    static void ShowAppFolder()
-    {
-        Directory.CreateDirectory(SysConfig.AppFolderPath);
-        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(SysConfig.AppFolderPath) { UseShellExecute = true });
-    }
-    /// <summary>
     /// Changes the current user password.
     /// </summary>
     static async Task ChangePassword()
@@ -51,12 +43,28 @@ static public partial class AppHost
         }
     }
     /// <summary>
+    /// Shows the common settings dialog with the local JSON handlers.
+    /// </summary>
+    static async Task ShowApplicationSettingsAsync(UserContext Context)
+    {
+        string Text = MiniCrmSettings.LoadJson(Context, IncludeLocalSettings: true);
+        await ConfigDialog.ShowJsonModal(Text, Changes =>
+        {
+            MiniCrmSettings.SaveJson(Changes, Context, IncludeLocalSettings: true);
+            MainWindow.SetThemeSelection(Ui.GetConfiguredTheme(Context));
+            return Task.CompletedTask;
+        }, MainWindow);
+    }
+    /// <summary>
     /// Registers toolbar and sidebar commands for the signed-in session.
     /// </summary>
     static void RegisterCommands()
     {
-        CommandDef cmdAppFolder = fCommands.Register("ShowAppFolder", "Show App Folder", "folder.png", CommandPlace.TreeView | CommandPlace.ToolBar, ShowAppFolder);
-        CommandDef cmdApplicationSettings = fCommands.Register("Application Settings", "Application Settings", "setting_tools.png", CommandPlace.TreeView | CommandPlace.ToolBar, async Context => { await ConfigDialog.ShowModal(Context, MainWindow); });
+        CommandDef cmdAppFolder = fCommands.Register("ShowAppFolder", "Show App Folder", "folder.png", CommandPlace.TreeView | CommandPlace.ToolBar, () =>
+        {
+            MainWindow.ShowAppFolder();
+        });
+        CommandDef cmdApplicationSettings = fCommands.Register("Application Settings", "Application Settings", "setting_tools.png", CommandPlace.TreeView | CommandPlace.ToolBar, ShowApplicationSettingsAsync);
         CommandDef cmdChangePassword = new()
         {
             Name = "Change Password", TitleKey = "Change Password", ImageFileName = "change_password.png",
@@ -101,7 +109,9 @@ static public partial class AppHost
         {
             ExecuteFunc = (_, _) =>
             {
-                MainWindow.ToggleLogSqlStatements();
+                Db.Settings.LogSqlStatements = !Db.Settings.LogSqlStatements;
+                string State = Db.Settings.LogSqlStatements ? "ON" : "OFF";
+                LogBox.AppendLine($"SQL Statements Logging is now: {State}.");
                 return null;
             },
         });
@@ -114,7 +124,7 @@ static public partial class AppHost
         List<CommandDef> SetupCommands = [cmdConnectionInfo];
         List<CommandDef> CrmCommands = [];
 
-        foreach (FormDef Form in DesktopRegistry.Forms)
+        foreach (FormDef Form in fSessionRegistry.Forms)
         {
             CommandDef Definition = fCommands.RegisterDataFormCommand(Form, Form.TitleKey, "book_open.png", CommandPlace.TreeView, ShowForm);
             if (Form.Group == "System")
