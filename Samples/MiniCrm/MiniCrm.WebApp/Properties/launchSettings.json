@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "MiniCrm.WebApp": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "applicationUrl": "https://localhost:7450;http://localhost:7451",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}

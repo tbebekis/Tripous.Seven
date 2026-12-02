@@ -1,0 +1,16 @@
+.app-startup {
+    box-sizing: border-box;
+    min-height: 100vh;
+    padding: 3rem 1.5rem;
+    text-align: center;
+}
+
+.app-startup h1 {
+    margin: 0;
+    font-size: clamp(2.5rem, 6vw, 4rem);
+}
+
+.app-startup [role="status"] {
+    margin: 1rem 0 0;
+    font-size: 1.5rem;
+}

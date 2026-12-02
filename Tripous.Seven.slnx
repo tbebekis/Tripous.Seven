@@ -62,6 +62,7 @@
     <Project Path="Samples/MiniCrm/MiniCrm.App/MiniCrm.App.csproj" />
     <Project Path="Samples/MiniCrm/MiniCrm.Desktop/MiniCrm.Desktop.csproj" />
     <Project Path="Samples/MiniCrm/MiniCrm.WebApi/MiniCrm.WebApi.csproj" />
+    <Project Path="Samples/MiniCrm/MiniCrm.WebApp/MiniCrm.WebApp.csproj" />
     <Project Path="Samples/MiniCrm/MiniCrm.RemApp/MiniCrm.RemApp.csproj" />
   </Folder>
 </Solution>
