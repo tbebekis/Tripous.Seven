@@ -68,7 +68,6 @@ public class SqlProviderSqlite : SqlProvider
             Builder.Mode = SqliteOpenMode.ReadWrite;
         return Builder.ConnectionString;
     }
-
     /// <summary>
     /// Builds a SQLite connection string from a file path or another SQLite data source.
     /// The optional password is passed to the SQLite driver.
@@ -81,7 +80,6 @@ public class SqlProviderSqlite : SqlProvider
             Builder.Password = Password;
         return Builder.ConnectionString;
     }
-
     /// <summary>
     /// Resolves a SQLite file path while retaining connection options such as Pooling and Mode.
     /// AppPath and Data resolve to the Seven application folder. BackUp is its BackUp subfolder.
@@ -111,7 +109,6 @@ public class SqlProviderSqlite : SqlProvider
         }
         return Builder.ConnectionString;
     }
-
     /// <summary>
     /// Gets the SQLite data source declared in the connection string.
     /// Path placeholders are preserved.
@@ -121,7 +118,6 @@ public class SqlProviderSqlite : SqlProvider
         string DataSource = ((SqliteConnectionStringBuilder)CreateConnectionStringBuilder(ConnectionString)).DataSource;
         return string.IsNullOrWhiteSpace(DataSource) ? string.Empty : DataSource;
     }
-
     /// <summary>
     /// Checks whether a SQLite file data source exists without opening the connection.
     /// </summary>
@@ -130,7 +126,6 @@ public class SqlProviderSqlite : SqlProvider
         SqliteConnectionStringBuilder Builder = new(NormalizeConnectionString(ConnectionString));
         return HasFilePath(Builder) && File.Exists(Builder.DataSource);
     }
-
     /// <summary>
     /// Returns whether the data source is a file path supported by file operations.
     /// </summary>
@@ -143,7 +138,6 @@ public class SqlProviderSqlite : SqlProvider
     /// Joins SQL expressions with SQLite's string concatenation operator.
     /// </summary>
     public override string Concat(params string[] Parts) => string.Join(" || ", Parts);
-
     /// <summary>
     /// Gets the SQLite query for the current UTC timestamp.
     /// </summary>
@@ -182,7 +176,6 @@ public class SqlProviderSqlite : SqlProvider
             return false;
         }
     }
-
     /// <summary>
     /// Sets the counter of an AUTOINCREMENT table in the main database.
     /// The table must already have a row in sqlite_sequence, which SQLite creates on the first insert.
@@ -203,7 +196,6 @@ public class SqlProviderSqlite : SqlProvider
             Context.Commit();
         }
     }
-
     /// <summary>
     /// Returns SQL for the last row ID inserted on the current SQLite connection.
     /// </summary>
@@ -216,7 +208,6 @@ public class SqlProviderSqlite : SqlProvider
     /// </summary>
     public override string RenameColumnSql(string TableName, string ColumnName, string NewColumnName)
         => $"ALTER TABLE {QuoteName(TableName)} RENAME COLUMN {QuoteName(ColumnName)} TO {QuoteName(NewColumnName)}";
-
     /// <summary>
     /// Builds SQL to add a SQLite column using a portable field definition.
     /// Primary keys and unique constraints require a different table change.
@@ -229,7 +220,6 @@ public class SqlProviderSqlite : SqlProvider
 
         return AddColumnSql(TableName, $"{QuoteName(Field.Name)} {Field.GetDefText(IncludeName: false)}");
     }
-
     /// <summary>
     /// Builds SQLite ADD COLUMN SQL from an application-authored column definition.
     /// SQLite validates the definition when the statement executes.
@@ -239,26 +229,22 @@ public class SqlProviderSqlite : SqlProvider
         ArgumentException.ThrowIfNullOrWhiteSpace(ColumnDef);
         return $"ALTER TABLE {QuoteName(TableName)} ADD COLUMN {ReplaceDataTypePlaceholders(ColumnDef)}";
     }
-
     /// <summary>
     /// Builds SQL to remove a SQLite column. SQLite checks schema dependencies when the statement runs.
     /// </summary>
     public override string DropColumnSql(string TableName, string ColumnName)
         => $"ALTER TABLE {QuoteName(TableName)} DROP COLUMN {QuoteName(ColumnName)}";
-
     /// <summary>
     /// Builds SQL to add NOT NULL to an existing column on SQLite 3.53 or later.
     /// SQLite validates the rows when the statement executes.
     /// </summary>
     public override string SetNotNullSql(string TableName, string ColumnName, string DataType)
         => AlterNotNullSql(TableName, ColumnName, "SET");
-
     /// <summary>
     /// Builds SQL to remove a column's NOT NULL requirement on SQLite 3.53 or later.
     /// </summary>
     public override string DropNotNullSql(string TableName, string ColumnName, string DataType)
         => AlterNotNullSql(TableName, ColumnName, "DROP");
-
     /// <summary>
     /// Builds a nullability change for SQLite versions that support it directly.
     /// </summary>
@@ -268,33 +254,28 @@ public class SqlProviderSqlite : SqlProvider
             throw new NotSupportedException("Direct NOT NULL changes require SQLite 3.53 or later.");
         return $"ALTER TABLE {QuoteName(TableName)} ALTER COLUMN {QuoteName(ColumnName)} {Operation} NOT NULL";
     }
-
     /// <summary>
     /// Reports that adding a table-level unique constraint requires rebuilding the SQLite table.
     /// Use CreateIndexSql to create a standalone unique index.
     /// </summary>
     public override string AddUniqueConstraintSql(string TableName, string ColumnName, string ConstraintName)
         => throw new NotSupportedException("Adding a SQLite unique constraint requires rebuilding the table.");
-
     /// <summary>
     /// Reports that dropping a table-level unique constraint requires rebuilding the SQLite table.
     /// Use DropIndexSql for an explicitly created index.
     /// </summary>
     public override string DropUniqueConstraintSql(string TableName, string ConstraintName)
         => throw new NotSupportedException("Dropping a SQLite unique constraint requires rebuilding the table.");
-
     /// <summary>
     /// Reports that adding a table-level foreign key requires rebuilding the SQLite table.
     /// </summary>
     public override string AddForeignKeySql(string TableName, string ColumnName, string ForeignTableName, string ForeignColumnName, string ConstraintName)
         => throw new NotSupportedException("Adding a SQLite foreign key requires rebuilding the table.");
-
     /// <summary>
     /// Reports that dropping a table-level foreign key requires rebuilding the SQLite table.
     /// </summary>
     public override string DropForeignKeySql(string TableName, string ConstraintName)
         => throw new NotSupportedException("Dropping a SQLite foreign key requires rebuilding the table.");
-
     /// <summary>
     /// Builds CREATE INDEX SQL for the columns in the supplied order.
     /// A unique index enforces uniqueness on an existing table.
@@ -307,7 +288,6 @@ public class SqlProviderSqlite : SqlProvider
         string Columns = string.Join(", ", ColumnNames.Select(QuoteName));
         return $"CREATE {(Unique ? "UNIQUE " : "")}INDEX {QuoteName(IndexName)} ON {QuoteName(TableName)} ({Columns})";
     }
-
     /// <summary>
     /// Builds DROP INDEX SQL for an explicitly created SQLite index.
     /// The index name identifies the object within its schema.
@@ -333,7 +313,6 @@ public class SqlProviderSqlite : SqlProvider
             }
         }
     }
-
     /// <summary>
     /// SQLite generates integer identifiers during insertion.
     /// </summary>
@@ -344,37 +323,30 @@ public class SqlProviderSqlite : SqlProvider
     /// Gets SQLite's SQL for the primary key declaration.
     /// </summary>
     public override string PrimaryKeySql => "integer not null primary key autoincrement";
-
     /// <summary>
     /// Gets SQLite's SQL for the auto-increment field declaration.
     /// </summary>
     public override string AutoIncSql => "integer autoincrement";
-
     /// <summary>
     /// Gets SQLite's SQL for the signed 64-bit integer type.
     /// </summary>
     public override string Int64Sql => "integer";
-
     /// <summary>
     /// Gets SQLite's SQL for the floating-point type.
     /// </summary>
     public override string FloatSql => "real";
-
     /// <summary>
     /// Gets SQLite's SQL for the default decimal type.
     /// </summary>
     public override string DecimalSql => "real";
-
     /// <summary>
     /// Gets SQLite's SQL for the date and time type.
     /// </summary>
     public override string DateTimeSql => "datetime";
-
     /// <summary>
     /// Gets SQLite's SQL for the date-only type.
     /// </summary>
     public override string DateSql => "datetime";
-
     /// <summary>
     /// Gets SQLite's SQL for the nullable column clause.
     /// </summary>
@@ -391,12 +363,10 @@ public class SqlProviderSqlite : SqlProvider
     /// Gets the database server type implemented by this provider.
     /// </summary>
     public override DbServerType ServerType => DbServerType.Sqlite;
-
     /// <summary>
     /// Gets the display description for the SQLite provider.
     /// </summary>
     public override string Description => "SQLite3";
-
     /// <summary>
     /// Gets the ADO.NET factory for Microsoft.Data.Sqlite.
     /// </summary>

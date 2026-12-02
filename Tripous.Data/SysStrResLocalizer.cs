@@ -16,7 +16,61 @@ public class SysStrResLocalizer : ILocalizer
     /// <summary>
     /// Holds the lookup settings of a language.
     /// </summary>
-    sealed record Language(string Id, string Code, string CultureName, bool IsDefault, bool IsActive);
+    sealed record Language
+    {
+        // ● constructor
+        /// <summary>
+        /// Initializes a new Language instance.
+        /// </summary>
+        public Language(string Id, string Code, string CultureName, bool IsDefault, bool IsActive)
+        {
+            this.Id = Id;
+            this.Code = Code;
+            this.CultureName = CultureName;
+            this.IsDefault = IsDefault;
+            this.IsActive = IsActive;
+        }
+
+        // ● public
+        /// <summary>
+        /// Returns the values in constructor order.
+        /// </summary>
+        public void Deconstruct(
+            out string Id,
+            out string Code,
+            out string CultureName,
+            out bool IsDefault,
+            out bool IsActive)
+        {
+            Id = this.Id;
+            Code = this.Code;
+            CultureName = this.CultureName;
+            IsDefault = this.IsDefault;
+            IsActive = this.IsActive;
+        }
+
+        // ● properties
+        /// <summary>
+        /// Gets the id.
+        /// </summary>
+        public string Id { get; init; }
+        /// <summary>
+        /// Gets the code.
+        /// </summary>
+        public string Code { get; init; }
+        /// <summary>
+        /// Gets the culture name.
+        /// </summary>
+        public string CultureName { get; init; }
+        /// <summary>
+        /// Gets the is default.
+        /// </summary>
+        public bool IsDefault { get; init; }
+        /// <summary>
+        /// Gets the is active.
+        /// </summary>
+        public bool IsActive { get; init; }
+    }
 
     // ● private fields
     readonly object fLock = new();

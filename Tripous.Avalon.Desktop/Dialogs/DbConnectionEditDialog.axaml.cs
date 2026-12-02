@@ -374,14 +374,17 @@ public partial class DbConnectionEditDialog : Window
     /// </summary>
     /// <param name="ConnectionInfo">The connection information to edit.</param>
     /// <param name="Caller">The caller control.</param>
+    /// <param name="AllowConnectionTest">Whether to offer a connection test on this machine.</param>
     /// <returns>True if the dialog was accepted; otherwise, false.</returns>
-    static public async Task<bool> ShowModal(DbConnectionInfo ConnectionInfo, Control Caller = null)
+    static public async Task<bool> ShowModal(DbConnectionInfo ConnectionInfo, Control Caller = null,
+        bool AllowConnectionTest = true)
     {
         if (Caller == null)
             Caller = Ui.MainWindow;
         Window parent = Caller.GetOwnerWindow();
         var dialog = new DbConnectionEditDialog();
         dialog.ConnectionInfo = ConnectionInfo;
+        dialog.btnTestConnection.IsVisible = AllowConnectionTest;
         dialog.LoadConnectionInfo();
         await dialog.ShowDialog(parent);
         return dialog.DialogResult;

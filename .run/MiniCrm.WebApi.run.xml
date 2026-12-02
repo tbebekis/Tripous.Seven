@@ -6,7 +6,6 @@
     <envs>
       <env name="ASPNETCORE_ENVIRONMENT" value="Development" />
       <env name="ASPNETCORE_URLS" value="https://localhost:7443" />
-      <env name="ConnectionStrings__MiniCrm" value="Data Source=bin/mini-crm-rider.db3;Foreign Keys=True" />
       <env name="MiniCrm__LoadSampleData" value="true" />
     </envs>
     <method v="2">

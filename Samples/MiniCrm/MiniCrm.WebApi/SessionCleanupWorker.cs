@@ -3,12 +3,22 @@ namespace MiniCrm.WebApi;
 /// <summary>
 /// Periodically removes expired and revoked MiniCrm sessions.
 /// </summary>
-internal sealed class SessionCleanupWorker(DbConnectionInfo Connection) : BackgroundService
+internal sealed class SessionCleanupWorker : BackgroundService
 {
     // ● private fields
+    readonly AppDb fDatabase;
+
     const int fBatchSize = 100;
     static readonly TimeSpan fInterval = TimeSpan.FromHours(1);
-    readonly CrmUserSessions fSessions = new(Connection);
+
+    // ● constructor
+    /// <summary>
+    /// Stores the MiniCrm database whose sessions are cleaned up.
+    /// </summary>
+    public SessionCleanupWorker(AppDb Database)
+    {
+        fDatabase = Database;
+    }
 
     // ● protected
     /// <summary>
@@ -20,6 +30,13 @@ internal sealed class SessionCleanupWorker(DbConnectionInfo Connection) : Backgr
         {
             while (await Timer.WaitForNextTickAsync(StoppingToken))
             {
+                DbConnectionInfo Connection = fDatabase.GetReadyConnection();
+                if (Connection == null)
+                {
+                    continue;
+                }
+
+                CrmUserSessions Sessions = new(Connection);
                 try
                 {
                     DateTime UtcNow = DateTime.UtcNow;
@@ -27,7 +44,7 @@ internal sealed class SessionCleanupWorker(DbConnectionInfo Connection) : Backgr
                     do
                     {
                         StoppingToken.ThrowIfCancellationRequested();
-                        Deleted = fSessions.DeleteInactiveBatch(UtcNow, fBatchSize);
+                        Deleted = Sessions.DeleteInactiveBatch(UtcNow, fBatchSize);
                     }
                     while (Deleted == fBatchSize);
                 }

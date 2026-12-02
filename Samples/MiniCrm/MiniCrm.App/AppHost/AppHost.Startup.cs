@@ -8,6 +8,8 @@ namespace MiniCrm.App;
 static public partial class AppHost
 {
     // ● private
+    static readonly AppDb Database = new();
+
     /// <summary>
     /// Registers settings used for desktop startup, sign-in and appearance.
     /// </summary>
@@ -31,15 +33,7 @@ static public partial class AppHost
     static void PrepareDatabase()
     {
         DbConnectionInfo Connection = Db.GetDefaultConnectionInfo();
-        SqlProvider Provider = Connection.GetSqlProvider();
-        if (Provider.CanCreateDatabases && !Provider.DatabaseExists(Connection))
-            Provider.CreateDatabase(Connection);
-
-        Provider.EnsureConnection(Connection);
-        SystemSchema.Register(Connection.Name).Execute();
-
-        Registry.RegisterSchemas(Connection.Name).Execute();
-        SampleData.Load(Connection);
+        Database.Initialize(Connection);
 
         DbLogListener Listener = new(Connection.Name);
         Listener.Register();
@@ -95,18 +89,33 @@ static public partial class AppHost
         return true;
     }
     /// <summary>
+    /// Resolves the next startup step after a connection, schema or account change.
+    /// </summary>
+    static StartupInfo GetStartupInfo(AppUserAccounts Accounts = null, AppUser User = null)
+    {
+        DbConnectionInfo Connection = Db.Connections.Find(DbConfig.DefaultConnectionName);
+        bool RequiresConnectionSetup = string.IsNullOrWhiteSpace(Connection?.ConnectionString);
+        if (!RequiresConnectionSetup && Accounts == null)
+        {
+            SqlProvider Provider = Connection.GetSqlProvider();
+            RequiresConnectionSetup = Provider.CanCreateDatabases && !Provider.DatabaseExists(Connection);
+        }
+
+        return StartupInfo.Resolve(RequiresConnectionSetup, Accounts?.HasUsers(), User != null);
+    }
+    /// <summary>
     /// Establishes the session from first-run setup, development sign-in, or the login dialog.
     /// </summary>
     static async Task<bool> SignIn(Window Owner)
     {
-        DbConnectionInfo Connection = Db.GetDefaultConnectionInfo();
-        AppUserAccounts Accounts = new(Connection);
+        AppUserAccounts Accounts = Database.GetAccounts();
         AppUser User = null;
 #if DEBUG
         string DebugUser = Environment.GetEnvironmentVariable("TRIPOUS_MINI_CRM_DEBUG_USER");
 #endif
 
-        if (!await Task.Run(Accounts.HasUsers))
+        StartupInfo Info = await Task.Run(() => GetStartupInfo(Accounts));
+        if (Info.Step == StartupStep.RequiresFirstRun)
         {
             FirstRunBoxData FirstRun = await FirstRunDialog.ShowModal(Owner);
             if (!FirstRun.Result)
@@ -128,8 +137,9 @@ static public partial class AppHost
         }
 #endif
 
+        Info = await Task.Run(() => GetStartupInfo(Accounts, User));
         LoginBoxData Login = new() { SupportedCultures = ["en-US", "el-GR"] };
-        for (int Attempt = 0; User == null && Attempt < 3; Attempt++)
+        for (int Attempt = 0; Info.Step == StartupStep.RequiresLogin && Attempt < 3; Attempt++)
         {
             Login = await LoginDialog.ShowModal(Login, Owner);
             if (!Login.Result)
@@ -142,10 +152,11 @@ static public partial class AppHost
             {
                 Login.Password = string.Empty;
             }
+            Info = await Task.Run(() => GetStartupInfo(Accounts, User));
             Login.Message = "Invalid user name or password.";
         }
 
-        if (User == null)
+        if (Info.Step != StartupStep.Ready)
         {
             await MessageBox.Error("Sign-in failed after three attempts.", Owner);
             return false;
@@ -223,13 +234,21 @@ static public partial class AppHost
                 ConnectionString = new SqliteConnectionStringBuilder { DataSource = RiderConnection, ForeignKeys = true }.ConnectionString,
             });
         }
-        DbConnectionInfo SavedConnection = Db.Connections.Find(DbConfig.DefaultConnectionName);
-        bool NeedsConnection = string.IsNullOrWhiteSpace(SavedConnection?.ConnectionString);
+        bool NeedsConnection;
+        try
+        {
+            StartupInfo Info = await Task.Run(() => GetStartupInfo());
+            NeedsConnection = Info.Step == StartupStep.RequiresConnectionSetup;
+        }
+        catch (Exception Error)
+        {
+            await MessageBox.Error(Error.Message, Startup);
+            AvaloniaDesktop.Shutdown();
+            return;
+        }
         if (NeedsConnection)
         {
-            // The operator chooses whether to provision a demo database before entering connection details.
-            bool Create = await MessageBox.YesNo("Do you want to set up a database for the demo?", Startup);
-            if (!Create || !await EditConnection(Startup))
+            if (!await EditConnection(Startup))
             {
                 AvaloniaDesktop.Shutdown();
                 return;

@@ -3,15 +3,26 @@ namespace MiniCrm.WebApi;
 /// <summary>
 /// Issues protected tokens and checks session state against the shared database.
 /// </summary>
-internal sealed class ApiSessions(DbConnectionInfo Connection, IDataProtectionProvider Protection)
+internal sealed class ApiSessions
 {
     // ● private fields
     static readonly TimeSpan fAccessLifetime = TimeSpan.FromMinutes(15);
     static readonly TimeSpan fSessionLifetime = TimeSpan.FromHours(8);
-    readonly IDataProtector fAccess = Protection.CreateProtector("MiniCrm.Access.v1");
-    readonly IDataProtector fRefresh = Protection.CreateProtector("MiniCrm.Refresh.v1");
-    readonly SqlStore fStore = new(Connection);
+    readonly IDataProtector fAccess;
+    readonly IDataProtector fRefresh;
+    readonly SqlStore fStore;
     readonly string fUserTable = DbConfig.SysAppUserTableName;
+
+    // ● constructor
+    /// <summary>
+    /// Creates the token protectors and the session store.
+    /// </summary>
+    public ApiSessions(DbConnectionInfo Connection, IDataProtectionProvider Protection)
+    {
+        fAccess = Protection.CreateProtector("MiniCrm.Access.v1");
+        fRefresh = Protection.CreateProtector("MiniCrm.Refresh.v1");
+        fStore = new(Connection);
+    }
 
     // ● private
     /// <summary>
@@ -226,10 +237,90 @@ where Id = :Id
     /// <summary>
     /// Identifies the session represented by a protected token.
     /// </summary>
-    internal sealed record SessionToken(string SessionId, string UserId, DateTime ExpiresAt, long Version);
+    internal sealed record SessionToken
+    {
+        // ● constructor
+        /// <summary>
+        /// Initializes a new SessionToken instance.
+        /// </summary>
+        public SessionToken(string SessionId, string UserId, DateTime ExpiresAt, long Version)
+        {
+            this.SessionId = SessionId;
+            this.UserId = UserId;
+            this.ExpiresAt = ExpiresAt;
+            this.Version = Version;
+        }
+
+        // ● public
+        /// <summary>
+        /// Returns the values in constructor order.
+        /// </summary>
+        public void Deconstruct(out string SessionId, out string UserId, out DateTime ExpiresAt, out long Version)
+        {
+            SessionId = this.SessionId;
+            UserId = this.UserId;
+            ExpiresAt = this.ExpiresAt;
+            Version = this.Version;
+        }
+
+        // ● properties
+        /// <summary>
+        /// Gets the session id.
+        /// </summary>
+        public string SessionId { get; init; }
+        /// <summary>
+        /// Gets the user id.
+        /// </summary>
+        public string UserId { get; init; }
+        /// <summary>
+        /// Gets the expires at.
+        /// </summary>
+        public DateTime ExpiresAt { get; init; }
+        /// <summary>
+        /// Gets the version.
+        /// </summary>
+        public long Version { get; init; }
+    }
 }
 
 /// <summary>
 /// Returns the current access and refresh credentials to the client.
 /// </summary>
-internal sealed record TokenResponse(string AccessToken, string RefreshToken, int ExpiresIn);
+internal sealed record TokenResponse
+{
+    // ● constructor
+    /// <summary>
+    /// Initializes a new TokenResponse instance.
+    /// </summary>
+    public TokenResponse(string AccessToken, string RefreshToken, int ExpiresIn)
+    {
+        this.AccessToken = AccessToken;
+        this.RefreshToken = RefreshToken;
+        this.ExpiresIn = ExpiresIn;
+    }
+
+    // ● public
+    /// <summary>
+    /// Returns the values in constructor order.
+    /// </summary>
+    public void Deconstruct(out string AccessToken, out string RefreshToken, out int ExpiresIn)
+    {
+        AccessToken = this.AccessToken;
+        RefreshToken = this.RefreshToken;
+        ExpiresIn = this.ExpiresIn;
+    }
+
+    // ● properties
+    /// <summary>
+    /// Gets the access token.
+    /// </summary>
+    public string AccessToken { get; init; }
+    /// <summary>
+    /// Gets the refresh token.
+    /// </summary>
+    public string RefreshToken { get; init; }
+    /// <summary>
+    /// Gets the expires in.
+    /// </summary>
+    public int ExpiresIn { get; init; }
+}

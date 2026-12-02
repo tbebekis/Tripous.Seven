@@ -1,0 +1,127 @@
+.crm-workspace {
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    height: 100dvh;
+    background: #f0f0f0;
+    color: #20262c;
+    font-size: .95rem;
+}
+
+.crm-workspace-header,
+.crm-workspace-toolbar,
+.crm-workspace-status {
+    display: flex;
+    align-items: center;
+    gap: .3rem;
+    padding: .3rem .6rem;
+    border-bottom: 1px solid #c8c8c8;
+}
+
+.crm-workspace-body {
+    display: flex;
+    min-height: 0;
+}
+
+.crm-command-sidebar {
+    flex: 0 0 auto;
+    width: clamp(8rem, 24vw, 18rem);
+    min-width: 0;
+    overflow: auto;
+    background: white;
+}
+
+.crm-command-sidebar h1 {
+    margin: 0;
+    padding: .45rem .6rem;
+    border-bottom: 1px solid #c8c8c8;
+    background: #f4f4f4;
+    font-size: 1rem;
+    font-weight: normal;
+}
+
+.crm-command-sidebar summary {
+    padding: .35rem .45rem;
+    cursor: pointer;
+}
+
+.crm-form-command {
+    display: block;
+    width: calc(100% - 1.5rem);
+    margin-left: 1.5rem;
+    padding: .3rem .4rem;
+    border: 0;
+    background: transparent;
+    text-align: left;
+}
+
+.crm-form-command:hover,
+.crm-form-command:focus-visible {
+    background: #e2eff8;
+}
+
+.crm-workspace-content {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    background: white;
+}
+
+#WorkspaceTabs {
+    width: 100%;
+    flex: 0 0 auto;
+    height: calc(100% - min(9rem, 26vh) - 5px);
+    min-height: 0;
+}
+
+#WorkspaceLog {
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+    padding: .5rem;
+    border: 0;
+    background: #f7f7f7;
+    color: inherit;
+    resize: none;
+    font-family: monospace;
+    user-select: text;
+}
+
+.crm-workspace-splitter.tp-Splitter {
+    flex: 0 0 auto;
+    background: #c8c8c8;
+}
+
+.crm-workspace-content:has(#WorkspaceLog[hidden]) #WorkspaceTabs {
+    flex: 1 1 0;
+    min-height: 0 !important;
+}
+
+#WorkspaceLog[hidden] {
+    display: none;
+}
+
+.crm-workspace-status {
+    padding: 0;
+    gap: 0;
+    border-top: 1px solid #c8c8c8;
+    border-bottom: 0;
+}
+
+.crm-workspace-status > span {
+    padding: .3rem .6rem;
+    border-right: 1px solid #c8c8c8;
+}
+
+.crm-workspace :focus-visible {
+    outline: 2px solid #1681cb;
+    outline-offset: -2px;
+}
+
+.crm-command-icon {
+    width: 1.15rem;
+    height: 1.15rem;
+    margin-right: .25rem;
+    vertical-align: middle;
+}

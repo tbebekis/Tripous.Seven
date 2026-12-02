@@ -96,6 +96,39 @@ public class AppUserAccounts
     /// </summary>
     public bool HasUsers() => Convert.ToInt64(fStore.SelectResult($"select count(*) from {fTableName}", 0)) > 0;
     /// <summary>
+    /// Loads the active profile for an authenticated account ID without recording a login.
+    /// </summary>
+    public AppUser FindActiveProfile(string Id)
+    {
+        if (string.IsNullOrWhiteSpace(Id))
+        {
+            return null;
+        }
+
+        string SqlText = $@"
+            select Id, UserName, FullName, UserLevelId, CultureCode
+            from {fTableName}
+            where Id = :Id and IsActive = 1";
+        using (DataTable tblUsers = fStore.Select(SqlText, new SqlParams().Add("Id", Id)))
+        {
+            if (tblUsers.Rows.Count != 1)
+            {
+                return null;
+            }
+
+            DataRow Row = tblUsers.Rows[0];
+            return new AppUser
+            {
+                Id = Row.Field<string>("Id"),
+                UserName = Row.Field<string>("UserName"),
+                FullName = Row.Field<string>("FullName"),
+                UserLevel = (UserLevel)Convert.ToInt32(Row["UserLevelId"]),
+                CultureCode = Row.Field<string>("CultureCode"),
+                IsActive = true,
+            };
+        }
+    }
+    /// <summary>
     /// Creates and signs in the first account with God privileges. The account table must be empty.
     /// A stable bootstrap ID prevents two concurrent first runs from creating separate accounts.
     /// </summary>

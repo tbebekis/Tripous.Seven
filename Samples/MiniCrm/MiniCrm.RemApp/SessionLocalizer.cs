@@ -3,10 +3,19 @@ namespace MiniCrm.RemApp;
 /// <summary>
 /// Resolves local text using the resources sent for the current API session.
 /// </summary>
-internal sealed class SessionLocalizer(Dictionary<string, string> Resources) : ILocalizer
+internal sealed class SessionLocalizer : ILocalizer
 {
     // ● private fields
-    readonly Dictionary<string, string> fResources = new(Resources, StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string, string> fResources;
+
+    // ● constructor
+    /// <summary>
+    /// Copies the resources for this API session.
+    /// </summary>
+    public SessionLocalizer(Dictionary<string, string> Resources)
+    {
+        fResources = new(Resources, StringComparer.OrdinalIgnoreCase);
+    }
 
     // ● public
     /// <inheritdoc />

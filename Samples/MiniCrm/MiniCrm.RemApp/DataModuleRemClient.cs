@@ -3,8 +3,24 @@ namespace MiniCrm.RemApp;
 /// <summary>
 /// Sends list, edit and commit operations for a registered server data module.
 /// </summary>
-public sealed class DataModuleRemClient(MiniCrmApiClient Api, string ModuleName, IRegistryItemFinder RegistryFinder)
+public sealed class DataModuleRemClient
 {
+    // ● private fields
+    readonly MiniCrmApiClient fApi;
+    readonly string fModuleName;
+    readonly IRegistryItemFinder fRegistryFinder;
+
+    // ● constructor
+    /// <summary>
+    /// Stores the API client, module name and registry used by this remote module.
+    /// </summary>
+    public DataModuleRemClient(MiniCrmApiClient Api, string ModuleName, IRegistryItemFinder RegistryFinder)
+    {
+        fApi = Api;
+        fModuleName = ModuleName;
+        fRegistryFinder = RegistryFinder;
+    }
+
     // ● private
     /// <summary>
     /// Creates a request with a fresh request ID and the target module name.
@@ -17,7 +33,7 @@ public sealed class DataModuleRemClient(MiniCrmApiClient Api, string ModuleName,
             OperationName = OperationName,
             ClientType = RemoteClientType.Desktop,
         };
-        Request["ModuleName"] = ModuleName;
+        Request["ModuleName"] = fModuleName;
         return Request;
     }
     /// <summary>
@@ -87,7 +103,7 @@ public sealed class DataModuleRemClient(MiniCrmApiClient Api, string ModuleName,
             Request["Filters"] = Filters;
         }
 
-        JsonObject Response = await Api.ExecuteAsync(Request, Cancellation);
+        JsonObject Response = await fApi.ExecuteAsync(Request, Cancellation);
         return ReadPacket<JsonDataTable>(Response, "Table");
     }
     /// <summary>
@@ -97,7 +113,7 @@ public sealed class DataModuleRemClient(MiniCrmApiClient Api, string ModuleName,
     {
         RemoteRequest Request = CreateRequest("DataModule.Delete");
         Request["Id"] = Id;
-        JsonObject Response = await Api.ExecuteAsync(Request, Cancellation);
+        JsonObject Response = await fApi.ExecuteAsync(Request, Cancellation);
         if (Response["IsSuccess"]?.GetValue<bool>() != true)
         {
             throw new InvalidOperationException(Response["ErrorText"]?.GetValue<string>() ?? "The API could not delete the item.");
@@ -110,7 +126,7 @@ public sealed class DataModuleRemClient(MiniCrmApiClient Api, string ModuleName,
     {
         RemoteRequest Request = CreateRequest("DataModule.Edit");
         Request["Id"] = Id;
-        JsonObject Response = await Api.ExecuteAsync(Request, Cancellation);
+        JsonObject Response = await fApi.ExecuteAsync(Request, Cancellation);
         return ReadPacket<JsonDataModule>(Response, "DataModule");
     }
     /// <summary>
@@ -127,7 +143,7 @@ public sealed class DataModuleRemClient(MiniCrmApiClient Api, string ModuleName,
         }
 
         Request["DataModule"] = Packet;
-        JsonObject Response = await Api.ExecuteAsync(Request, Cancellation);
+        JsonObject Response = await fApi.ExecuteAsync(Request, Cancellation);
         return ReadPacket<JsonDataTable>(Response, "Table");
     }
     /// <summary>
@@ -136,9 +152,9 @@ public sealed class DataModuleRemClient(MiniCrmApiClient Api, string ModuleName,
     public async Task<LookupSource> LoadLookupAsync(FieldDef Field, CancellationToken Cancellation = default)
     {
         RemoteRequest Request = CreateReferenceRequest("Lookup.GetList", Field);
-        JsonObject Response = await Api.ExecuteAsync(Request, Cancellation);
+        JsonObject Response = await fApi.ExecuteAsync(Request, Cancellation);
         JsonDataTable Packet = ReadPacket<JsonDataTable>(Response, "Table");
-        LookupDef Definition = RegistryFinder.FindLookup(Field.LookupSource)
+        LookupDef Definition = fRegistryFinder.FindLookup(Field.LookupSource)
             ?? throw new KeyNotFoundException($"Lookup '{Field.LookupSource}' was not found.");
         LookupSource Source = new();
         Source.Initialize(Definition);
@@ -169,7 +185,7 @@ public sealed class DataModuleRemClient(MiniCrmApiClient Api, string ModuleName,
         Request["SearchTerm"] = Search.SearchTerm;
         Request["SearchField"] = Search.SearchField;
         Request["IsMultiRow"] = Search.IsMultiRow;
-        JsonObject Response = await Api.ExecuteAsync(Request, Cancellation);
+        JsonObject Response = await fApi.ExecuteAsync(Request, Cancellation);
         if (Response["IsSuccess"]?.GetValue<bool>() != true)
         {
             throw new InvalidOperationException(Response["ErrorText"]?.GetValue<string>() ?? "The API could not search the locator.");
@@ -198,7 +214,7 @@ public sealed class DataModuleRemClient(MiniCrmApiClient Api, string ModuleName,
     {
         RemoteRequest Request = CreateRequest("DataModule.GetFactBoxes");
         Request["Id"] = Id;
-        JsonObject Response = await Api.ExecuteAsync(Request, Cancellation);
+        JsonObject Response = await fApi.ExecuteAsync(Request, Cancellation);
         return ReadPacket<List<JsonItemFactBox>>(Response, "FactBoxes");
     }
     /// <summary>
@@ -208,6 +224,6 @@ public sealed class DataModuleRemClient(MiniCrmApiClient Api, string ModuleName,
     {
         RemoteRequest Request = CreateRequest("DataModule.Commit");
         Request["DataModule"] = Packet;
-        return await Api.ExecuteAsync(Request, Cancellation);
+        return await fApi.ExecuteAsync(Request, Cancellation);
     }
 }

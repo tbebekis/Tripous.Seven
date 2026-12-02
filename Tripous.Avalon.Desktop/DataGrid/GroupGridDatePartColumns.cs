@@ -3,8 +3,22 @@ namespace Tripous.Avalon.Desktop;
 /// <summary>
 /// Displays the date portion of a DateTime source value.
 /// </summary>
-internal class GroupGridDatePartColumn(string FieldName, bool PreserveTime) : GroupGridDateColumn
+internal class GroupGridDatePartColumn : GroupGridDateColumn
 {
+    // ● private fields
+    readonly string fFieldName;
+    readonly bool fPreserveTime;
+
+    // ● constructor
+    /// <summary>
+    /// Stores the source field and the option to preserve the other date-time component.
+    /// </summary>
+    public GroupGridDatePartColumn(string FieldName, bool PreserveTime)
+    {
+        fFieldName = FieldName;
+        fPreserveTime = PreserveTime;
+    }
+
     /// <summary>
     /// Reads a date-time value from a typed column or a provider's text projection.
     /// </summary>
@@ -15,7 +29,7 @@ internal class GroupGridDatePartColumn(string FieldName, bool PreserveTime) : Gr
         return Value is string Text && DateTime.TryParse(Text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out Date) ? Date : null;
     }
     /// <inheritdoc />
-    public override string SourceMember => FieldName;
+    public override string SourceMember => fFieldName;
     /// <inheritdoc />
     public override object GetDisplayValue(object Value) => GetDateTime(Value)?.Date;
     /// <inheritdoc />
@@ -23,7 +37,7 @@ internal class GroupGridDatePartColumn(string FieldName, bool PreserveTime) : Gr
     {
         if (Value is not DateTime Date)
             return null;
-        if (PreserveTime && CurrentValue is DateTime Current)
+        if (fPreserveTime && CurrentValue is DateTime Current)
             return DateTime.SpecifyKind(Date.Date.Add(Current.TimeOfDay), Current.Kind);
         return Date.Date;
     }
@@ -32,10 +46,24 @@ internal class GroupGridDatePartColumn(string FieldName, bool PreserveTime) : Gr
 /// <summary>
 /// Displays the time portion of a DateTime source value.
 /// </summary>
-internal class GroupGridTimePartColumn(string FieldName, bool PreserveDate) : GroupGridColumn
+internal class GroupGridTimePartColumn : GroupGridColumn
 {
+    // ● private fields
+    readonly string fFieldName;
+    readonly bool fPreserveDate;
+
+    // ● constructor
+    /// <summary>
+    /// Stores the source field and the option to preserve the other date-time component.
+    /// </summary>
+    public GroupGridTimePartColumn(string FieldName, bool PreserveDate)
+    {
+        fFieldName = FieldName;
+        fPreserveDate = PreserveDate;
+    }
+
     /// <inheritdoc />
-    public override string SourceMember => FieldName;
+    public override string SourceMember => fFieldName;
     /// <inheritdoc />
     public override object GetDisplayValue(object Value) => GroupGridDatePartColumn.GetDateTime(Value)?.TimeOfDay;
     /// <inheritdoc />
@@ -49,5 +77,5 @@ internal class GroupGridTimePartColumn(string FieldName, bool PreserveDate) : Gr
     }
     /// <inheritdoc />
     public override object GetSourceValue(object Value, object CurrentValue)
-        => Value is TimeSpan Time ? (PreserveDate && CurrentValue is DateTime Current ? Current.Date : new DateTime(2000, 1, 1)).Add(Time) : null;
+        => Value is TimeSpan Time ? (fPreserveDate && CurrentValue is DateTime Current ? Current.Date : new DateTime(2000, 1, 1)).Add(Time) : null;
 }

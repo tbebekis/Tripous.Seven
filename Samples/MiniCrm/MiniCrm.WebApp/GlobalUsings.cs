@@ -1,1 +1,11 @@
+global using System.Net;
 global using Microsoft.AspNetCore.Mvc;
+global using Microsoft.Data.Sqlite;
+global using MiniCrm.Lib;
+global using Tripous;
+global using Tripous.Data;
+global using System.Data;
+global using System.Security.Claims;
+global using Microsoft.AspNetCore.Authentication;
+global using Microsoft.AspNetCore.Authentication.Cookies;
+global using Microsoft.AspNetCore.Authorization;

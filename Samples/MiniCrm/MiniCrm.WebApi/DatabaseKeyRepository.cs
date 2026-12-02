@@ -3,14 +3,28 @@ namespace MiniCrm.WebApi;
 /// <summary>
 /// Stores the Data Protection key ring in the MiniCrm database.
 /// </summary>
-internal sealed class DatabaseKeyRepository(DbConnectionInfo Connection) : IXmlRepository
+internal sealed class DatabaseKeyRepository : IXmlRepository
 {
+    // ● private fields
+    readonly AppDb fDatabase;
+
+    // ● constructor
+    /// <summary>
+    /// Stores the MiniCrm database used by the key repository.
+    /// </summary>
+    public DatabaseKeyRepository(AppDb Database)
+    {
+        fDatabase = Database;
+    }
+
     // ● public
     /// <summary>
     /// Returns the key ring XML entries for ASP.NET Core Data Protection.
     /// </summary>
     public IReadOnlyCollection<XElement> GetAllElements()
     {
+        DbConnectionInfo Connection = fDatabase.GetReadyConnection()
+            ?? throw new InvalidOperationException("The Mini CRM database is not ready.");
         SqlStore Store = new(Connection);
         using (SqlTransactionContext Context = Store.BeginTransactionContext())
         using (DbCommand Command = Connection.GetSqlProvider().CreateCommand(Context.Transaction,
@@ -28,6 +42,8 @@ internal sealed class DatabaseKeyRepository(DbConnectionInfo Connection) : IXmlR
     /// </summary>
     public void StoreElement(XElement Element, string FriendlyName)
     {
+        DbConnectionInfo Connection = fDatabase.GetReadyConnection()
+            ?? throw new InvalidOperationException("The Mini CRM database is not ready.");
         SqlStore Store = new(Connection);
         SqlParams Params = new SqlParams().Add("Id", Guid.NewGuid().ToString()).Add("FriendlyName", FriendlyName)
             .Add("Xml", Element.ToString(SaveOptions.DisableFormatting));

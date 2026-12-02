@@ -5,7 +5,8 @@
       "launchBrowser": true,
       "applicationUrl": "https://localhost:7450;http://localhost:7451",
       "environmentVariables": {
-        "ASPNETCORE_ENVIRONMENT": "Development"
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "MiniCrm__LoadSampleData": "true"
       }
     }
   }

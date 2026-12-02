@@ -1,16 +1,128 @@
 .app-startup {
-    box-sizing: border-box;
     min-height: 100vh;
     padding: 3rem 1.5rem;
+    background: #eceff1;
+    color: #20262c;
     text-align: center;
 }
 
 .app-startup h1 {
     margin: 0;
-    font-size: clamp(2.5rem, 6vw, 4rem);
+    font-size: 2.4rem;
 }
 
-.app-startup [role="status"] {
-    margin: 1rem 0 0;
-    font-size: 1.5rem;
+#StartupStatus {
+    margin: 1.15rem 0;
+    font-size: 1.2rem;
+}
+
+#StartupProgress {
+    width: min(100%, 33rem);
+}
+
+.startup-window {
+    max-width: calc(100vw - 1rem);
+    max-height: calc(100vh - 1rem);
+}
+
+.startup-dialog-form {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 100%;
+    padding: 1rem 1.2rem 0;
+    background: #fff;
+    color: #20262c;
+}
+
+.startup-dialog-form h2 {
+    margin: 0;
+    font-size: 1.4rem;
+}
+
+.startup-dialog-form > p {
+    margin: .4rem 0 1rem;
+}
+
+.startup-fields {
+    display: grid;
+    grid-template-columns: minmax(6.5rem, 32%) minmax(0, 1fr);
+    gap: .65rem .8rem;
+    align-items: center;
+}
+
+.startup-fields[hidden],
+#ConnectionStringPreview[hidden] {
+    display: none;
+}
+
+.startup-fields input:not([type=checkbox]),
+.startup-fields select,
+#ConnectionStringPreview {
+    width: 100%;
+    min-width: 0;
+    min-height: 2rem;
+    padding: .25rem .4rem;
+    border: 1px solid #a6b0bd;
+    color: inherit;
+    background: #fff;
+}
+
+.startup-fields :disabled {
+    background: #eef0f2;
+}
+
+.startup-dialog-form :focus-visible,
+#OpenStartupDialog:focus-visible {
+    outline: 2px solid #1681cb;
+    outline-offset: 1px;
+}
+
+.startup-checkbox {
+    grid-column: 2;
+}
+
+.startup-tabs {
+    display: flex;
+    gap: 2px;
+    margin-bottom: .85rem;
+    border-bottom: 1px solid #c8c8c8;
+}
+
+.startup-tabs [aria-pressed=true] {
+    background: #f9f6d5;
+}
+
+#ConnectionStringPreview {
+    flex: 1 1 0;
+    resize: none;
+}
+
+.startup-dialog-form button,
+#OpenStartupDialog {
+    min-height: 1.8rem;
+    padding: .15rem .65rem;
+}
+
+.startup-dialog-actions {
+    display: flex;
+    gap: .3rem;
+    justify-content: flex-end;
+    margin: auto -1.2rem 0;
+    padding: .3rem;
+    border-top: 1px solid #c8c8c8;
+}
+
+.startup-dialog-actions button {
+    min-width: 5rem;
+}
+
+#TestDatabaseConnection {
+    margin-right: auto;
+}
+
+.startup-message {
+    color: #374e60;
+    overflow-wrap: anywhere;
 }

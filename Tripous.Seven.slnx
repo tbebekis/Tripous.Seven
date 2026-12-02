@@ -4,6 +4,7 @@
   <Project Path="Tripous.Data/Tripous.Data.csproj" />
   <Project Path="Tripous.Logging/Tripous.Logging.csproj" />
   <Project Path="Tripous.RemoteOps/Tripous.RemoteOps.csproj" />
+  <Project Path="Tripous.Web/Tripous.Web.csproj" />
   <Project Path="Tripous.Avalon.Desktop/Tripous.Avalon.Desktop.csproj" />
   <Folder Name="/Tripous.Avalon.Controls/">
     <Project Path="Tripous.Avalon.Controls/Tripous.Avalon.Controls/Tripous.Avalon.Controls.csproj" />

@@ -65,14 +65,33 @@ static internal class AppHost
 
         Owner.Title = "Mini CRM";
         Owner.SetStatus("Connected to the Mini CRM API.");
-        LoginBoxData Login = new();
-        bool SignedIn = await TryDevelopmentSignInAsync(ApiAddress, Login, Cancellation);
-        if (!SignedIn && !Cancellation.IsCancellationRequested)
+        StartupInfo Info;
+        try
         {
+            Info = await Api.GetStartupInfo(false, Cancellation);
+        }
+        catch (OperationCanceledException) when (Cancellation.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception Error) when (Error is HttpRequestException or OperationCanceledException or JsonException or InvalidOperationException)
+        {
+            await MessageBox.Error("Could not load startup information from the Mini CRM API.", Owner);
+            Owner.Close();
+            return;
+        }
+
+        while (Info.Step == StartupStep.RequiresConnectionSetup && Info.CanSetUpDatabase && ApiAddress.IsLoopback)
+        {
+            if (!await ConfirmDatabaseSetup(Owner, Info, Cancellation))
+            {
+                Owner.Close();
+                return;
+            }
+
             try
             {
-                Login.SupportedCultures = await Api.LoadLoginCulturesAsync(Cancellation);
-                Login.CultureCode = ReadLastLoginCulture(Login.SupportedCultures);
+                Info = await Api.GetStartupInfo(false, Cancellation);
             }
             catch (OperationCanceledException) when (Cancellation.IsCancellationRequested)
             {
@@ -80,10 +99,62 @@ static internal class AppHost
             }
             catch (Exception Error) when (Error is HttpRequestException or OperationCanceledException or JsonException or InvalidOperationException)
             {
-                await MessageBox.Error("Could not load the login languages from the Mini CRM API.", Owner);
+                await MessageBox.Error("Could not load startup information from the Mini CRM API.", Owner);
                 Owner.Close();
                 return;
             }
+        }
+
+        LoginBoxData Login = new();
+        bool SignedIn = false;
+        if (Info.Step == StartupStep.RequiresFirstRun && Info.CanCreateFirstAccount && ApiAddress.IsLoopback)
+        {
+            Owner.SetStatus("First-run setup is required.");
+            FirstRunBoxData FirstRun = await FirstRunDialog.ShowModal(Owner);
+            if (!FirstRun.Result)
+            {
+                Owner.Close();
+                return;
+            }
+
+            try
+            {
+                SignedIn = await Api.CreateFirstAccountAsync(FirstRun.UserName, FirstRun.FullName, FirstRun.Password,
+                    Cancellation);
+                Login.UserName = FirstRun.UserName.Trim();
+                if (!SignedIn)
+                {
+                    Info = await Api.GetStartupInfo(false, Cancellation);
+                }
+            }
+            catch (OperationCanceledException) when (Cancellation.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception Error) when (Error is HttpRequestException or OperationCanceledException or JsonException or InvalidOperationException)
+            {
+                await MessageBox.Error("Could not complete first-run setup on the Mini CRM API.", Owner);
+                Owner.Close();
+                return;
+            }
+            finally
+            {
+                FirstRun.Password = null;
+            }
+        }
+
+        if (!SignedIn && Info.Step != StartupStep.RequiresLogin)
+        {
+            await MessageBox.Error("Complete first-run setup on the Mini CRM API host.", Owner);
+            Owner.Close();
+            return;
+        }
+
+        if (!SignedIn)
+        {
+            Login.SupportedCultures = Info.SupportedCultures;
+            Login.CultureCode = ReadLastLoginCulture(Info.SupportedCultures);
+            SignedIn = await TryDevelopmentSignInAsync(ApiAddress, Login, Cancellation);
         }
         while (!Cancellation.IsCancellationRequested)
         {
@@ -125,6 +196,12 @@ static internal class AppHost
                 string UserLevel;
                 try
                 {
+                    Info = await Api.GetStartupInfo(true, Cancellation);
+                    if (Info.Step != StartupStep.Ready)
+                    {
+                        throw new InvalidOperationException("The API did not accept the signed-in session.");
+                    }
+
                     string Settings = await LoadSettingsJsonAsync(Cancellation);
                     ApplyStartupSettings(Settings);
                     (Login.CultureCode, UserLevel) = await LoadStringResourcesAsync(Cancellation);
@@ -157,6 +234,52 @@ static internal class AppHost
                 return;
             }
         }
+    }
+
+    /// <summary>
+    /// Collects database settings and sends them to the host for preparation.
+    /// </summary>
+    static async Task<bool> ConfirmDatabaseSetup(StartupMainWindow Owner, StartupInfo Info, CancellationToken Cancellation)
+    {
+        Owner.SetStatus("Database setup is required.");
+        DbConnectionInfo Connection = null;
+        if (Info.DefaultDatabasePath != null)
+        {
+            Connection = new()
+            {
+                Name = DbConfig.DefaultConnectionName,
+                DbServerType = DbServerType.Sqlite,
+                ConnectionString = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder
+                {
+                    DataSource = Info.DefaultDatabasePath,
+                    ForeignKeys = true,
+                }.ConnectionString,
+            };
+            if (!await DbConnectionEditDialog.ShowModal(Connection, Owner, AllowConnectionTest: false))
+            {
+                return false;
+            }
+        }
+        else if (!await MessageBox.YesNo("Do you want to set up the configured database?", Owner))
+        {
+            return false;
+        }
+
+        try
+        {
+            Owner.SetStatus("Preparing the demo database and schemas.");
+            await Api.SetUpDatabase(Connection, Cancellation);
+        }
+        catch (OperationCanceledException) when (Cancellation.IsCancellationRequested)
+        {
+            return false;
+        }
+        catch (Exception Error) when (Error is HttpRequestException or OperationCanceledException)
+        {
+            await MessageBox.Error("Could not prepare the Mini CRM database on the API host.", Owner);
+        }
+
+        return true;
     }
 
     /// <summary>

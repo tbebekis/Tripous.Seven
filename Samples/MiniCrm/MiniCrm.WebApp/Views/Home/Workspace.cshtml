@@ -1,0 +1,31 @@
+@model Tripous.AppUser
+
+@{
+    ViewData["Title"] = "Mini CRM";
+}
+
+<main id="Workspace" class="crm-workspace" data-operations-url="@Url.Action("Execute", "Ajax")" data-icons-url="@Url.Content("~/images/toolbar/")">
+    <header class="crm-workspace-header">
+        <strong>Mini CRM</strong>
+    </header>
+    <div id="ApplicationToolBar" class="crm-workspace-toolbar" role="toolbar" aria-label="Application toolbar"></div>
+    <form id="LogoutForm" asp-action="Logout" method="post" hidden></form>
+    <div class="crm-workspace-body">
+        <aside id="CommandsSidebar" class="crm-command-sidebar" aria-labelledby="CommandsTitle">
+            <h1 id="CommandsTitle">Commands</h1>
+            <nav id="WorkspaceCommands" aria-label="Application commands"></nav>
+        </aside>
+        <div id="CommandsSplitter" class="crm-workspace-splitter"></div>
+        <section class="crm-workspace-content" aria-label="Open forms">
+            <div id="WorkspaceTabs"></div>
+            <div id="LogSplitter" class="crm-workspace-splitter"></div>
+            <textarea id="WorkspaceLog" aria-label="Application log" readonly></textarea>
+        </section>
+    </div>
+    <footer class="crm-workspace-status">
+        <span>User: @Model.UserName</span>
+        <span>Role: @Model.UserLevel</span>
+        <span id="WorkspaceStatus" role="status">Loading commands...</span>
+    </footer>
+</main>
+<script defer src="~/js/workspace.js" asp-append-version="true"></script>

@@ -3,10 +3,22 @@ namespace MiniCrm.Lib;
 /// <summary>
 /// Revokes MiniCrm Web API user sessions and removes expired or revoked sessions from the database.
 /// </summary>
-public sealed class CrmUserSessions(DbConnectionInfo Connection)
+public sealed class CrmUserSessions
 {
     // ● private fields
-    readonly SqlStore fStore = new(Connection);
+    readonly DbConnectionInfo fConnection;
+
+    readonly SqlStore fStore;
+
+    // ● constructor
+    /// <summary>
+    /// Stores the connection and creates the SQL store for session operations.
+    /// </summary>
+    public CrmUserSessions(DbConnectionInfo Connection)
+    {
+        fConnection = Connection;
+        fStore = new(Connection);
+    }
 
     // ● public
     /// <summary>
@@ -43,7 +55,7 @@ where AppUserId = :UserId
     /// </summary>
     public int DeleteInactiveBatch(DateTime UtcNow, int BatchSize)
     {
-        string SelectSql = Connection.GetSqlProvider().ApplyRowLimit(@"
+        string SelectSql = fConnection.GetSqlProvider().ApplyRowLimit(@"
 select Id
 from AppUserSession
 where ExpiresAt <= :UtcNow or RevokedAt is not null

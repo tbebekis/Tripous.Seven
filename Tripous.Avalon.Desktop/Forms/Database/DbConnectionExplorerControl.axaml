@@ -1,45 +1,46 @@
 ﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:tp="using:Tripous.Avalon.Desktop"
              x:Class="Tripous.Avalon.Desktop.DbConnectionExplorerControl">
     <DockPanel>
         <Border Name="ToolBarContainer" DockPanel.Dock="Top" Classes="ToolbarContainer">
             <StackPanel Name="pnlToolBar" Classes="ToolBar" MinHeight="32">
                 <Button Name="btnSqlEditor" ToolTip.Tip="Interactive SQL" Click="AnyClick">
-                    <Image Source="/Images32/script_lightning.png"/>
+                    <Image Source="{tp:TripousIcon FileName=script_lightning.png}"/>
                 </Button>
                 <Separator/>
                 <Button Name="btnInsert" ToolTip.Tip="New Connection" Click="AnyClick">
-                    <Image Source="/Images32/database_add.png"/>
+                    <Image Source="{tp:TripousIcon FileName=database_add.png}"/>
                 </Button>
                 <Button Name="btnEdit" ToolTip.Tip="Edit Connection" Click="AnyClick">
-                    <Image Source="/Images32/database_edit.png"/>
+                    <Image Source="{tp:TripousIcon FileName=database_edit.png}"/>
                 </Button>
                 <Button Name="btnDelete" ToolTip.Tip="Delete Connection" Click="AnyClick">
-                    <Image Source="/Images32/database_delete.png"/>
+                    <Image Source="{tp:TripousIcon FileName=database_delete.png}"/>
                 </Button>
                 <Separator/>
                 <Button Name="btnToggleConnect" ToolTip.Tip="Connect" Click="AnyClick">
-                    <Image Name="imgToggleConnect" Source="/Images32/database_green.png"/>
+                    <Image Name="imgToggleConnect" Source="{tp:TripousIcon FileName=database_green.png}"/>
                 </Button>
                 <Button Name="btnRefreshSchema" ToolTip.Tip="Refresh Schema" Click="AnyClick">
-                    <Image Source="/Images32/database_refresh.png"/>
+                    <Image Source="{tp:TripousIcon FileName=database_refresh.png}"/>
                 </Button>
                 <Separator/>
                 <Button Name="btnShowSourceCode" ToolTip.Tip="Show Source Code" Click="AnyClick">
-                    <Image Source="/Images32/table.png"/>
+                    <Image Source="{tp:TripousIcon FileName=table.png}"/>
                 </Button>
                 <Button Name="btnShowFieldList" ToolTip.Tip="Show Field List" Click="AnyClick">
-                    <Image Source="/Images32/table_select_column.png"/>
+                    <Image Source="{tp:TripousIcon FileName=table_select_column.png}"/>
                 </Button>
                 <Button Name="btnSelectTableOrView" ToolTip.Tip="Select Table Or View" Click="AnyClick">
-                    <Image Source="/Images32/lightning.png"/>
+                    <Image Source="{tp:TripousIcon FileName=lightning.png}"/>
                 </Button>
                 <Separator/>
                 <Button Name="btnExpandAll" ToolTip.Tip="Expand All Connected" Click="AnyClick">
-                    <Image Source="/Images32/arrow_out.png"/>
+                    <Image Source="{tp:TripousIcon FileName=arrow_out.png}"/>
                 </Button>
                 <Button Name="btnCollapseAll" ToolTip.Tip="Collapse All Connected" Click="AnyClick">
-                    <Image Source="/Images32/arrow_in.png"/>
+                    <Image Source="{tp:TripousIcon FileName=arrow_in.png}"/>
                 </Button>
             </StackPanel>
         </Border>

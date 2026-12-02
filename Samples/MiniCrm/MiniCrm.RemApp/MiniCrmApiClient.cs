@@ -3,13 +3,24 @@ namespace MiniCrm.RemApp;
 /// <summary>
 /// Signs in to MiniCrm.WebApi and sends authenticated HTTP requests.
 /// </summary>
-public sealed class MiniCrmApiClient(HttpClient Http)
+public sealed class MiniCrmApiClient
 {
     // ● private fields
+    readonly HttpClient fHttp;
+
     static readonly JsonSerializerOptions fJsonOptions = Json.CreateJsonOptions(Formatted: false);
     readonly SemaphoreSlim fRefreshGate = new(1, 1);
     TokenPair fTokens;
     DateTimeOffset fExpiresAt;
+
+    // ● constructor
+    /// <summary>
+    /// Stores the HTTP client used to communicate with MiniCrm.WebApi.
+    /// </summary>
+    public MiniCrmApiClient(HttpClient Http)
+    {
+        fHttp = Http;
+    }
 
     // ● private
     /// <summary>
@@ -59,7 +70,7 @@ public sealed class MiniCrmApiClient(HttpClient Http)
             string RefreshToken = fTokens.RefreshToken;
             // A failed or interrupted refresh may have consumed the old token.
             fTokens = null;
-            using (HttpResponseMessage Response = await Http.PostAsJsonAsync(
+            using (HttpResponseMessage Response = await fHttp.PostAsJsonAsync(
                 "api/refresh", new { RefreshToken }, fJsonOptions, Cancellation))
             {
                 await ReadTokensAsync(Response, UtcNow, Cancellation);
@@ -84,7 +95,7 @@ public sealed class MiniCrmApiClient(HttpClient Http)
                 {
                     try
                     {
-                        using (HttpResponseMessage Response = await Http.GetAsync("health/ready", Deadline.Token))
+                        using (HttpResponseMessage Response = await fHttp.GetAsync("health/ready", Deadline.Token))
                         {
                             if (Response.StatusCode == HttpStatusCode.NoContent)
                             {
@@ -112,12 +123,38 @@ public sealed class MiniCrmApiClient(HttpClient Http)
         }
     }
     /// <summary>
-    /// Loads the active language cultures for the login dialog.
+    /// Reads the next startup step from the API.
     /// </summary>
-    public async Task<string[]> LoadLoginCulturesAsync(CancellationToken Cancellation)
+    public async Task<StartupInfo> GetStartupInfo(bool SignedIn, CancellationToken Cancellation)
     {
-        return await Http.GetFromJsonAsync<string[]>("api/login/cultures", fJsonOptions, Cancellation)
-            ?? throw new InvalidOperationException("The API returned no login languages.");
+        using (HttpRequestMessage Request = new(HttpMethod.Get, "api/startup"))
+        {
+            if (SignedIn)
+            {
+                string Token = await GetAccessTokenAsync(Cancellation);
+                Request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token);
+            }
+
+            using (HttpResponseMessage Response = await fHttp.SendAsync(Request, Cancellation))
+            {
+                Response.EnsureSuccessStatusCode();
+                return await Response.Content.ReadFromJsonAsync<StartupInfo>(fJsonOptions, Cancellation)
+                    ?? throw new InvalidOperationException("The API returned no startup information.");
+            }
+        }
+    }
+    /// <summary>
+    /// Asks the API to prepare the configured or newly supplied database.
+    /// </summary>
+    public async Task SetUpDatabase(DbConnectionInfo Connection, CancellationToken Cancellation)
+    {
+        DbServerType? ServerType = Connection?.DbServerType;
+        string ConnectionString = Connection?.ConnectionString;
+        using (HttpResponseMessage Response = await fHttp.PostAsJsonAsync("api/startup/database",
+            new { ServerType, ConnectionString }, fJsonOptions, Cancellation))
+        {
+            Response.EnsureSuccessStatusCode();
+        }
     }
     /// <summary>
     /// Signs in with an active account and keeps its token pair in memory.
@@ -125,15 +162,33 @@ public sealed class MiniCrmApiClient(HttpClient Http)
     public async Task<bool> SignInAsync(string UserName, string Password, CancellationToken Cancellation = default,
         string CultureCode = null)
     {
+        return await StartSessionAsync("api/login", new { UserName, Password, CultureCode },
+            HttpStatusCode.Unauthorized, Cancellation);
+    }
+    /// <summary>
+    /// Creates the first account and starts its session. Returns false if setup is already complete.
+    /// </summary>
+    public async Task<bool> CreateFirstAccountAsync(string UserName, string FullName, string Password,
+        CancellationToken Cancellation)
+    {
+        return await StartSessionAsync("api/startup/first-account", new { UserName, FullName, Password },
+            HttpStatusCode.Conflict, Cancellation);
+    }
+    /// <summary>
+    /// Posts credentials and stores the token pair returned by the API.
+    /// </summary>
+    async Task<bool> StartSessionAsync<T>(string Path, T Credentials, HttpStatusCode RejectedStatus,
+        CancellationToken Cancellation)
+    {
         await fRefreshGate.WaitAsync(Cancellation);
         try
         {
             fTokens = null;
             DateTimeOffset StartedAt = DateTimeOffset.UtcNow;
-            using (HttpResponseMessage Response = await Http.PostAsJsonAsync(
-                "api/login", new { UserName, Password, CultureCode }, fJsonOptions, Cancellation))
+            using (HttpResponseMessage Response = await fHttp.PostAsJsonAsync(
+                Path, Credentials, fJsonOptions, Cancellation))
             {
-                if (Response.StatusCode == HttpStatusCode.Unauthorized)
+                if (Response.StatusCode == RejectedStatus)
                 {
                     return false;
                 }
@@ -164,7 +219,7 @@ public sealed class MiniCrmApiClient(HttpClient Http)
             using (HttpRequestMessage Message = new(HttpMethod.Post, "api/logout"))
             {
                 Message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", AccessToken);
-                using (HttpResponseMessage Response = await Http.SendAsync(Message, Cancellation))
+                using (HttpResponseMessage Response = await fHttp.SendAsync(Message, Cancellation))
                 {
                     if (Response.StatusCode != HttpStatusCode.Unauthorized)
                     {
@@ -190,7 +245,7 @@ public sealed class MiniCrmApiClient(HttpClient Http)
         {
             Message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", AccessToken);
             Message.Content = JsonContent.Create(Request, options: fJsonOptions);
-            using (HttpResponseMessage Response = await Http.SendAsync(Message, Cancellation))
+            using (HttpResponseMessage Response = await fHttp.SendAsync(Message, Cancellation))
             {
                 Response.EnsureSuccessStatusCode();
                 JsonObject Result = await Response.Content.ReadFromJsonAsync<JsonObject>(fJsonOptions, Cancellation)
@@ -215,5 +270,42 @@ public sealed class MiniCrmApiClient(HttpClient Http)
     /// <summary>
     /// Holds the credentials and access lifetime returned by the API.
     /// </summary>
-    sealed record TokenPair(string AccessToken, string RefreshToken, int ExpiresIn);
+    sealed record TokenPair
+    {
+        // ● constructor
+        /// <summary>
+        /// Initializes a new TokenPair instance.
+        /// </summary>
+        public TokenPair(string AccessToken, string RefreshToken, int ExpiresIn)
+        {
+            this.AccessToken = AccessToken;
+            this.RefreshToken = RefreshToken;
+            this.ExpiresIn = ExpiresIn;
+        }
+
+        // ● public
+        /// <summary>
+        /// Returns the values in constructor order.
+        /// </summary>
+        public void Deconstruct(out string AccessToken, out string RefreshToken, out int ExpiresIn)
+        {
+            AccessToken = this.AccessToken;
+            RefreshToken = this.RefreshToken;
+            ExpiresIn = this.ExpiresIn;
+        }
+
+        // ● properties
+        /// <summary>
+        /// Gets the access token.
+        /// </summary>
+        public string AccessToken { get; init; }
+        /// <summary>
+        /// Gets the refresh token.
+        /// </summary>
+        public string RefreshToken { get; init; }
+        /// <summary>
+        /// Gets the expires in.
+        /// </summary>
+        public int ExpiresIn { get; init; }
+    }
 }

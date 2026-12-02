@@ -12,23 +12,34 @@ trusted by the machine running the client.
 
 Open `Tripous.Seven.slnx` and select the shared **MiniCrm Remote** compound
 configuration. It starts the API on `https://localhost:7443` and the desktop
-client waits up to one minute for the API startup probe before showing login.
+client waits up to one minute for the API startup probe before showing first-run setup or login.
 While waiting, the RemApp displays a connection status at the top of its window.
-The API profile uses its own SQLite database under `MiniCrm.WebApi/bin`
-and installs the demo data.
+On first setup, the API profile suggests `MiniCrm.WebApi/bin/mini-crm-rider.db3`,
+the SQLite file used by **MiniCrm.App (Shared Database)**, and installs the demo
+data in the selected database.
 
-Before the first run, trust the .NET development HTTPS certificate and set
-`MiniCrm:Bootstrap:UserName`, `MiniCrm:Bootstrap:FullName` and
-`MiniCrm:Bootstrap:Password` in the Web API project's local user secrets.
-The API creates the first account once. In Rider, the Debug RemApp uses the
+With a local Development API, if the host needs a connection, RemApp opens
+the desktop database connection dialog directly and sends the selection to
+the API. If a connection is already configured and its database is missing,
+RemApp asks before preparing it. The SQLite path is on
+the API host. The host applies the schemas and saves the selected connection.
+
+When the database has no users, RemApp opens the same First Run dialog as
+MiniCrm.App. Enter the first account's details and RemApp signs in as that God
+account immediately.
+
+For optional automatic sign-in on later runs, set
+`MiniCrm:Bootstrap:UserName` and `MiniCrm:Bootstrap:Password` in the Web API
+project's local user secrets to match the account created above.
+In Rider, the Debug RemApp uses the
 local development credentials to sign in over HTTPS to the loopback API.
 Keep the credentials in user secrets to use automatic sign-in. If the
 credentials are unavailable or rejected, the normal login dialog opens.
 Keep these values outside the shared run configurations.
 
-On the development machine, run `dotnet dev-certs https --trust`. Add the
-following keys to the Web API project's local user secrets and replace the
-example values before running the compound configuration.
+On the development machine, run `dotnet dev-certs https --trust`. For automatic
+sign-in, add the following keys to the Web API project's local user secrets
+using the credentials of the account you created.
 
 On Linux, if OpenSSL needs an explicit trust directory, set
 `SSL_CERT_DIR` to `$HOME/.aspnet/dev-certs/trust:/usr/lib/ssl/certs` before
@@ -38,8 +49,7 @@ same directories to the client.
 ```json
 {
   "MiniCrm:Bootstrap:UserName": "demo-admin",
-  "MiniCrm:Bootstrap:FullName": "Demo Administrator",
-  "MiniCrm:Bootstrap:Password": "<choose a password>"
+  "MiniCrm:Bootstrap:Password": "<password of the existing account>"
 }
 ```
 

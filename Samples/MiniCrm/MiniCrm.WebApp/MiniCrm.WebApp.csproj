@@ -1,9 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <NoWarn>$(NoWarn);NU1900</NoWarn>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>Tripous.Seven.MiniCrm.WebApp</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../../../Tripous.Web/Tripous.Web.csproj" />
     <ProjectReference Include="../MiniCrm.Lib/MiniCrm.Lib.csproj" />
     <ProjectReference Include="../../../../TripousJS/TripousJS.Assets/TripousJS.Assets.csproj" />
   </ItemGroup>

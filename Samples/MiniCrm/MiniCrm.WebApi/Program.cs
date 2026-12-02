@@ -9,5 +9,8 @@ static internal class Program
     /// <summary>
     /// Starts the application host.
     /// </summary>
-    static public void Main(string[] Args) => WApp.Run(Args);
+    static public void Main(string[] Args)
+    {
+        AppHost.Run(Args);
+    }
 }

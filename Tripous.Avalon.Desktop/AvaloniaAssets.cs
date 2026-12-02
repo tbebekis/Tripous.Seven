@@ -138,10 +138,21 @@ static public class AvaloniaAssets
     /// </summary>
     static public bool SetImage(Image Image, string FileName)
     {
-        Uri Uri = FindUri(FileName);
-        if (Uri != null)
-           return SetImage(Image, Uri);
-        return false;
+        if (Image == null)
+        {
+            return false;
+        }
+
+        using (Stream Source = FindAsset(FileName))
+        {
+            if (Source == null)
+            {
+                return false;
+            }
+
+            Image.Source = new Bitmap(Source);
+            return true;
+        }
     }
     
     /// <summary>
@@ -150,16 +161,17 @@ static public class AvaloniaAssets
     /// </summary>
     static public Image FindImage(string FileName, ImageSizeType SizeType, Size? Size = null)
     {
-        Image Result = null;
-        
-        Uri Uri = FindUri(FileName);
-        if (Uri != null)
+        using (Stream Source = FindAsset(FileName))
         {
-            Result = CreateImage(SizeType, Size);
-            SetImage(Result, Uri);
-        }
+            if (Source == null)
+            {
+                return null;
+            }
 
-        return Result;
+            Image Result = CreateImage(SizeType, Size);
+            Result.Source = new Bitmap(Source);
+            return Result;
+        }
     }
     /// <summary>
     /// Returns an image of a specified size, if found in assets, else null.
@@ -184,10 +196,17 @@ static public class AvaloniaAssets
 
     /// <summary>
     /// Finds and returns an asset as a stream, if any, else null.
+    /// <para>Checks the common Tripous icons before looking for Avalonia assets.</para>
     /// <para>WARNING: The returned stream should be disposed by the caller.</para>
     /// </summary>
     static public Stream FindAsset(string FileName)
     {
+        Stream Icon = TripousImages.Open(FileName);
+        if (Icon != null)
+        {
+            return Icon;
+        }
+
         Uri Uri = FindUri(FileName);
         if (Uri != null)
         {

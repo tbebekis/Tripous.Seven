@@ -11,6 +11,6 @@ static internal class Program
     /// </summary>
     static public void Main(string[] Args)
     {
-        WApp.Run(Args);
+        AppHost.Run(Args);
     }
 }

@@ -16,7 +16,50 @@ public partial class CommandTreeViewForm : AppForm
     /// <summary>
     /// Holds the command tree and the callbacks provided by its host.
     /// </summary>
-    sealed record CommandTreeSource(IEnumerable<CommandDef> Definitions, Func<string, bool> CanExecute, Func<string, Task> Execute);
+    sealed record CommandTreeSource
+    {
+        // ● constructor
+        /// <summary>
+        /// Initializes a new CommandTreeSource instance.
+        /// </summary>
+        public CommandTreeSource(
+            IEnumerable<CommandDef> Definitions,
+            Func<string, bool> CanExecute,
+            Func<string, Task> Execute)
+        {
+            this.Definitions = Definitions;
+            this.CanExecute = CanExecute;
+            this.Execute = Execute;
+        }
+
+        // ● public
+        /// <summary>
+        /// Returns the values in constructor order.
+        /// </summary>
+        public void Deconstruct(
+            out IEnumerable<CommandDef> Definitions,
+            out Func<string, bool> CanExecute,
+            out Func<string, Task> Execute)
+        {
+            Definitions = this.Definitions;
+            CanExecute = this.CanExecute;
+            Execute = this.Execute;
+        }
+
+        // ● properties
+        /// <summary>
+        /// Gets the definitions.
+        /// </summary>
+        public IEnumerable<CommandDef> Definitions { get; init; }
+        /// <summary>
+        /// Gets the can execute.
+        /// </summary>
+        public Func<string, bool> CanExecute { get; init; }
+        /// <summary>
+        /// Gets the execute.
+        /// </summary>
+        public Func<string, Task> Execute { get; init; }
+    }
 
     // ● private fields
     /// <summary>
