@@ -19,6 +19,7 @@ static internal class AppHost
         RemoteOperations.Register(typeof(LoadSettingsOperation));
         RemoteOperations.Register(typeof(SaveSettingsOperation));
         RemoteOperations.Register(typeof(GetDesktopRegistryOperation));
+        RemoteOperations.Register(typeof(GetConnectionInfoOperation));
         RemoteOperations.Register(typeof(GetStringResourcesOperation));
         RemoteOperations.Register(typeof(LoadResourceTranslationsOperation));
         RemoteOperations.Register(typeof(SaveResourceTranslationOperation));

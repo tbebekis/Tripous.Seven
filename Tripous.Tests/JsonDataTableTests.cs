@@ -52,6 +52,28 @@ public class JsonDataTableTests
         Assert.Contains("Address", new JsonDataTable(Master, MasterDef).Details);
     }
     /// <summary>
+    /// Item packets carry the field's date-time presentation without changing the stored timestamp.
+    /// </summary>
+    [Fact]
+    public void TablePacketCarriesDateTimeDisplayMode()
+    {
+        TableDef Definition = new() { Name = "Activity" };
+        Definition.AddId();
+        Definition.AddDateTime("ScheduledAt").DateTimeDisplayMode = DateTimeDisplayMode.SeparateDateAndTime;
+        Definition.AddDateTime("CreatedAt");
+        MemTable Table = Definition.CreateDescriptorTable();
+        DateTime Value = new(2026, 1, 10, 9, 15, 30);
+        Table.Rows.Add("A1", Value, Value);
+
+        JsonDataTable Packet = Json.Deserialize<JsonDataTable>(Json.Serialize(new JsonDataTable(Table, Definition)));
+
+        Assert.Equal((int)DateTimeDisplayMode.SeparateDateAndTime, Packet.Columns.Single(Column => Column.Name == "ScheduledAt").DateTimeDisplayMode);
+        Assert.Equal((int)DateTimeDisplayMode.Default, Packet.Columns.Single(Column => Column.Name == "CreatedAt").DateTimeDisplayMode);
+        DataTable Restored = Table.Clone();
+        Packet.RowsTo(Restored);
+        Assert.Equal(Value, Restored.Rows[0]["ScheduledAt"]);
+    }
+    /// <summary>
     /// Restores row states and typed values from a JSON packet into an existing table.
     /// </summary>
     [Fact]

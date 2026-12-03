@@ -17,8 +17,12 @@ public partial class ResourceTranslationsForm : AppForm
     DataTable fTranslations;
     SqlStore fStore;
     ResourceTranslationSource fSource;
+    Button btnDeleteResource;
 
     // ● private
+    /// <summary>
+    /// Loads translations from the direct database connection.
+    /// </summary>
     void LoadTranslations()
     {
         BindTranslations(ResourceTranslationService.Load(fStore));
@@ -34,6 +38,9 @@ public partial class ResourceTranslationsForm : AppForm
         GroupGridBinder.BindGrid(GridTranslations, fTranslations.DefaultView, GoToFirst: true);
         GridTranslations.BestFitColumns();
     }
+    /// <summary>
+    /// Persists an edited translation through the configured source.
+    /// </summary>
     void CellValueCommitting(object Sender, GroupGridCellEditEventArgs Args)
     {
         DataColumn Column = fTranslations.FindColumn(Args.Cell.Column?.Name);
@@ -46,7 +53,7 @@ public partial class ResourceTranslationsForm : AppForm
         {
             Args.Cancel = true;
             string Value = Convert.ToString(Args.Value);
-            RunRemote(async () =>
+            RunGridOperation(async () =>
             {
                 await fSource.Save(LanguageId, Key, Value);
                 GridTranslations.CancelEdit();
@@ -66,20 +73,10 @@ public partial class ResourceTranslationsForm : AppForm
             Args.ErrorMessage = Error.Message;
         }
     }
-    void RowDeleted(object Sender, GroupGridRowOperationEventArgs Args)
-    {
-        if (Args.Row is not DataRowView Row)
-            return;
-        DataRowVersion Version = Row.Row.RowState == DataRowState.Deleted ? DataRowVersion.Original : DataRowVersion.Current;
-        string Key = Row.Row.Field<string>("ResKey", Version);
-        ResourceTranslationService.DeleteResourceKey(fStore, Key);
-        Sys.UiLog($"Resource translations deleted: {Key}");
-    }
-
     /// <summary>
-    /// Deletes the row after confirmation and successful server execution.
+    /// Confirms deletion and removes the resource from the grid after it has been deleted from storage.
     /// </summary>
-    void DeletingRemoteRow(object Sender, GroupGridRowOperationEventArgs Args)
+    void DeletingResourceRow(object Sender, GroupGridRowOperationEventArgs Args)
     {
         Args.Cancel = true;
         if (Args.Row is not DataRowView Row)
@@ -88,20 +85,61 @@ public partial class ResourceTranslationsForm : AppForm
         }
 
         string Key = Row.Row.Field<string>("ResKey");
-        RunRemote(async () =>
+        RunGridOperation(async () =>
         {
-            if (await MessageBox.YesNo("Delete this resource key and its translations?", this))
+            if (!await MessageBox.YesNo("Delete this resource key and its translations?", this))
+            {
+                return;
+            }
+
+            if (fSource != null)
             {
                 await fSource.Delete(Key);
-                Row.Row.Delete();
-                Row.Row.AcceptChanges();
+            }
+            else
+            {
+                ResourceTranslationService.DeleteResourceKey(fStore, Key);
+            }
+            Row.Row.Delete();
+            Row.Row.AcceptChanges();
+            Sys.UiLog($"Resource translations deleted: {Key}");
+        });
+    }
+    /// <summary>
+    /// Loads the latest resource rows from the configured source.
+    /// </summary>
+    void RefreshTranslations()
+    {
+        RunGridOperation(async () =>
+        {
+            if (fSource != null)
+            {
+                BindTranslations(await fSource.Load());
+            }
+            else
+            {
+                LoadTranslations();
             }
         });
     }
     /// <summary>
-    /// Waits until the current grid event ends, then performs one server operation.
+    /// Adds the Refresh and Delete Resource commands used by the translation editor.
     /// </summary>
-    void RunRemote(Func<Task> Action)
+    void InitializeToolBar()
+    {
+        ToolBar ToolBar = new() { Panel = pnlToolBar };
+        ToolBar.AddButton("table_refresh.png", "Refresh", RefreshTranslations);
+        btnDeleteResource = ToolBar.AddButton("table_delete.png", "Delete Resource", () =>
+        {
+            GridTranslations.DeleteCurrentRow();
+        });
+        btnDeleteResource.IsEnabled = GridTranslations.CanDeleteCurrentRow();
+        GridTranslations.CurrentRowChanged += (_, _) => btnDeleteResource.IsEnabled = GridTranslations.CanDeleteCurrentRow();
+    }
+    /// <summary>
+    /// Waits until the current grid event ends, then performs one storage operation.
+    /// </summary>
+    void RunGridOperation(Func<Task> Action)
     {
         if (!GridTranslations.IsEnabled)
         {
@@ -109,6 +147,7 @@ public partial class ResourceTranslationsForm : AppForm
         }
 
         GridTranslations.IsEnabled = false;
+        pnlToolBar.IsEnabled = false;
         Ui.Post(async () =>
         {
             try
@@ -122,6 +161,8 @@ public partial class ResourceTranslationsForm : AppForm
             finally
             {
                 GridTranslations.IsEnabled = true;
+                pnlToolBar.IsEnabled = true;
+                btnDeleteResource.IsEnabled = GridTranslations.CanDeleteCurrentRow();
             }
         });
     }
@@ -134,11 +175,12 @@ public partial class ResourceTranslationsForm : AppForm
     {
         GridTranslations.IsSettingsMenuItemsVisible = false;
         GridTranslations.CellValueCommitting += CellValueCommitting;
+        GridTranslations.DeletingRow += DeletingResourceRow;
+        InitializeToolBar();
         if (Context.Tag is ResourceTranslationSource Source)
         {
             fSource = Source;
-            GridTranslations.DeletingRow += DeletingRemoteRow;
-            RunRemote(async () => BindTranslations(await fSource.Load()));
+            RefreshTranslations();
             return;
         }
 
@@ -147,8 +189,7 @@ public partial class ResourceTranslationsForm : AppForm
             throw new UnauthorizedAccessException("Administrator access is required to edit translations.");
 
         fStore = SqlStores.CreateSqlStore((string)Context.Tag);
-        GridTranslations.RowDeleted += RowDeleted;
-        LoadTranslations();
+        RefreshTranslations();
     }
     /// <summary>
     /// Refreshes the translation columns when the Languages form saves a change.
@@ -159,14 +200,7 @@ public partial class ResourceTranslationsForm : AppForm
         if (EventName.IsSameText("DataModule.Saved")
             && Args?.TryGetValue("ModuleName", out object Name) == true && (Name as string).IsSameText("SysLang"))
         {
-            if (fSource != null)
-            {
-                RunRemote(async () => BindTranslations(await fSource.Load()));
-            }
-            else if (fStore != null)
-            {
-                LoadTranslations();
-            }
+            RefreshTranslations();
         }
     }
 

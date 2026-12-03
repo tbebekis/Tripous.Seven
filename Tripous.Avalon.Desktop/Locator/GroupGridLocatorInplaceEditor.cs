@@ -271,11 +271,23 @@ public class GroupGridLocatorInplaceEditor: GroupGridDropDownInplaceEditorBase
         return Panel;
     }
 
+    /// <summary>
+    /// Opens the reference menu from a primary press on the locator button.
+    /// </summary>
+    void LocatorButtonPressed(object Sender, PointerPressedEventArgs Args)
+    {
+        if (Args.GetCurrentPoint(DropDownButton).Properties.IsLeftButtonPressed)
+        {
+            fReferenceContextMenu?.Open(DropDownButton);
+        }
+    }
+
     // ● protected methods
-    /// <inheritdoc />
+    /// <summary>
+    /// Keeps the reference menu on the locator button instead of the generic drop-down gesture.
+    /// </summary>
     protected override void ToggleDropDown()
     {
-        fReferenceContextMenu?.Open(DropDownButton);
     }
     /// <inheritdoc />
     protected override object GetDropDownSelectedValue()
@@ -302,6 +314,7 @@ public class GroupGridLocatorInplaceEditor: GroupGridDropDownInplaceEditorBase
         fSearchField = SearchField;
         fTargetRowView = TargetRowView;
         fReferenceContextMenu = ReferenceContextMenu;
+        DropDownButton.AddHandler(InputElement.PointerPressedEvent, LocatorButtonPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         TextBox.TextChanged += async (Sender, Args) =>
         {
             if (fIsSettingText)
@@ -322,6 +335,7 @@ public class GroupGridLocatorInplaceEditor: GroupGridDropDownInplaceEditorBase
     public override void Cleanup()
     {
         fSearchVersion++;
+        DropDownButton.RemoveHandler(InputElement.PointerPressedEvent, LocatorButtonPressed);
         fReferenceContextMenu?.Menu.Close();
         base.Cleanup();
         ClearDropDownGrid();

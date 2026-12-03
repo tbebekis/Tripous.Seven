@@ -208,8 +208,15 @@ public sealed class HomeController : Controller
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public IActionResult Workspace()
     {
-        AppUser Account = HttpContext.RequestServices.GetRequiredService<WebSession>().UserContext.CurrentUser;
-        return View(Account);
+        UserContext Context = HttpContext.RequestServices.GetRequiredService<WebSession>().UserContext;
+        string Theme = Config.GetValue(MiniCrmSettings.Theme, Context);
+        ViewData["Theme"] = MiniCrmSettings.Themes.FirstOrDefault(Item => Item.IsSameText(Theme)) ?? "Dark";
+        ViewData["AutoOpenCustomers"] = bool.TryParse(Config.GetValue(MiniCrmSettings.AutoOpenCustomers, Context), out bool AutoOpen) && AutoOpen;
+        ViewData["ApplicationVersion"] = typeof(AppHost).Assembly.GetName().Version.ToString(2);
+        DbConnectionInfo Connection = Database.GetReadyConnection();
+        ViewData["ConnectionDisplay"] = Connection == null ? null : $"{Connection.Name} · {Connection.DbServerType}";
+        ViewData["LogSql"] = (Context.CurrentUser.IsAdmin || Context.CurrentUser.IsGod) && Db.Settings.LogSqlStatements;
+        return View(Context.CurrentUser);
     }
     /// <summary>
     /// Clears the authentication cookie and returns to the startup page.

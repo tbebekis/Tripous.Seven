@@ -32,6 +32,17 @@ static internal class AppHost
         });
     }
 
+    /// <summary>
+    /// Registers a browser form independently of database provisioning.
+    /// </summary>
+    static void RegisterDataForm(string Name, string Title, string Module, string Group,
+        UserLevel SecurityLevel = UserLevel.None, bool IsReadOnly = false)
+    {
+        WebDeskRegistry.AddForm(Name, TitleKey: Title, Module: Module, Group: Group,
+            ViewName: "/Views/WebForms/WebDataForm.cshtml", IsReadOnly: IsReadOnly, SecurityLevel: SecurityLevel)
+            .JsFormClassType = "MiniCrmDataForm";
+    }
+
     // ● static public
     /// <summary>
     /// Resolves the next startup step for the current browser.
@@ -56,11 +67,16 @@ static internal class AppHost
         WebApplicationBuilder Builder = WebApplication.CreateBuilder(Args);
         AppDb Database = new(Builder.Configuration, Builder.Environment);
         Database.Initialize();
+        MiniCrmSettings.RegisterDesktopPreferences();
         Tripous.RemoteOps.RemOp.Initialize();
-        Tripous.WebDesk.WebDeskRegistry.AddForm("Customers", TitleKey: "Customers", Module: "Customer",
-            ViewName: "/Views/WebForms/WebDataForm.cshtml", Group: "CRM");
-        Tripous.WebDesk.WebDeskRegistry.AddForm("Contacts", TitleKey: "Contacts", Module: "Contact",
-            ViewName: "/Views/WebForms/WebDataForm.cshtml", Group: "CRM");
+        RegisterDataForm("SysAppUsers", "Application users", "SysAppUsers", "System", UserLevel.Admin);
+        RegisterDataForm("SysLang", "Languages", "SysLang", "System", UserLevel.Admin);
+        RegisterDataForm("SysLog", "System log", "SysLog", "System", UserLevel.Admin, IsReadOnly: true);
+        RegisterDataForm("SysNumberSeries", "Number Series", "SysNumberSeries", "Setup", UserLevel.Admin);
+        RegisterDataForm("ActivityTypes", "Activity Types", "ActivityType", "Setup");
+        RegisterDataForm("Customers", "Customers", "Customer", "CRM");
+        RegisterDataForm("Contacts", "Contacts", "Contact", "CRM");
+        RegisterDataForm("Activities", "Activities", "Activity", "CRM");
         Tripous.WebDesk.AjaxOperations AjaxRegistry = new();
         AjaxRegistry.Register(typeof(Tripous.WebDesk.AjaxOperations).Assembly);
         AjaxRegistry.Register(typeof(AppHost).Assembly);

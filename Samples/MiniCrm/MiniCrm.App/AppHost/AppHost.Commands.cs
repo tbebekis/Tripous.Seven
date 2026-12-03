@@ -96,7 +96,7 @@ static public partial class AppHost
             },
         });
         CommandDef cmdConnectionInfo = fCommands.Register("ConnectionInfo", "Connection Info", "database_edit.png",
-            CommandPlace.TreeView, async Context => { await ShowDbConnectionEditDialog(); }, SecurityLevel: UserLevel.Admin);
+            CommandPlace.TreeView, _ => ShowConnectionInfo(), SecurityLevel: UserLevel.Admin);
         CommandDef cmdToggleLog = fCommands.Register("ToggleLog", "Toggle Log", "file_extension_log.png", CommandPlace.ToolBar, () => MainWindow.ToggleLog());
         CommandDef cmdClearLog = fCommands.Register("ClearLog", "Clear Log", "draw_eraser.png", CommandPlace.ToolBar, LogBox.Clear);
         CommandDef cmdToggleSidebar = fCommands.Register("ToggleLeftSidebar", "Toggle Left Sidebar", "layout_sidebar.png", CommandPlace.ToolBar, () => MainWindow.ToggleLeftSidebar());

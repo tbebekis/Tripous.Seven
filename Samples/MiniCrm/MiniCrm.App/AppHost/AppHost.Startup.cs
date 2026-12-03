@@ -75,17 +75,9 @@ static public partial class AppHost
             return false;
 
         Draft.Name = Name;
-        if (Owner is StartupMainWindow)
-        {
-            // Startup keeps the connection in memory until the database and schema are ready.
-            Db.Connections.Remove(Name);
-            Db.Connections.Add(Draft);
-        }
-        else
-        {
-            // Active modules and the log listener retain their current database until restart.
-            SaveConnection(Draft);
-        }
+        // Startup keeps the connection in memory until the database and schema are ready.
+        Db.Connections.Remove(Name);
+        Db.Connections.Add(Draft);
         return true;
     }
     /// <summary>
@@ -169,10 +161,13 @@ static public partial class AppHost
     }
 
     /// <summary>
-    /// Shows the connection editor for use during an existing session.
+    /// Displays the active database connection without editing its configuration.
     /// </summary>
-    static Task<bool> ShowDbConnectionEditDialog()
-        => EditConnection(MainWindow);
+    static Task ShowConnectionInfo()
+    {
+        DbConnectionInfo Connection = Db.GetDefaultConnectionInfo();
+        return MessageBox.Info($"Connection: {Connection.Name}\nProvider: {Connection.DbServerType}\nCommand timeout: {Connection.CommandTimeoutSeconds}", MainWindow);
+    }
 
     /// <summary>
     /// Centers the wait dialog on the screen of the maximized startup window.

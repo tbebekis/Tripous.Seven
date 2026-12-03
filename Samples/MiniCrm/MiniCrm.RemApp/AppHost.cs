@@ -446,6 +446,20 @@ static internal class AppHost
                 SystemGroup.Children.Insert(0, Translations);
             }
         }
+        if (fCanEditTranslations)
+        {
+            CommandDef ConnectionInfo = Commands.RegisterLocal("ConnectionInfo", "Connection Info",
+                "database_edit.png", CommandPlace.TreeView, _ => ShowConnectionInfoAsync(Main));
+            CommandDef SetupGroup = SidebarGroups.Find(Group => Group.Name.IsSameText("Setup"));
+            if (SetupGroup == null)
+            {
+                SidebarGroups.Insert(1, Commands.CreateGroup("Setup", ConnectionInfo));
+            }
+            else
+            {
+                SetupGroup.Children.Insert(0, ConnectionInfo);
+            }
+        }
         List<CommandDef> ToolbarCommands = [AppFolder, Settings, ToggleLog, ClearLog, Toggle];
         if (fRegistryFinder.FindForm("SysAppUsers") != null)
         {
@@ -463,6 +477,24 @@ static internal class AppHost
                     _ = OpenFormAsync("Customer", Main);
                 }
             });
+    }
+
+    /// <summary>
+    /// Displays read-only metadata for the database connection used by the API.
+    /// </summary>
+    static async Task ShowConnectionInfoAsync(MainWindow Main)
+    {
+        try
+        {
+            RemoteRequest Request = new() { Id = Guid.NewGuid().ToString(), OperationName = "App.ConnectionInfo" };
+            JsonObject Response = await Api.ExecuteAsync(Request);
+            CheckOperationResponse(Response, "Could not read the API connection information.");
+            await MessageBox.Info($"Connection: {Response["Name"]}\nProvider: {Response["Provider"]}\nCommand timeout: {Response["CommandTimeout"]}", Main);
+        }
+        catch (Exception Error)
+        {
+            await MessageBox.Error(Error.Message, Main);
+        }
     }
 
     /// <summary>

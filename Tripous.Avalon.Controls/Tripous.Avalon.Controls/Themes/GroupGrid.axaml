@@ -27,7 +27,7 @@
                     <SolidColorBrush x:Key="GroupGridScrollBarTrackBrush" Color="#F4F6F8"/>
                     <SolidColorBrush x:Key="GroupGridScrollBarThumbBrush" Color="#BCC4CD"/>
                     <SolidColorBrush x:Key="GroupGridColumnDragBrush" Color="#DCFAFCFF"/>
-                    <SolidColorBrush x:Key="GroupGridGridLineBrush" Color="#D3D8DE"/>
+                    <SolidColorBrush x:Key="GroupGridGridLineBrush" Color="#BEC7D0"/>
                     <SolidColorBrush x:Key="GroupGridCurrentBorderBrush" Color="#407ABE"/>
                     <SolidColorBrush x:Key="GroupGridEditingBorderBrush" Color="#C26900"/>
                     <SolidColorBrush x:Key="GroupGridResizeGuideBrush" Color="#5078AA"/>
@@ -57,7 +57,7 @@
                     <SolidColorBrush x:Key="GroupGridScrollBarTrackBrush" Color="#24272C"/>
                     <SolidColorBrush x:Key="GroupGridScrollBarThumbBrush" Color="#555E69"/>
                     <SolidColorBrush x:Key="GroupGridColumnDragBrush" Color="#AA315776"/>
-                    <SolidColorBrush x:Key="GroupGridGridLineBrush" Color="#3B4149"/>
+                    <SolidColorBrush x:Key="GroupGridGridLineBrush" Color="#525B66"/>
                     <SolidColorBrush x:Key="GroupGridCurrentBorderBrush" Color="#7CB7FF"/>
                     <SolidColorBrush x:Key="GroupGridEditingBorderBrush" Color="#FFB45C"/>
                     <SolidColorBrush x:Key="GroupGridResizeGuideBrush" Color="#7CB7FF"/>

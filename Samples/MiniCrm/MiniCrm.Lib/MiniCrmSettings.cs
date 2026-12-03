@@ -19,6 +19,12 @@ static public class MiniCrmSettings
     /// </summary>
     public const string DefaultActivityType = "MiniCrm.DefaultActivityTypeId";
 
+    // ● properties
+    /// <summary>
+    /// Gets the theme choices available to MiniCrm clients.
+    /// </summary>
+    static public IReadOnlyList<string> Themes { get; } = Array.AsReadOnly(new[] { "Default", "Light", "Dark", "Slate", "Forest", "Coffee" });
+
     // ● private
     /// <summary>
     /// Determines whether the current account may edit the scope.
@@ -132,7 +138,7 @@ static public class MiniCrmSettings
             {
                 throw new ArgumentException($"Invalid value for '{Definition.TitleKey}'.");
             }
-            if (Definition.Name == Theme && Value is not ("Default" or "Light" or "Dark" or "Slate" or "Forest" or "Coffee"))
+            if (Definition.Name == Theme && !Themes.Contains(Value))
             {
                 throw new ArgumentException("Invalid theme.");
             }

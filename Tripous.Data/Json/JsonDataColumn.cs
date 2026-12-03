@@ -69,6 +69,7 @@ public class JsonDataColumn
         Decimals = Field?.Decimals ?? -1;
         Flags = (int)(Field?.Flags ?? FieldFlags.None);
         ColumnType = (int)GetColumnType((DataFieldType)DataType, Field);
+        DateTimeDisplayMode = (int)(Field?.DateTimeDisplayMode ?? Tripous.Data.DateTimeDisplayMode.Default);
         DisplayFormat = Field?.DisplayFormat ?? "";
         EditFormat = Field?.EditFormat ?? "";
         DisplayWidth = Field?.DisplayWidth ?? 0;
@@ -106,6 +107,11 @@ public class JsonDataColumn
     /// Gets or sets the numeric DataColumnType value used for presentation.
     /// </summary>
     public int ColumnType { get; set; }
+    /// <summary>
+    /// Gets or sets the numeric DateTimeDisplayMode value used for presentation.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int DateTimeDisplayMode { get; set; }
     /// <summary>
     /// Gets or sets the format for displaying the value.
     /// </summary>

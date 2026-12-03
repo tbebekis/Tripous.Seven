@@ -11,12 +11,12 @@ static public partial class Ui
     /// </summary>
     static ResourceDictionary CreateThemePalette(string ThemeName)
     {
-        (string Window, string Surface, string Form, string Hover, string Accent, string AccentHover, string LogText, string Selection) Colors = ThemeName switch
+        (string Window, string Surface, string Form, string Hover, string Accent, string AccentHover, string LogText, string Selection, string GridLine) Colors = ThemeName switch
         {
-            SSlateTheme => ("#1C2530", "#283747", "#222F3D", "#394E63", "#9AC4F0", "#B8D6F5", "#B8C7D6", "#365575"),
-            SForestTheme => ("#182620", "#24392E", "#20332A", "#365743", "#91D3A5", "#B4E4C4", "#B9CDC0", "#326149"),
-            SCoffeeTheme => ("#29211C", "#3B2A21", "#322720", "#65402D", "#FFB477", "#FFCCA2", "#D3C2B6", "#8A502F"),
-            _ => (null, null, null, null, null, null, null, null),
+            SSlateTheme => ("#1C2530", "#283747", "#222F3D", "#394E63", "#9AC4F0", "#B8D6F5", "#B8C7D6", "#365575", "#526981"),
+            SForestTheme => ("#182620", "#24392E", "#20332A", "#365743", "#91D3A5", "#B4E4C4", "#B9CDC0", "#326149", "#526C5D"),
+            SCoffeeTheme => ("#29211C", "#3B2A21", "#322720", "#65402D", "#FFB477", "#FFCCA2", "#D3C2B6", "#8A502F", "#805F4D"),
+            _ => (null, null, null, null, null, null, null, null, null),
         };
 
         if (Colors.Window == null)
@@ -66,7 +66,7 @@ static public partial class Ui
             ["GroupGridCurrentBrush"] = Hover,
             ["GroupGridEditingBrush"] = Surface,
             ["GroupGridEditorSelectionBrush"] = Selection,
-            ["GroupGridGridLineBrush"] = Surface,
+            ["GroupGridGridLineBrush"] = new SolidColorBrush(Color.Parse(Colors.GridLine)),
             ["GroupGridCurrentBorderBrush"] = Accent,
             ["GroupGridEditingBorderBrush"] = Accent,
             ["GroupGridResizeGuideBrush"] = Accent,

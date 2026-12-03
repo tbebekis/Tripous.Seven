@@ -4,16 +4,27 @@
     ViewData["Title"] = "Mini CRM";
 }
 
-<main id="Workspace" class="crm-workspace" data-operations-url="@Url.Action("Execute", "Ajax")" data-icons-url="@Url.Content("~/images/toolbar/")">
+<main id="Workspace" class="crm-workspace" data-operations-url="@Url.Action("Execute", "Ajax")" data-can-show-data-fact-box="@((Model.IsAdmin || Model.IsGod) ? "true" : "false")" data-auto-open-customers="@((bool)ViewData["AutoOpenCustomers"] ? "true" : "false")" data-log-sql="@((bool)ViewData["LogSql"] ? "true" : "false")" data-icons-url="@Url.Content("~/images/toolbar/")">
     <header class="crm-workspace-header">
         <strong>Mini CRM</strong>
     </header>
     <div id="ApplicationToolBar" class="crm-workspace-toolbar" role="toolbar" aria-label="Application toolbar"></div>
+    <template id="ThemeSelector">
+        <select id="WorkspaceTheme" aria-label="Theme" title="Theme">
+            @foreach (string Theme in MiniCrm.Lib.MiniCrmSettings.Themes)
+            {
+                <option selected="@(Theme.Equals(ViewData["Theme"]))" value="@Theme">@Theme</option>
+            }
+        </select>
+    </template>
     <form id="LogoutForm" asp-action="Logout" method="post" hidden></form>
     <div class="crm-workspace-body">
         <aside id="CommandsSidebar" class="crm-command-sidebar" aria-labelledby="CommandsTitle">
             <h1 id="CommandsTitle">Commands</h1>
-            <nav id="WorkspaceCommands" aria-label="Application commands"></nav>
+            <nav aria-label="Application commands">
+                <div id="CommandTreeToolBar" class="crm-command-tree-toolbar" role="toolbar" aria-label="Command tree toolbar"></div>
+                <div id="WorkspaceCommands"></div>
+            </nav>
         </aside>
         <div id="CommandsSplitter" class="crm-workspace-splitter"></div>
         <section class="crm-workspace-content" aria-label="Open forms">
@@ -22,10 +33,33 @@
             <textarea id="WorkspaceLog" aria-label="Application log" readonly></textarea>
         </section>
     </div>
-    <footer class="crm-workspace-status">
-        <span>User: @Model.UserName</span>
-        <span>Role: @Model.UserLevel</span>
-        <span id="WorkspaceStatus" role="status">Loading commands...</span>
-    </footer>
+    <footer id="WorkspaceStatus" class="crm-workspace-status"
+            data-application="Mini CRM v@(ViewData["ApplicationVersion"])"
+            data-connection="@(ViewData["ConnectionDisplay"])" data-user="@Model.UserName"
+            data-role-name="@Model.UserLevel" data-language="@Model.CultureCode"></footer>
+    <dialog id="WorkspaceCommandDialog" class="crm-command-dialog" aria-labelledby="WorkspaceCommandTitle">
+        <h2 id="WorkspaceCommandTitle"></h2>
+        <div id="WorkspaceCommandContent"></div>
+        <footer><button type="button" id="CloseWorkspaceCommand">Close</button></footer>
+    </dialog>
 </main>
+<div hidden>
+    <form id="ApplicationSettingsForm" class="crm-settings-form">
+        <fieldset>
+            <div class="crm-settings-scope">
+                <label for="ApplicationSettingsScope">Scope</label>
+                <select id="ApplicationSettingsScope"></select>
+            </div>
+            <div id="ApplicationSettingsFields"></div>
+        </fieldset>
+        <footer>
+            <p id="ApplicationSettingsMessage" role="status" hidden></p>
+            <button type="submit">OK</button>
+            <button type="button" data-cancel>Cancel</button>
+        </footer>
+    </form>
+</div>
+<script defer src="~/js/application-settings.js" asp-append-version="true"></script>
+<script defer src="~/js/mini-crm-data-form.js" asp-append-version="true"></script>
+<script defer src="~/js/workspace-commands.js" asp-append-version="true"></script>
 <script defer src="~/js/workspace.js" asp-append-version="true"></script>

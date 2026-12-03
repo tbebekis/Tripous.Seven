@@ -2,14 +2,17 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:extras="clr-namespace:Avalonia.Controls;assembly=Tripous.Avalon.Controls"
              x:Class="Tripous.Avalon.Desktop.ResourceTranslationsForm">
-    <Grid Margin="4">
+    <DockPanel Margin="4">
+        <Border DockPanel.Dock="Top" Classes="ToolbarContainer">
+            <StackPanel Name="pnlToolBar" Classes="ToolBar" MinHeight="32" />
+        </Border>
         <extras:GroupGrid Name="GridTranslations"
-                          IsToolBarVisible="True"
+                          IsToolBarVisible="False"
                           IsGroupPanelVisible="False"
                           IsFilterPanelVisible="True"
                           IsTotalsSummaryVisible="False"
                           IsInsertButtonVisible="False"
-                          IsDeleteButtonVisible="True"
+                          IsDeleteButtonVisible="False"
                           IsEditButtonVisible="False"/>
-    </Grid>
+    </DockPanel>
 </UserControl>
