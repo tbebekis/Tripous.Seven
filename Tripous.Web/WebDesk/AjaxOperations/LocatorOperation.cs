@@ -1,7 +1,10 @@
-namespace MiniCrm.WebApp;
+using Tripous.Data;
+using Tripous.RemoteOps;
+
+namespace Tripous.WebDesk;
 
 /// <summary>
-/// Runs locators for registered, accessible MiniCrm web forms.
+/// Runs locators for registered, accessible WebDesk forms.
 /// </summary>
 [AjaxOperation("Locator.GetInfo")]
 [AjaxOperation("Locator.Execute")]
