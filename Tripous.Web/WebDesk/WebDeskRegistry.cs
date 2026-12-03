@@ -49,7 +49,51 @@ static public class WebDeskRegistry
     }
 
     /// <summary>
+    /// Registers tree commands for forms that have no explicitly declared command.
+    /// </summary>
+    static public void AddFormCommands()
+    {
+        foreach (WebFormDef Form in Forms)
+        {
+            if (Commands.Any(Command => Command.Form.IsSameText(Form.Name)))
+            {
+                continue;
+            }
+
+            Commands.Add(new CommandDef
+            {
+                Name = Form.Name,
+                TitleKey = Form.TitleKey,
+                Form = Form.Name,
+                Group = Form.Group,
+                PlaceIn = CommandPlace.TreeView,
+                SecurityLevel = Form.SecurityLevel,
+                IsAsync = true,
+                DisplayMode = Form.DefaultDisplayMode,
+            });
+        }
+    }
+    /// <summary>
+    /// Validates commands and their WebDesk form targets after registration.
+    /// </summary>
+    static public void CheckCommands()
+    {
+        Commands.CheckDescriptors();
+        foreach (CommandDef Command in Commands)
+        {
+            if (!string.IsNullOrWhiteSpace(Command.Form) && FindForm(Command.Form) == null)
+            {
+                throw new InvalidOperationException($"Web command '{Command.Name}' refers to an unregistered web form '{Command.Form}'.");
+            }
+        }
+    }
+
+    /// <summary>
     /// Gets the registered form definitions.
     /// </summary>
     static public DefList<WebFormDef> Forms { get; } = new();
+    /// <summary>
+    /// Gets the registered WebDesk commands.
+    /// </summary>
+    static public DefList<CommandDef> Commands { get; } = new();
 }

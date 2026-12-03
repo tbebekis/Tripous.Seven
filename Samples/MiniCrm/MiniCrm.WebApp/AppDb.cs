@@ -53,6 +53,7 @@ internal sealed class AppDb : AppDbBase
         }
 
         Registry.RegisterDescriptors();
+        WebDeskRegistry.Forms.CheckDescriptors();
     }
 
     // ● public

@@ -1,9 +1,9 @@
 "use strict";
 
 /** Initializes navigation and the form tabs for the signed-in workspace. */
-async function InitializeWorkspace() {
+app.InitializeWorkspace = async function () {
     const Workspace = document.getElementById("Workspace");
-    const Status = InitializeWorkspaceStatusBar();
+    const Status = app.InitializeWorkspaceStatusBar();
     const Sidebar = document.getElementById("CommandsSidebar");
     const edtLog = document.getElementById("WorkspaceLog");
     const LogoutForm = document.getElementById("LogoutForm");
@@ -11,80 +11,29 @@ async function InitializeWorkspace() {
     const ToolBar = new tp.ToolBar({ ElementOrSelector: "#ApplicationToolBar" });
     ToolBar.NoText = true;
     const IsAdministrator = Workspace.dataset.canShowDataFactBox === "true";
+    tp.CurrentUserIsAdmin = IsAdministrator;
     const IconsUrl = Workspace.dataset.iconsUrl;
     let LogSql = Workspace.dataset.logSql === "true";
-    let btnLogSql;
-    const btnApplicationSettings = AddToolBarCommand(ToolBar, IconsUrl, "ApplicationSettings", "Application Settings", "setting_tools.png");
-    const btnToggleLog = AddToolBarCommand(ToolBar, IconsUrl, "ToggleLog", "Log", "file_extension_log.png");
-    const btnClearLog = AddToolBarCommand(ToolBar, IconsUrl, "ClearLog", "Clear Log", "draw_eraser.png");
-    const btnToggleCommands = AddToolBarCommand(ToolBar, IconsUrl, "ToggleCommands", "Commands", "layout_sidebar.png");
-    if (IsAdministrator) {
-        btnLogSql = AddToolBarCommand(ToolBar, IconsUrl, "LogSql", "Log SQL", "file_extension_log.png");
-        btnLogSql.setAttribute("aria-pressed", String(LogSql));
-        btnLogSql.addEventListener("click", async function () {
-            const Button = tp.GetComponent(btnLogSql);
-            Button.Enabled = false;
-            try {
-                const Packet = await tp.AjaxRequest.Execute("App.ToggleLogSql");
-                LogSql = Packet.Enabled;
-                btnLogSql.setAttribute("aria-pressed", String(LogSql));
-                tp.LogBox.AppendLine("SQL Statements Logging is now: " + (LogSql ? "ON" : "OFF"));
-            } catch (Error) {
-                Status.Message = "Could not change SQL logging.";
-                console.error(Error);
-            } finally {
-                Button.Enabled = true;
-            }
-        });
-    }
-    const btnLogout = AddToolBarCommand(ToolBar, IconsUrl, "Logout", "Logout", "door_out.png");
-    btnToggleCommands.setAttribute("aria-controls", Sidebar.id);
-    btnToggleCommands.setAttribute("aria-expanded", String(!Sidebar.hidden));
-    btnToggleLog.setAttribute("aria-controls", edtLog.id);
-    btnToggleLog.setAttribute("aria-expanded", String(!edtLog.hidden));
-    btnLogout.addEventListener("click", function () {
-        LogoutForm.requestSubmit();
-    });
-
     tp.Urls.AjaxExecute = Workspace.dataset.operationsUrl;
     tp.AjaxOnRequestHeadersDefaultHandler = function (Args) {
         Args.XHR.setRequestHeader("RequestVerificationToken", Token);
         if (LogSql) {
             Args.XHR.setRequestHeader("X-MiniCrm-Log-Sql", "1");
-            Args.XHR.addEventListener("load", () => AppendWorkspaceSql(Args.XHR));
+            Args.XHR.addEventListener("load", () => app.AppendWorkspaceSql(Args.XHR));
         }
     };
-
-    InitializeThemeSelector(ToolBar, Status);
-    InitializeApplicationSettings(btnApplicationSettings, Status);
 
     const CommandsSplitter = new tp.Splitter({ ElementOrSelector: "#CommandsSplitter" });
     const LogSplitter = new tp.Splitter({ ElementOrSelector: "#LogSplitter" });
     LogSplitter.IsHorizontal = true;
-
-    btnToggleCommands.addEventListener("click", function () {
-        Sidebar.hidden = !Sidebar.hidden;
-        CommandsSplitter.Handle.hidden = Sidebar.hidden;
-        btnToggleCommands.setAttribute("aria-expanded", String(!Sidebar.hidden));
-    });
-
     tp.LogBox.Initialize(edtLog, { MaxLines: 1000 });
     tp.LogBox.AppendLine("Application started.");
-    btnToggleLog.addEventListener("click", function () {
-        edtLog.hidden = !edtLog.hidden;
-        LogSplitter.Handle.hidden = edtLog.hidden;
-        btnToggleLog.setAttribute("aria-expanded", String(!edtLog.hidden));
-    });
-    btnClearLog.addEventListener("click", function () {
-        tp.LogBox.Clear();
-    });
 
     const Tabs = new tp.TabControl({
         ElementOrSelector: "#WorkspaceTabs",
         CanClosePages: true,
         CanReorderPages: true,
     });
-    tp.ReferenceContextMenu.ShowDataFormModalAsync = ShowWorkspaceReferenceForm;
     const PageHandler = new tp.WebFormPageHandler({
         TabControl: Tabs,
         GetWebFormFunc: function (Name) {
@@ -96,47 +45,111 @@ async function InitializeWorkspace() {
         PageHandler.ClosePage(Args.Page);
     });
 
+    const Buttons = new Map();
+    const Handlers = new Map([
+        ["Logout", () => LogoutForm.requestSubmit()],
+        ["ClearLog", () => tp.LogBox.Clear()],
+        ["ToggleLog", () => TogglePanel(edtLog, LogSplitter, "ToggleLog")],
+        ["ToggleCommands", () => TogglePanel(Sidebar, CommandsSplitter, "ToggleCommands")],
+        ["LogSql", async () => {
+            const Packet = await tp.AjaxRequest.Execute("App.ToggleLogSql");
+            LogSql = Packet.Enabled;
+            Buttons.get("LogSql").setAttribute("aria-pressed", String(LogSql));
+            tp.LogBox.AppendLine("SQL Statements Logging is now: " + (LogSql ? "ON" : "OFF"));
+        }],
+    ]);
+
     try {
-        const Packet = await tp.AjaxRequest.Execute("App.GetWebForms");
-        const Commands = [];
-        Commands.push(
-            { Group: "General", Title: "Application Settings", Icon: "setting_tools.png", Execute: () => btnApplicationSettings.click() },
-            { Group: "General", Title: "Change Password", Icon: "change_password.png", Execute: () => ShowChangePassword(Status) },
-            { Group: "General", Title: "Logout", Icon: "door_out.png", Execute: () => LogoutForm.requestSubmit() },
-        );
-        if (IsAdministrator) {
-            Commands.push(
-                { Group: "System", Title: "String Resources", Icon: "language.png", Execute: () => ShowStringResources(Tabs, PageHandler, Status) },
-                { Group: "Setup", Title: "Connection Info", Icon: "database_edit.png", Execute: ShowConnectionInfo },
-            );
+        const Packet = await tp.AjaxRequest.Execute("App.GetCommands");
+        for (const Command of Packet.Commands) {
+            if (!(Command.PlaceIn & tp.CommandPlace.ToolBar)) {
+                continue;
+            }
+
+            const Button = app.AddToolBarCommand(ToolBar, IconsUrl, Command.Name, Command.Title, Command.ImageFileName);
+            Buttons.set(Command.Name, Button);
+            Button.addEventListener("click", () => ExecuteCommand(Command));
         }
-        Commands.push(...Packet.WebForms.map(Form => ({
-            Name: Form.Name,
-            Group: Form.Group || "General",
-            Title: Form.Title,
-            Icon: "book_open.png",
-            Execute: () => PageHandler.OpenAsync(Form.Name),
-        })));
-        const GroupOrder = ["General", "System", "Setup", "CRM"];
-        Commands.sort((Left, Right) => GroupOrder.indexOf(Left.Group) - GroupOrder.indexOf(Right.Group));
-        const ExecuteCommand = BuildWorkspaceCommands(Commands, Status, Workspace.dataset.iconsUrl);
+        SetPanelButton(edtLog, "ToggleLog");
+        SetPanelButton(Sidebar, "ToggleCommands");
+        Buttons.get("LogSql")?.setAttribute("aria-pressed", String(LogSql));
+        app.InitializeThemeSelector(ToolBar, Status);
+
+        const TreeCommands = Packet.Commands.filter(Command => Command.PlaceIn & tp.CommandPlace.TreeView);
+        const RunTreeCommand = app.BuildWorkspaceCommands(TreeCommands, ExecuteCommand, IconsUrl);
         Status.Message = "Ready.";
         tp.LogBox.AppendLine("Ready.");
-        const Customers = Commands.find(Command => Command.Name === "Customers");
+        const Customers = TreeCommands.find(Command => Command.Name === "Customers");
         if (Workspace.dataset.autoOpenCustomers === "true" && Customers) {
-            await ExecuteCommand(Customers);
+            await RunTreeCommand(Customers);
         }
     } catch (Error) {
         Status.Message = "Could not load commands.";
         console.error(Error);
     }
-}
+
+    /** Updates the accessible state of a toolbar panel toggle. */
+    function SetPanelButton(Panel, CommandName) {
+        const Button = Buttons.get(CommandName);
+        Button?.setAttribute("aria-controls", Panel.id);
+        Button?.setAttribute("aria-expanded", String(!Panel.hidden));
+    }
+
+    /** Toggles a workspace panel and its splitter. */
+    function TogglePanel(Panel, Splitter, CommandName) {
+        Panel.hidden = !Panel.hidden;
+        Splitter.Handle.hidden = Panel.hidden;
+        SetPanelButton(Panel, CommandName);
+    }
+
+    /** Dispatches a command supplied by the server to its form or application handler. */
+    async function ExecuteCommand(Command) {
+        const Button = tp.GetComponent(Buttons.get(Command.Name));
+        if (Button && !Button.Enabled) {
+            return;
+        }
+
+        if (Button) {
+            Button.Enabled = false;
+        }
+        try {
+            if (Command.FormName) {
+                if (Command.DisplayMode === tp.WebFormDisplayMode.Dialog) {
+                    const Focused = document.activeElement;
+                    try {
+                        await tp.ShowWebFormModalAsync(Command.FormName);
+                    } finally {
+                        Focused?.focus();
+                    }
+                } else if (Command.DisplayMode === tp.WebFormDisplayMode.TabPage) {
+                    await PageHandler.OpenAsync(Command.FormName);
+                } else {
+                    throw new Error("Unsupported web form display mode.");
+                }
+            } else {
+                const Handler = Handlers.get(Command.Name);
+                if (!Handler) {
+                    throw new Error("No handler is registered for command " + Command.Name);
+                }
+                await Handler();
+            }
+        } catch (Error) {
+            Status.Message = "Could not execute " + Command.Title + ".";
+            console.error(Error);
+        } finally {
+            if (Button) {
+                Button.Enabled = true;
+            }
+        }
+    }
+
+};
 
 /**
  * Builds the workspace status bar with the current session details.
  * @returns {tp.StatusBar}
  */
-function InitializeWorkspaceStatusBar() {
+app.InitializeWorkspaceStatusBar = function () {
     const Element = document.getElementById("WorkspaceStatus");
     const Details = Element.dataset;
     const Items = [
@@ -148,7 +161,7 @@ function InitializeWorkspaceStatusBar() {
         { Name: "Message", Text: "Loading commands...", Width: "minmax(0, 2fr)" },
     ];
     return new tp.StatusBar({ ElementOrSelector: Element, Items: Items });
-}
+};
 
 /**
  * Applies theme changes immediately and persists them for the current account.
@@ -156,7 +169,7 @@ function InitializeWorkspaceStatusBar() {
  * @param {tp.StatusBar} Status The workspace status bar.
  * @returns {void}
  */
-function InitializeThemeSelector(ToolBar, Status) {
+app.InitializeThemeSelector = function (ToolBar, Status) {
     const Template = document.getElementById("ThemeSelector");
     const cboTheme = Template.content.firstElementChild.cloneNode(true);
     ToolBar.Handle.appendChild(cboTheme);
@@ -177,31 +190,31 @@ function InitializeThemeSelector(ToolBar, Status) {
             cboTheme.focus();
         }
     });
-}
+};
 
 /** Adds an icon command with a tooltip and an accessible name. */
-function AddToolBarCommand(ToolBar, IconsUrl, Name, Title, FileName) {
+app.AddToolBarCommand = function (ToolBar, IconsUrl, Name, Title, FileName) {
     const Button = ToolBar.AddButton(Name, Title, Title);
     Button.ImageUrl = IconsUrl + FileName;
     Button.Handle.id = Name;
     Button.Handle.setAttribute("aria-label", Title);
     return Button.Handle;
-}
+};
 
 /**
  * Builds the grouped workspace command tree and its toolbar.
  * @param {object[]} Commands The commands available to the signed-in user.
- * @param {tp.StatusBar} Status The workspace status bar.
+ * @param {function(object): Promise<void>} RunCommand Executes a server command.
  * @param {string} IconsUrl The toolbar image base URL.
  * @returns {function(object): Promise<void>} Executes a command in the tree.
  */
-function BuildWorkspaceCommands(Commands, Status, IconsUrl) {
+app.BuildWorkspaceCommands = function (Commands, RunCommand, IconsUrl) {
     const tvCommands = new tp.TreeView("#WorkspaceCommands");
     const ToolBar = new tp.ToolBar("#CommandTreeToolBar");
     ToolBar.NoText = true;
-    const btnExpand = AddToolBarCommand(ToolBar, IconsUrl, "ExpandCommands", "Expand", "arrow_out.png");
-    const btnCollapse = AddToolBarCommand(ToolBar, IconsUrl, "CollapseCommands", "Collapse", "arrow_in.png");
-    const btnExecute = AddToolBarCommand(ToolBar, IconsUrl, "ExecuteCommand", "Execute", "lightning.png");
+    const btnExpand = app.AddToolBarCommand(ToolBar, IconsUrl, "ExpandCommands", "Expand", "arrow_out.png");
+    const btnCollapse = app.AddToolBarCommand(ToolBar, IconsUrl, "CollapseCommands", "Collapse", "arrow_in.png");
+    const btnExecute = app.AddToolBarCommand(ToolBar, IconsUrl, "ExecuteCommand", "Execute", "lightning.png");
     const ExecuteButton = tp.GetComponent(btnExecute);
     const Groups = new Map();
     const Pending = new Set();
@@ -210,11 +223,11 @@ function BuildWorkspaceCommands(Commands, Status, IconsUrl) {
     for (const Command of Commands) {
         let Group = Groups.get(Command.Group);
         if (!Group) {
-            Group = AddCommandNode(tvCommands, Command.Group, IconsUrl + "folder.png");
+            Group = app.AddCommandNode(tvCommands, Command.Group, IconsUrl + "folder.png");
             Groups.set(Command.Group, Group);
         }
 
-        const Node = AddCommandNode(Group, Command.Title, IconsUrl + Command.Icon);
+        const Node = app.AddCommandNode(Group, Command.Title, IconsUrl + "item16.png");
         Node.Tag = Command;
         Node.TextElement.addEventListener("keydown", function (Event) {
             if (Event.key === "Enter" || Event.key === " ") {
@@ -269,17 +282,13 @@ function BuildWorkspaceCommands(Commands, Status, IconsUrl) {
         Pending.add(Command);
         SelectNode(SelectedNode);
         try {
-            await Command.Execute();
-            Status.Message = "Ready.";
-        } catch (Error) {
-            Status.Message = "Could not execute " + Command.Title + ".";
-            console.error(Error);
+            await RunCommand(Command);
         } finally {
             Pending.delete(Command);
             SelectNode(SelectedNode);
         }
     }
-}
+};
 
 /**
  * Adds a tree node with a plain-text caption and an icon.
@@ -288,12 +297,12 @@ function BuildWorkspaceCommands(Commands, Status, IconsUrl) {
  * @param {string} ImageUrl The icon URL.
  * @returns {tp.TreeNode}
  */
-function AddCommandNode(Parent, Title, ImageUrl) {
+app.AddCommandNode = function (Parent, Title, ImageUrl) {
     const Node = Parent.AddNode("");
     Node.TextElement.textContent = Title;
     Node.ToolTip = Title;
     Node.ImageUrl = ImageUrl;
     return Node;
-}
+};
 
-InitializeWorkspace();
+app.InitializeWorkspace();

@@ -283,7 +283,7 @@ body[data-theme] :is(.tp-Grid-Cell, input, textarea)::selection {
 }
 
 .crm-workspace .tp-Grid,
-.crm-reference-form .tp-Grid {
+.tp-WebDesk-LocatorForm .tp-Grid {
     --Border: 1px solid var(--crm-grid-line);
 }
 
@@ -296,150 +296,16 @@ body[data-theme] .tp-TreeView .tp-Strip.tp-Focused {
     background-color: var(--crm-selection);
 }
 
-.crm-settings-window {
-    max-width: 100vw;
-    max-height: 100dvh;
-}
-
-.crm-settings-window .tp-WindowCaption {
-    border-color: var(--crm-border);
-    background-color: var(--crm-surface);
-}
-
-.crm-settings-window .tp-WindowContentContainer {
-    overflow: hidden;
-}
-
-.crm-settings-form {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-}
-
-.crm-settings-form fieldset {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-    margin: 0;
-    padding: .8rem;
-    border: 0;
-}
-
-.crm-settings-scope {
-    display: flex;
-    align-items: center;
-    gap: .6rem;
-    margin-bottom: .8rem;
-}
-
-#ApplicationSettingsScope {
-    width: 140px;
-}
-
-#ApplicationSettingsFields {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: .55rem;
-    min-height: 0;
-    overflow: auto;
-    padding: .6rem;
-    border: var(--Border);
-}
-
-#ApplicationSettingsFields label {
-    display: grid;
-    grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
-    gap: .6rem;
-    align-items: center;
-}
-
-#ApplicationSettingsFields input[type="checkbox"] {
-    justify-self: start;
-}
-
-.crm-settings-form :is(select, button, input:not([type="checkbox"])) {
-    min-height: 1.8rem;
-    border: var(--Border);
-    background-color: var(--crm-form);
-    color: inherit;
-}
-
-.crm-settings-form footer {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: .5rem;
-    padding: .45rem .8rem;
-    border-top: var(--Border);
-    background-color: var(--crm-surface);
-}
-
-#ApplicationSettingsMessage {
-    margin: 0 auto 0 0;
-}
-
-.crm-settings-form footer button {
-    min-width: 5.625rem;
-}
-
-.crm-settings-window .tp-WindowCaptionButton:hover,
-.crm-settings-form button:not(:disabled):hover {
-    background-color: var(--crm-hover);
-}
-
-.crm-settings-window :focus-visible {
-    outline: 2px solid var(--crm-accent);
-    outline-offset: -2px;
-}
-
 body[data-theme] .tp-ToolButton.tp-Disabled {
     background-color: light-dark(transparent, var(--DisabledColor));
     opacity: .55;
     cursor: default;
 }
 
-.crm-form-home-menu {
-    position: fixed;
-    inset: auto;
-    margin: 0;
-    padding: .2rem;
-    border: var(--Border);
-    background-color: var(--crm-form);
-    color: var(--crm-text);
-    box-shadow: 0 4px 12px var(--ShadowColor);
-}
-
-.crm-form-home-menu button {
-    display: flex;
-    align-items: center;
-    gap: .4rem;
-    padding: .25rem .5rem;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    text-align: left;
-}
-
-.crm-form-home-menu button::before {
-    content: "";
-    width: 1em;
-}
-
-.crm-form-home-menu button[aria-checked="true"]::before {
-    content: "✓";
-}
-
-.crm-form-home-menu button:disabled {
-    opacity: .55;
-}
-
-.crm-form-home-menu button:not(:disabled):hover {
-    background-color: var(--crm-hover);
+body[data-theme] .tp-WebDataForm-HomeMenu {
+    --BackColor: var(--crm-form);
+    --FontColor2: var(--crm-text);
+    --HoverColor: var(--crm-hover);
 }
 
 .crm-workspace .tp-WebDataForm-ItemPage:not([hidden]) {
@@ -578,8 +444,7 @@ body[data-theme] .tp-ToolButton.tp-Disabled {
     accent-color: var(--crm-accent);
 }
 
-.crm-factbox-pane [data-role="factbox-tabs"],
-.crm-factbox-tabs {
+.crm-factbox-pane [data-role="factbox-tabs"] {
     height: 100%;
     min-height: 0;
 }
@@ -588,21 +453,9 @@ body[data-theme] .tp-ToolButton.tp-Disabled {
     background-color: var(--crm-form);
 }
 
-.crm-factbox-pane .tp-WebDataForm-DataFactBoxPage {
-    display: flex;
-    flex-direction: column;
-    gap: .5rem;
-    height: 100%;
-}
-
 .crm-factbox-pane .tp-WebDataForm-DataFactBoxPage select {
     background-color: var(--crm-form);
     color: var(--crm-text);
-}
-
-.crm-factbox-pane .tp-WebDataForm-DataFactBoxGridHost {
-    flex: 1;
-    min-height: 10rem;
 }
 
 .crm-workspace [data-wdf-role="field-row"] textarea {
@@ -646,128 +499,60 @@ body[data-theme] .tp-ToolButton.tp-Disabled {
     background-color: var(--crm-selection);
 }
 
-.crm-command-dialog {
-    width: min(34rem, calc(100vw - 2rem));
-    max-height: calc(100dvh - 2rem);
-    padding: 0;
-    border: var(--Border);
-    background-color: var(--crm-form);
-    color: var(--crm-text);
+.crm-create-user-form {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    padding: 1.25rem 1.5rem;
+    overflow: auto;
 }
 
-.crm-command-dialog::backdrop {
-    background: rgb(0 0 0 / 40%);
-}
-
-.crm-command-dialog h2,
-.crm-command-dialog footer {
-    margin: 0;
-    padding: .6rem .8rem;
-    background-color: var(--crm-surface);
-}
-
-.crm-command-dialog h2 {
-    border-bottom: var(--Border);
-    font-size: 1rem;
-}
-
-.crm-command-dialog footer {
-    border-top: var(--Border);
-    text-align: right;
-}
-
-#WorkspaceCommandContent {
-    padding: .8rem;
-    overflow-wrap: anywhere;
-}
-
-.crm-command-dialog fieldset {
+.crm-create-user-form fieldset {
     display: grid;
     gap: .55rem;
-    margin: 0;
     padding: 0;
+    margin: 0;
     border: 0;
     min-width: 0;
 }
 
-.crm-command-dialog label {
-    display: grid;
-    gap: .25rem;
+.crm-create-user-form h3 {
+    margin: 0;
+    font-size: 1.25rem;
 }
 
-.crm-command-dialog :is(input, textarea, select, button) {
+.crm-create-user-form p {
+    margin: .25rem 0 1rem;
+}
+
+.crm-create-user-form fieldset label {
+    display: grid;
+    grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr);
+    gap: .75rem;
+    align-items: center;
+}
+
+.crm-create-user-form input {
+    width: 100%;
+    min-width: 0;
     border: var(--Border);
+    border-radius: 3px;
     background-color: var(--crm-window);
     color: inherit;
     padding: .25rem .4rem;
 }
 
-.crm-command-dialog dl {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    gap: .5rem;
-    margin: 0;
+.crm-create-user-dialog footer {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: auto;
+    padding-top: 1rem;
 }
 
-.crm-command-dialog dd {
-    margin: 0;
-}
-
-.crm-password-dialog {
-    width: min(420px, calc(100vw - 2rem));
-    min-height: min(300px, calc(100dvh - 2rem));
-}
-
-.crm-password-dialog #WorkspaceCommandContent {
-    padding: 1.1rem 1.5rem;
-}
-
-.crm-password-form h3,
-.crm-password-form p {
-    margin: 0;
-}
-
-.crm-password-form h3 {
-    font-size: 1.15rem;
-}
-
-.crm-password-user {
-    padding: .25rem 0 1rem;
-    color: var(--crm-log-text);
-}
-
-.crm-password-form fieldset label {
-    grid-template-columns: minmax(0, 130px) minmax(0, 1fr);
-    gap: .75rem;
-    align-items: center;
-}
-
-.crm-password-form input {
-    width: 100%;
-    border-radius: 3px;
-}
-
-.crm-password-form [role="status"]:empty {
-    display: none;
-}
-
-.crm-password-dialog footer button {
-    min-width: 5rem;
+.crm-create-user-dialog footer button + button {
     margin-inline-start: .45rem;
-}
-
-.crm-string-resources.tp-TabPage {
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-}
-
-.crm-string-resources > .tp-Grid {
-    height: 100%;
-}
-
-.crm-reference-form {
-    min-width: 0;
-    width: 100%;
 }
 
 body[data-theme] .tp-NotificationBox {

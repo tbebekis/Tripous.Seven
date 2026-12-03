@@ -49,6 +49,14 @@ public class CommandRegistry
             Name = Name, TitleKey = Title, ImageFileName = Icon, PlaceIn = PlaceIn,
             SecurityLevel = SecurityLevel, IsAsync = true,
         };
+        return Register(Definition, Action);
+    }
+    /// <summary>
+    /// Binds an asynchronous handler to an existing command definition.
+    /// </summary>
+    public CommandDef Register(CommandDef Definition, Func<UserContext, Task> Action)
+    {
+        ArgumentNullException.ThrowIfNull(Action);
         Register(new Command(Definition)
         {
             ExecuteAsyncFunc = async (_, Context) =>
@@ -67,6 +75,14 @@ public class CommandRegistry
         ArgumentNullException.ThrowIfNull(Action);
 
         CommandDef Definition = new() { Name = Name, TitleKey = Title, ImageFileName = Icon, PlaceIn = PlaceIn, IsSync = true };
+        return Register(Definition, Action);
+    }
+    /// <summary>
+    /// Binds a synchronous handler to an existing command definition.
+    /// </summary>
+    public CommandDef Register(CommandDef Definition, Action Action)
+    {
+        ArgumentNullException.ThrowIfNull(Action);
         Register(new Command(Definition)
         {
             ExecuteFunc = (_, _) =>

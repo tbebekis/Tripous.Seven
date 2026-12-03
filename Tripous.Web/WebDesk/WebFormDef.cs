@@ -11,8 +11,15 @@ using Tripous.Data;
 namespace Tripous.WebDesk;
 
 /// <summary>
-/// Describes a web form used by a desktop-like data entry web application.
+/// Describes a WebDesk form, such as a standard data form, a custom page, or a dialog.
 /// </summary>
+/// <remarks>
+/// A standard data form uses always a DataModule and defaults to a module with the same name as the form.
+/// A custom form can set <see cref="IsCustom"/> and leave <see cref="Module"/> empty.
+/// Its markup can come from <see cref="ViewName"/> or a registered form provider.
+/// The WebDesk client factory requires a JavaScript class derived from tp.WebForm.
+/// The caller chooses whether to host the form in a tab or a dialog.
+/// </remarks>
 public class WebFormDef : BaseDef
 {
     /// <summary>
@@ -61,10 +68,36 @@ public class WebFormDef : BaseDef
     /// </summary>
     protected override string GetTitleKey()
     {
-        return string.Join(" ", base.GetTitleKey().ToPlural().SplitToWordList());
+        string TitleKey = base.GetTitleKey();
+        if (IsCustom && !IsTitleKeyEmpty)
+        {
+            return TitleKey;
+        }
+
+        return string.Join(" ", TitleKey.ToPlural().SplitToWordList());
     }
 
     // ● public
+    /// <summary>
+    /// Validates the definition after the application has registered its modules and providers.
+    /// </summary>
+    public override void CheckDescriptor()
+    {
+        base.CheckDescriptor();
+        if (!Enum.IsDefined(DefaultDisplayMode))
+        {
+            throw new InvalidOperationException($"Web form '{Name}' has an invalid default display mode.");
+        }
+        if (!string.IsNullOrWhiteSpace(Module) && DataRegistry.Modules.Find(Module) == null)
+        {
+            throw new InvalidOperationException($"Web form '{Name}' refers to an unregistered DataModule '{Module}'.");
+        }
+        if (IsCustom && string.IsNullOrWhiteSpace(fViewName) && !WebFormProviders.HasCustomProvider(Name))
+        {
+            throw new InvalidOperationException($"Custom web form '{Name}' requires a Razor view or a registered provider.");
+        }
+    }
+
     /// <summary>
     /// Returns true when the specified user may access this web form.
     /// </summary>
@@ -75,6 +108,12 @@ public class WebFormDef : BaseDef
     }
 
     // ● properties
+    /// <summary>
+    /// Specifies the display mode to use when automatically generating a command for this form.
+    /// Explicitly defined commands can specify their own display mode.
+    /// </summary>
+    public CommandDisplayMode DefaultDisplayMode { get; set; } = CommandDisplayMode.TabPage;
+
     /// <summary>
     /// The Razor view name or path of the main web form view.
     /// </summary>
@@ -91,7 +130,8 @@ public class WebFormDef : BaseDef
         }
     }
     /// <summary>
-    /// The optional Razor partial view name or path of the item page used by the main web form view.
+    /// The optional Razor partial view name or path for the item page of a standard DataForm backed by a DataModule.
+    /// When omitted, standard forms use <see cref="DefaultItemViewName"/> and custom forms have no default item view.
     /// </summary>
     public string ItemViewName
     {
@@ -106,7 +146,8 @@ public class WebFormDef : BaseDef
         }
     }
     /// <summary>
-    /// The registration name of the module this web form uses.
+    /// The registration name of the DataModule used by the form. When omitted, standard forms
+    /// use <see cref="BaseDef.Name"/> and custom forms have no module.
     /// </summary>
     public string Module
     {
@@ -151,7 +192,7 @@ public class WebFormDef : BaseDef
         }
     }
     /// <summary>
-    /// When true then this form is provided by custom markup and JavaScript.
+    /// Marks a custom form. Its module and item view are optional.
     /// </summary>
     public bool IsCustom
     {

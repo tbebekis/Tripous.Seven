@@ -22,6 +22,10 @@ public class CommandDef : BaseDef
         base.CheckDescriptor();
         if ((PlaceIn & ~(CommandPlace.Menu | CommandPlace.ToolBar | CommandPlace.TreeView)) != 0)
             throw new InvalidOperationException($"Command '{Name}' has an invalid placement.");
+        if (!Enum.IsDefined(DisplayMode))
+        {
+            throw new InvalidOperationException($"Command '{Name}' has an invalid display mode.");
+        }
         Children.CheckDescriptors();
     }
     /// <summary>
@@ -42,6 +46,14 @@ public class CommandDef : BaseDef
     /// Gets or sets the target page name.
     /// </summary>
     public string Page { get; set; }
+    /// <summary>
+    /// Gets or sets the group in which the command appears.
+    /// </summary>
+    public string Group { get; set; }
+    /// <summary>
+    /// Gets or sets how the command opens its target form.
+    /// </summary>
+    public CommandDisplayMode DisplayMode { get; set; } = CommandDisplayMode.TabPage;
     /// <summary>
     /// Gets or sets whether the command supports synchronous execution.
     /// </summary>

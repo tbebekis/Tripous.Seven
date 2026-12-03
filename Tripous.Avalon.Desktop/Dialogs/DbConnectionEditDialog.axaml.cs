@@ -390,6 +390,39 @@ public partial class DbConnectionEditDialog : Window
         return dialog.DialogResult;
     }
 
+    /// <summary>
+    /// Shows the active connection metadata in the connection dialog without editing.
+    /// </summary>
+    static public async Task ShowInfo(string Name, DbServerType Provider, int CommandTimeout, Control Caller)
+    {
+        DbConnectionEditDialog Dialog = new()
+        {
+            Title = "Connection Info",
+            Height = 260,
+        };
+        Dialog.edtName.Text = Name;
+        Dialog.cboDbServerType.ItemsSource = new[] { Provider };
+        Dialog.cboDbServerType.SelectedItem = Provider;
+        Dialog.edtCommandTimeoutSeconds.Text = CommandTimeout.ToString();
+        Dialog.edtName.IsReadOnly = true;
+        Dialog.cboDbServerType.IsEnabled = false;
+        Dialog.edtCommandTimeoutSeconds.IsReadOnly = true;
+        foreach (Control Child in Dialog.gridProperties.Children)
+        {
+            Child.IsVisible = Grid.GetRow(Child) < 2;
+        }
+        Dialog.gridProperties.RowDefinitions = new RowDefinitions("Auto,Auto,Auto");
+        Grid.SetRow(Dialog.lblCommandTimeoutSeconds, 2);
+        Grid.SetRow(Dialog.edtCommandTimeoutSeconds, 2);
+        Dialog.lblCommandTimeoutSeconds.IsVisible = true;
+        Dialog.edtCommandTimeoutSeconds.IsVisible = true;
+        Dialog.tabConnectionString.IsVisible = false;
+        Dialog.btnTestConnection.IsVisible = false;
+        Dialog.btnOK.IsEnabled = false;
+        Dialog.btnCancel.Content = "Close";
+        await Dialog.ShowDialog(Caller.GetOwnerWindow());
+    }
+
     // ● properties
     /// <summary>
     /// Gets or sets the connection information being edited.

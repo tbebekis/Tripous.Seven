@@ -66,8 +66,8 @@ public partial class RegistryVersion1 : RegistryVersion
         Table.AddString("Website", 128);
         Table.AddString("City", 96);
         Table.AddBoolean("IsActive", Flags: FieldFlags.Required);
-        Table.AddDateTime("CreatedAt", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI | FieldFlags.ReadOnlyEdit);
-        Table.AddDateTime("UpdatedAt", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI | FieldFlags.ReadOnlyEdit);
+        Table.AddDateTime("CreatedAt", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI | FieldFlags.ReadOnlyEdit).DisplayFormat = "yyyy-MM-dd HH:mm";
+        Table.AddDateTime("UpdatedAt", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI | FieldFlags.ReadOnlyEdit).DisplayFormat = "yyyy-MM-dd HH:mm";
         Table.AddTextBlob("Notes").SetMemo();
 
         TableDef Contact = Table.AddDetail("Contact", "Id", "CustomerId");

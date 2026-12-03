@@ -63,6 +63,9 @@ internal sealed class GetDesktopRegistryOperation : RemoteOperation
 
         RemoteResponse Result = new();
         Result["Registry"] = JsonSerializer.SerializeToElement(Packet, fClientOptions);
+        Result["Commands"] = MiniCrmCommands.Create(Desktop: true)
+            .Where(Definition => new Command(Definition).CanAccess(UserContext))
+            .ToArray();
         return Result;
     }
 

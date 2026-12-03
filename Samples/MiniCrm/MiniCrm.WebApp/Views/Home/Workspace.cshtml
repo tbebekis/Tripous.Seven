@@ -37,29 +37,23 @@
             data-application="Mini CRM v@(ViewData["ApplicationVersion"])"
             data-connection="@(ViewData["ConnectionDisplay"])" data-user="@Model.UserName"
             data-role-name="@Model.UserLevel" data-language="@Model.CultureCode"></footer>
-    <dialog id="WorkspaceCommandDialog" class="crm-command-dialog" aria-labelledby="WorkspaceCommandTitle">
-        <h2 id="WorkspaceCommandTitle"></h2>
-        <div id="WorkspaceCommandContent"></div>
-        <footer><button type="button" id="CloseWorkspaceCommand">Close</button></footer>
-    </dialog>
+    <template id="CreateUserFormTemplate">
+        <form id="CreateUserForm" class="crm-create-user-form" method="post">
+            <h3>Create User</h3>
+            <p>Create an active account with the User role.</p>
+            <fieldset>
+                <label>Full Name <input name="FullName" autocomplete="off" maxlength="96" required /></label>
+                <label>User Name <input name="UserName" autocomplete="off" maxlength="64" required /></label>
+                <label>Password <input type="password" name="Password" autocomplete="new-password" required /></label>
+                <label>Confirm Password <input type="password" name="ConfirmPassword" autocomplete="new-password" required /></label>
+                <p role="status" hidden></p>
+            </fieldset>
+            <footer>
+                <button type="submit">OK</button>
+                <button type="button" data-cancel>Cancel</button>
+            </footer>
+        </form>
+    </template>
 </main>
-<div hidden>
-    <form id="ApplicationSettingsForm" class="crm-settings-form">
-        <fieldset>
-            <div class="crm-settings-scope">
-                <label for="ApplicationSettingsScope">Scope</label>
-                <select id="ApplicationSettingsScope"></select>
-            </div>
-            <div id="ApplicationSettingsFields"></div>
-        </fieldset>
-        <footer>
-            <p id="ApplicationSettingsMessage" role="status" hidden></p>
-            <button type="submit">OK</button>
-            <button type="button" data-cancel>Cancel</button>
-        </footer>
-    </form>
-</div>
-<script defer src="~/js/application-settings.js" asp-append-version="true"></script>
-<script defer src="~/js/mini-crm-data-form.js" asp-append-version="true"></script>
 <script defer src="~/js/workspace-commands.js" asp-append-version="true"></script>
 <script defer src="~/js/workspace.js" asp-append-version="true"></script>

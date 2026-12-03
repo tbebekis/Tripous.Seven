@@ -194,12 +194,12 @@ public class ItemStructureFactBoxControl: ItemFactBoxControl
     {
         string VisibleText = Table.IsUiVisible ? "visible" : "hidden";
         string DetailText = Table.IsDetail ? "detail" : "top";
-        string HeaderText = $"{new string(' ', Level * 2)}{Table.Title} ({Table.Name}) - {VisibleText}, {DetailText}, fields {Table.VisibleFieldCount}/{Table.FieldCount}";
+        string HeaderText = $"{Table.Title} ({Table.Name}) - {VisibleText}, {DetailText}, fields {Table.VisibleFieldCount}/{Table.FieldCount}";
         Expander Result = new()
         {
             Header = CreateTableExpanderHeader(HeaderText),
             IsExpanded = IsExpanded,
-            Margin = new Thickness(Level * 8, 4, 0, 0),
+            Margin = new Thickness(Level * 16, 4, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             Content = CreateTableInfoPanel(Table)
         };

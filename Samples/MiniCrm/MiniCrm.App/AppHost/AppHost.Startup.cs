@@ -166,7 +166,7 @@ static public partial class AppHost
     static Task ShowConnectionInfo()
     {
         DbConnectionInfo Connection = Db.GetDefaultConnectionInfo();
-        return MessageBox.Info($"Connection: {Connection.Name}\nProvider: {Connection.DbServerType}\nCommand timeout: {Connection.CommandTimeoutSeconds}", MainWindow);
+        return DbConnectionEditDialog.ShowInfo(Connection.Name, Connection.DbServerType, Connection.CommandTimeoutSeconds, MainWindow);
     }
 
     /// <summary>

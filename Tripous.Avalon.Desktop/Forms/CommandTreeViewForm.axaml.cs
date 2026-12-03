@@ -86,13 +86,11 @@ public partial class CommandTreeViewForm : AppForm
         // ----------------------------------------------------------------------
         TreeViewItem CreateFolderNode(string Caption) => Ui.CreateContainerNode(Caption, Tag: null, IconFile: "folder16.png", NegativeMargin: 10);
         // ----------------------------------------------------------------------
-        TreeViewItem CreateLeafNode(string Caption, object Tag, string IconFile = "item16.png") => Ui.CreateLeafNode(Caption, Tag: Tag, IconFile: IconFile, NegativeMargin: 10);
-        // ----------------------------------------------------------------------
         void AddCommandNode(IList Items, CommandDef Definition)
         {
             if (Definition.Children.Count == 0)
             {
-                Items.Add(CreateLeafNode(Definition.Title, Definition, Definition.ImageFileName ?? "item16.png"));
+                Items.Add(Ui.CreateLeafNode(Definition.Title, Tag: Definition, NegativeMargin: 10));
                 return;
             }
 

@@ -16,9 +16,9 @@ public sealed class TranslationOperation : AjaxOperation
         "Application Settings", "Change Password", "Connection Info", "String Resources", "Logout",
         "Log", "Clear Log", "Log SQL", "Expand", "Collapse", "Execute",
         "Home", "List", "Refresh List", "Find", "Toggle Ids", "Insert", "Edit", "Delete",
-        "Refresh Item", "Save", "Cancel", "Close", "Show FactBox", "OK", "Ready",
+        "Refresh Item", "Save", "Cancel", "Close", "Show FactBox", "Copy FactBox", "OK", "Ready",
         "Scope", "User", "User Role", "Language", "Resource Key", "Refresh", "Delete Resource",
-        "Current Password", "New Password", "Confirm Password",
+        "Current Password", "New Password", "Confirm Password", "Create User", "User Name", "Full Name", "Password", "Create",
     ];
 
     // ● private

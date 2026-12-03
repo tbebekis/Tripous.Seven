@@ -27,7 +27,7 @@
             </StackPanel>
             <TabControl x:Name="tabControl">
                 <TabItem x:Name="tabProps" Header="Properties">
-                    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
+                    <Grid x:Name="gridProperties" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
                           ColumnDefinitions="150,*"
                           RowSpacing="8"
                           ColumnSpacing="8"

@@ -83,6 +83,13 @@ public class ItemInfoFactBoxControl: ItemStructureFactBoxControl
         if (Structure == null)
             return;
 
+        Panel.Children.Add(new TextBlock
+        {
+            Text = Texts.L("Structure"),
+            FontWeight = FontWeight.SemiBold,
+            FontSize = 15,
+            Margin = new Thickness(0, 8, 0, 0),
+        });
         Panel.Children.Add(CreateRow("Group", Structure.ModuleGroup));
         Panel.Children.Add(CreateRow("Module Class", Structure.ModuleClassName));
         Panel.Children.Add(CreateRow("Tables", $"{Structure.VisibleTableCount}/{Structure.TableCount} visible"));

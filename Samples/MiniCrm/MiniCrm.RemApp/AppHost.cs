@@ -15,7 +15,8 @@ static internal class AppHost
     static string fTheme;
     static bool fAutoOpenCustomers;
     static bool fSavingTheme;
-    static bool fCanEditTranslations;
+    static DefList<CommandDef> fCommandDefs;
+
     static bool fSignedIn;
     static bool fSigningOut;
 
@@ -225,7 +226,7 @@ static internal class AppHost
                 };
                 Main.UpdateSessionStatus(typeof(AppHost).Assembly.GetName().Version.ToString(2),
                     ApiAddress.GetLeftPart(UriPartial.Authority), Login.UserName, UserLevel, Login.CultureCode);
-                RegisterCommands(Main, Login.UserName);
+                RegisterCommands(Main, Login.UserName, UserLevel);
                 Main.Closing += MainWindowClosing;
                 Desktop.MainWindow = Main;
                 Ui.MainWindow = Main;
@@ -386,6 +387,13 @@ static internal class AppHost
             ?? throw new InvalidOperationException("The API returned no desktop registry.");
         TypeStore.RegisterLoadedAssemblies();
         fRegistryFinder = DesktopSessionRegistry.LoadJson(Text);
+        string CommandsText = Response["Commands"]?.ToJsonString()
+            ?? throw new InvalidOperationException("The API returned no desktop commands.");
+        fCommandDefs = new DefList<CommandDef>();
+        foreach (CommandDef Definition in Json.Deserialize<CommandDef[]>(CommandsText))
+        {
+            fCommandDefs.Add(Definition);
+        }
         FormDef Users = fRegistryFinder.FindForm("SysAppUsers");
         if (Users != null)
         {
@@ -401,72 +409,45 @@ static internal class AppHost
     /// <summary>
     /// Registers navigation and toolbar commands for the signed-in window.
     /// </summary>
-    static void RegisterCommands(MainWindow Main, string UserName)
+    static void RegisterCommands(MainWindow Main, string UserName, string Level)
     {
-        RemAppCommandRegistry Commands = new();
-        CommandDef AppFolder = Commands.RegisterLocal("ShowAppFolder", "Show App Folder",
-            "folder.png", CommandPlace.TreeView | CommandPlace.ToolBar, Main.ShowAppFolder);
-        CommandDef Settings = Commands.RegisterLocal("Application Settings", "Application Settings",
-            "setting_tools.png", CommandPlace.TreeView | CommandPlace.ToolBar, _ => ShowApplicationSettingsAsync(Main));
-        CommandDef Password = Commands.RegisterLocal("Change Password", "Change Password",
-            "change_password.png", CommandPlace.TreeView, _ => ChangePasswordAsync(Main, UserName));
-        CommandDef ToggleLog = Commands.RegisterLocal("ToggleLog", "Toggle Log",
-            "file_extension_log.png", CommandPlace.ToolBar, Main.ToggleLog);
-        CommandDef ClearLog = Commands.RegisterLocal("ClearLog", "Clear Log",
-            "draw_eraser.png", CommandPlace.ToolBar, LogBox.Clear);
-        CommandDef Toggle = Commands.RegisterLocal("ToggleLeftSidebar", "Toggle Left Sidebar",
-            "layout_sidebar.png", CommandPlace.ToolBar, Main.ToggleLeftSidebar);
-        CommandDef Exit = Commands.RegisterLocal("Exit", "Exit", "door_out.png",
-            CommandPlace.TreeView | CommandPlace.ToolBar, Main.Close);
-        List<CommandDef> SidebarGroups = [Commands.CreateGroup("General", AppFolder, Settings, Password, Exit)];
-        var FormGroups = fRegistryFinder.Forms
-            .GroupBy(Form => string.IsNullOrWhiteSpace(Form.Group) ? "CRM" : Form.Group, StringComparer.OrdinalIgnoreCase)
-            .OrderBy(Group => Group.Key.IsSameText("CRM"));
-        foreach (IGrouping<string, FormDef> Group in FormGroups)
+        Enum.TryParse(Level, ignoreCase: true, out UserLevel CurrentLevel);
+        RemAppCommandRegistry Commands = new(CurrentLevel);
+        Commands.RegisterLocal(fCommandDefs.Get("ShowAppFolder"), Main.ShowAppFolder);
+        Commands.RegisterLocal(fCommandDefs.Get("ApplicationSettings"), _ => ShowApplicationSettingsAsync(Main));
+        Commands.RegisterLocal(fCommandDefs.Get("ChangePassword"), _ => ChangePasswordAsync(Main, UserName));
+        Commands.RegisterLocal(fCommandDefs.Get("ToggleLog"), Main.ToggleLog);
+        Commands.RegisterLocal(fCommandDefs.Get("ClearLog"), LogBox.Clear);
+        Commands.RegisterLocal(fCommandDefs.Get("ToggleCommands"), Main.ToggleLeftSidebar);
+        Commands.RegisterLocal(fCommandDefs.Get("Logout"), Main.Close);
+        if (fCommandDefs.Find("StringResources") is CommandDef Resources)
         {
-            List<CommandDef> FormCommands = [];
-            foreach (FormDef Form in Group)
-            {
-                FormCommands.Add(Commands.RegisterForm(Form, "book_open.png", _ => OpenFormAsync(Form.Name, Main)));
-            }
+            Commands.RegisterLocal(Resources, () => OpenTranslations(Main));
+        }
+        if (fCommandDefs.Find("ConnectionInfo") is CommandDef ConnectionInfo)
+        {
+            Commands.RegisterLocal(ConnectionInfo, _ => ShowConnectionInfoAsync(Main));
+        }
+        if (fCommandDefs.Find("LogSql") is CommandDef LogSql)
+        {
+            Commands.RegisterLocal(LogSql, _ => ToggleServerSqlLogAsync(Main));
+        }
 
-            SidebarGroups.Add(Commands.CreateGroup(Group.Key, FormCommands.ToArray()));
-        }
-        if (fCanEditTranslations)
+        List<CommandDef> Definitions = [.. fCommandDefs];
+        foreach (FormDef Form in fRegistryFinder.Forms)
         {
-            CommandDef Translations = Commands.RegisterLocal("ResourceStrings", "String Resources",
-                "language.png", CommandPlace.TreeView, () => OpenTranslations(Main));
-            CommandDef SystemGroup = SidebarGroups.Find(Group => Group.Name.IsSameText("System"));
-            if (SystemGroup == null)
-            {
-                SidebarGroups.Insert(1, Commands.CreateGroup("System", Translations));
-            }
-            else
-            {
-                SystemGroup.Children.Insert(0, Translations);
-            }
+            CommandDef Definition = Commands.RegisterForm(Form, "book_open.png", _ => OpenFormAsync(Form.Name, Main));
+            Definition.Group = string.IsNullOrWhiteSpace(Form.Group) ? "CRM" : Form.Group;
+            Definitions.Add(Definition);
         }
-        if (fCanEditTranslations)
-        {
-            CommandDef ConnectionInfo = Commands.RegisterLocal("ConnectionInfo", "Connection Info",
-                "database_edit.png", CommandPlace.TreeView, _ => ShowConnectionInfoAsync(Main));
-            CommandDef SetupGroup = SidebarGroups.Find(Group => Group.Name.IsSameText("Setup"));
-            if (SetupGroup == null)
-            {
-                SidebarGroups.Insert(1, Commands.CreateGroup("Setup", ConnectionInfo));
-            }
-            else
-            {
-                SetupGroup.Children.Insert(0, ConnectionInfo);
-            }
-        }
-        List<CommandDef> ToolbarCommands = [AppFolder, Settings, ToggleLog, ClearLog, Toggle];
-        if (fRegistryFinder.FindForm("SysAppUsers") != null)
-        {
-            ToolbarCommands.Add(Commands.RegisterLocal("Log Sql", "Log Sql", "file_extension_log.png",
-                CommandPlace.ToolBar, _ => ToggleServerSqlLogAsync(Main)));
-        }
-        ToolbarCommands.Add(Exit);
+
+        CommandDef[] Available = Definitions.Where(Definition => Commands.CanExecute(Definition.Name)).ToArray();
+        CommandDef[] SidebarGroups = Available.Where(Definition => Definition.PlaceIn.HasFlag(CommandPlace.TreeView))
+            .GroupBy(Definition => Definition.Group, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(Group => Group.Key.IsSameText("CRM"))
+            .Select(Group => Commands.CreateGroup(Group.Key, Group.ToArray()))
+            .ToArray();
+        CommandDef[] ToolbarCommands = Available.Where(Definition => Definition.PlaceIn.HasFlag(CommandPlace.ToolBar)).ToArray();
         Main.ConfigureUi(ToolbarCommands, Commands.CanExecute, Commands.ExecuteAsync, InitializeThemeSelector,
             (Sidebar, Content) =>
             {
@@ -489,7 +470,10 @@ static internal class AppHost
             RemoteRequest Request = new() { Id = Guid.NewGuid().ToString(), OperationName = "App.ConnectionInfo" };
             JsonObject Response = await Api.ExecuteAsync(Request);
             CheckOperationResponse(Response, "Could not read the API connection information.");
-            await MessageBox.Info($"Connection: {Response["Name"]}\nProvider: {Response["Provider"]}\nCommand timeout: {Response["CommandTimeout"]}", Main);
+            string Name = Response["Name"].GetValue<string>();
+            DbServerType Provider = Enum.Parse<DbServerType>(Response["Provider"].GetValue<string>());
+            int CommandTimeout = Response["CommandTimeout"].GetValue<int>();
+            await DbConnectionEditDialog.ShowInfo(Name, Provider, CommandTimeout, Main);
         }
         catch (Exception Error)
         {
@@ -527,7 +511,6 @@ static internal class AppHost
         CheckOperationResponse(Response, "Could not load the string resources.");
         Dictionary<string, string> Resources = Json.Deserialize<Dictionary<string, string>>(Response["StringResources"].ToJsonString());
         Texts.Current = new SessionLocalizer(Resources);
-        fCanEditTranslations = Response["CanEditTranslations"]?.GetValue<bool>() == true;
         return (Response["CultureCode"]?.GetValue<string>(), Response["UserLevel"]?.GetValue<string>());
     }
 

@@ -543,7 +543,15 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
         if (FactBoxes != null)
         {
             foreach (ItemFactBoxDef Def in FactBoxes)
+            {
+                if (Def.Name.IsSameText("Structure")
+                    && Def.ProviderClassName.IsSameText(typeof(DataModuleStructureFactBoxProvider).FullName))
+                {
+                    continue;
+                }
+
                 fFactBoxTabs.Items.Add(CreateFactBoxTab(Def));
+            }
         }
         return fFactBoxTabs;
     }

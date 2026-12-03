@@ -7,22 +7,31 @@ internal sealed class RemAppCommandRegistry
 {
     // ● private fields
     readonly CommandRegistry fCommands = new();
-    readonly UserContext fContext = new(null);
+    readonly UserContext fContext;
+
+    // ● constructor
+    /// <summary>
+    /// Uses the signed-in session's role to bind available desktop commands.
+    /// </summary>
+    public RemAppCommandRegistry(UserLevel Level)
+    {
+        fContext = new(new AppUser { UserLevel = Level, IsActive = true });
+    }
 
     // ● public
     /// <summary>
     /// Registers an action that runs in the desktop window.
     /// </summary>
-    public CommandDef RegisterLocal(string Name, string Title, string Icon, CommandPlace Place, Action Execute)
+    public CommandDef RegisterLocal(CommandDef Definition, Action Execute)
     {
-        return fCommands.Register(Name, Title, Icon, Place, Execute);
+        return fCommands.Register(Definition, Execute);
     }
     /// <summary>
     /// Registers an asynchronous action that opens a desktop dialog.
     /// </summary>
-    public CommandDef RegisterLocal(string Name, string Title, string Icon, CommandPlace Place, Func<UserContext, Task> Execute)
+    public CommandDef RegisterLocal(CommandDef Definition, Func<UserContext, Task> Execute)
     {
-        return fCommands.Register(Name, Title, Icon, Place, Execute);
+        return fCommands.Register(Definition, Execute);
     }
     /// <summary>
     /// Creates a local navigation command from a form definition.

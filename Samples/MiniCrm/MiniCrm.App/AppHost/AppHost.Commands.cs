@@ -60,16 +60,10 @@ static public partial class AppHost
     /// </summary>
     static void RegisterCommands()
     {
-        CommandDef cmdAppFolder = fCommands.Register("ShowAppFolder", "Show App Folder", "folder.png", CommandPlace.TreeView | CommandPlace.ToolBar, () =>
-        {
-            MainWindow.ShowAppFolder();
-        });
-        CommandDef cmdApplicationSettings = fCommands.Register("Application Settings", "Application Settings", "setting_tools.png", CommandPlace.TreeView | CommandPlace.ToolBar, ShowApplicationSettingsAsync);
-        CommandDef cmdChangePassword = new()
-        {
-            Name = "Change Password", TitleKey = "Change Password", ImageFileName = "change_password.png",
-            PlaceIn = CommandPlace.TreeView, IsAsync = true,
-        };
+        DefList<CommandDef> Definitions = MiniCrmCommands.Create(Desktop: true);
+        fCommands.Register(Definitions.Get("ShowAppFolder"), MainWindow.ShowAppFolder);
+        fCommands.Register(Definitions.Get("ApplicationSettings"), ShowApplicationSettingsAsync);
+        CommandDef cmdChangePassword = Definitions.Get("ChangePassword");
         fCommands.Register(new Command(cmdChangePassword)
         {
             CanExecuteFunc = (_, Context) => Context?.CurrentUser?.IsActive == true,
@@ -79,11 +73,7 @@ static public partial class AppHost
                 return null;
             },
         });
-        CommandDef Resources = new()
-        {
-            Name = "ResourceStrings", TitleKey = "String Resources", ImageFileName = "language.png",
-            PlaceIn = CommandPlace.TreeView, IsSync = true, SecurityLevel = UserLevel.Admin,
-        };
+        CommandDef Resources = Definitions.Get("StringResources");
         fCommands.Register(new Command(Resources)
         {
             ExecuteFunc = (_, Context) =>
@@ -95,58 +85,32 @@ static public partial class AppHost
                 return ContentHandler.ShowAppForm(Form);
             },
         });
-        CommandDef cmdConnectionInfo = fCommands.Register("ConnectionInfo", "Connection Info", "database_edit.png",
-            CommandPlace.TreeView, _ => ShowConnectionInfo(), SecurityLevel: UserLevel.Admin);
-        CommandDef cmdToggleLog = fCommands.Register("ToggleLog", "Toggle Log", "file_extension_log.png", CommandPlace.ToolBar, () => MainWindow.ToggleLog());
-        CommandDef cmdClearLog = fCommands.Register("ClearLog", "Clear Log", "draw_eraser.png", CommandPlace.ToolBar, LogBox.Clear);
-        CommandDef cmdToggleSidebar = fCommands.Register("ToggleLeftSidebar", "Toggle Left Sidebar", "layout_sidebar.png", CommandPlace.ToolBar, () => MainWindow.ToggleLeftSidebar());
-        CommandDef cmdToggleLogSqlStatements = new()
+        fCommands.Register(Definitions.Get("ConnectionInfo"), _ => ShowConnectionInfo());
+        fCommands.Register(Definitions.Get("ToggleLog"), MainWindow.ToggleLog);
+        fCommands.Register(Definitions.Get("ClearLog"), LogBox.Clear);
+        fCommands.Register(Definitions.Get("ToggleCommands"), MainWindow.ToggleLeftSidebar);
+        fCommands.Register(Definitions.Get("LogSql"), _ =>
         {
-            Name = "Log Sql", TitleKey = "Log Sql", ImageFileName = "file_extension_log.png",
-            PlaceIn = CommandPlace.ToolBar, IsSync = true, IsToggle = true, SecurityLevel = UserLevel.Admin,
-        };
-        fCommands.Register(new Command(cmdToggleLogSqlStatements)
-        {
-            ExecuteFunc = (_, _) =>
-            {
-                Db.Settings.LogSqlStatements = !Db.Settings.LogSqlStatements;
-                string State = Db.Settings.LogSqlStatements ? "ON" : "OFF";
-                LogBox.AppendLine($"SQL Statements Logging is now: {State}.");
-                return null;
-            },
+            Db.Settings.LogSqlStatements = !Db.Settings.LogSqlStatements;
+            string State = Db.Settings.LogSqlStatements ? "ON" : "OFF";
+            LogBox.AppendLine($"SQL Statements Logging is now: {State}.");
+            return Task.CompletedTask;
         });
-        CommandDef cmdExit = fCommands.Register("Exit", "Exit", "door_out.png", CommandPlace.TreeView | CommandPlace.ToolBar, () => { MainWindow.Close(); });
-
-        CommandDef cmdGeneral = fCommands.CreateGroup("General", "General", CommandPlace.TreeView, fCommandContext,
-            cmdAppFolder, cmdApplicationSettings, cmdChangePassword, cmdExit);
-
-        List<CommandDef> SystemCommands = [Resources];
-        List<CommandDef> SetupCommands = [cmdConnectionInfo];
-        List<CommandDef> CrmCommands = [];
+        fCommands.Register(Definitions.Get("Logout"), () => MainWindow.Close());
 
         foreach (FormDef Form in fSessionRegistry.Forms)
         {
             CommandDef Definition = fCommands.RegisterDataFormCommand(Form, Form.TitleKey, "book_open.png", CommandPlace.TreeView, ShowForm);
-            if (Form.Group == "System")
-                SystemCommands.Add(Definition);
-            else if (Form.Group == "Setup")
-                SetupCommands.Add(Definition);
-            else
-                CrmCommands.Add(Definition);
+            Definition.Group = Form.Group is "System" or "Setup" ? Form.Group : "CRM";
+            Definitions.Add(Definition);
         }
 
-        fMenuCommands =
-        [
-            cmdGeneral,
-            fCommands.CreateGroup("System", "System", CommandPlace.TreeView, fCommandContext, SystemCommands.ToArray()),
-            fCommands.CreateGroup("Setup", "Setup", CommandPlace.TreeView, fCommandContext, SetupCommands.ToArray()),
-            fCommands.CreateGroup("CRM", "CRM", CommandPlace.TreeView, fCommandContext, CrmCommands.ToArray()),
-        ];
-        List<CommandDef> ToolBarDefinitions = [cmdAppFolder, cmdApplicationSettings, cmdToggleLog, cmdClearLog, cmdToggleSidebar];
-        if (fCommands.CanAccess(cmdToggleLogSqlStatements.Name, fCommandContext.CurrentUser))
-            ToolBarDefinitions.Add(cmdToggleLogSqlStatements);
-        ToolBarDefinitions.Add(cmdExit);
-        ToolBarCommands = ToolBarDefinitions.ToArray();
+        CommandDef[] Available = Definitions.Where(Definition => fCommands.CanAccess(Definition.Name, fCommandContext.CurrentUser)).ToArray();
+        fMenuCommands = Available.Where(Definition => Definition.PlaceIn.HasFlag(CommandPlace.TreeView))
+            .GroupBy(Definition => Definition.Group, StringComparer.OrdinalIgnoreCase)
+            .Select(Group => fCommands.CreateGroup(Group.Key, Group.Key, CommandPlace.TreeView, fCommandContext, Group.ToArray()))
+            .ToArray();
+        ToolBarCommands = Available.Where(Definition => Definition.PlaceIn.HasFlag(CommandPlace.ToolBar)).ToArray();
     }
     /// <summary>
     /// Checks whether the current session can execute a registered command.
