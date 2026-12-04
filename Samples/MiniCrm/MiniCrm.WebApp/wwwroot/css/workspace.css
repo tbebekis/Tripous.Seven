@@ -447,14 +447,21 @@ body[data-theme] .tp-WebDataForm-HomeMenu {
 }
 
 :is(.app-workspace, .tp-WebDesk-LocatorForm) .tp-WebDataForm-ItemPageMain .tp-Accordion > * {
+    gap: 0;
     background-color: var(--app-form);
 }
 
 :is(.app-workspace, .tp-WebDesk-LocatorForm) .tp-WebDataForm-ItemPageMain .tp-Accordion > * > :first-child {
+    display: flex;
+    align-items: center;
+    min-height: 2.25rem;
+    box-sizing: border-box;
+    padding: .375rem .875rem;
     background-color: var(--app-surface);
 }
 
-:is(.app-workspace, .tp-WebDesk-LocatorForm) [data-wdf-role="field-row"] :is(input:not([type="checkbox"]), select, textarea) {
+:is(.app-workspace, .tp-WebDesk-LocatorForm) [data-wdf-role="field-row"] :is(input:not([type="checkbox"]), select, textarea),
+:is(.app-workspace, .tp-WebDesk-LocatorForm) .tp-WebItemPage-LargeMemo {
     background-color: light-dark(white, color-mix(in srgb, var(--app-window) 83%, black));
     border-color: color-mix(in srgb, var(--app-text) 46%, var(--app-form));
     border-radius: 3px;
