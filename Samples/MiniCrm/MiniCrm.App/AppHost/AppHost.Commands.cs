@@ -61,7 +61,7 @@ static public partial class AppHost
     static void RegisterCommands()
     {
         DefList<CommandDef> Definitions = MiniCrmCommands.Create(Desktop: true);
-        fCommands.Register(Definitions.Get("ShowAppFolder"), MainWindow.ShowAppFolder);
+        fCommands.Register(Definitions.Get("ShowAppFolder"), () => MainWindow.ShowAppFolder());
         fCommands.Register(Definitions.Get("ApplicationSettings"), ShowApplicationSettingsAsync);
         CommandDef cmdChangePassword = Definitions.Get("ChangePassword");
         fCommands.Register(new Command(cmdChangePassword)
@@ -86,9 +86,9 @@ static public partial class AppHost
             },
         });
         fCommands.Register(Definitions.Get("ConnectionInfo"), _ => ShowConnectionInfo());
-        fCommands.Register(Definitions.Get("ToggleLog"), MainWindow.ToggleLog);
+        fCommands.Register(Definitions.Get("ToggleLog"), () => MainWindow.ToggleLog());
         fCommands.Register(Definitions.Get("ClearLog"), LogBox.Clear);
-        fCommands.Register(Definitions.Get("ToggleCommands"), MainWindow.ToggleLeftSidebar);
+        fCommands.Register(Definitions.Get("ToggleCommands"), () => MainWindow.ToggleLeftSidebar());
         fCommands.Register(Definitions.Get("LogSql"), _ =>
         {
             Db.Settings.LogSqlStatements = !Db.Settings.LogSqlStatements;

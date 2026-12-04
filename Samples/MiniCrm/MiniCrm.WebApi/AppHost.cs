@@ -93,6 +93,7 @@ static internal class AppHost
 
             await Next(Context);
         });
+        App.MapGet("/", ApiHomePage.Show);
         App.MapGet("/health/ready", () =>
         {
             return Results.NoContent();

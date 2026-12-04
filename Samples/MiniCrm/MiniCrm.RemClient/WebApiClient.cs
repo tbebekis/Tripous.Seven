@@ -1,4 +1,4 @@
-namespace MiniCrm.RemApp;
+namespace MiniCrm.RemClient;
 
 /// <summary>
 /// Signs in to MiniCrm.WebApi and sends authenticated HTTP requests.
@@ -7,6 +7,7 @@ public sealed class WebApiClient
 {
     // ● private fields
     readonly HttpClient fHttp;
+    readonly Action<string> fLogSql;
 
     static readonly JsonSerializerOptions fJsonOptions = Json.CreateJsonOptions(Formatted: false);
     readonly SemaphoreSlim fRefreshGate = new(1, 1);
@@ -17,9 +18,10 @@ public sealed class WebApiClient
     /// <summary>
     /// Stores the HTTP client used to communicate with MiniCrm.WebApi.
     /// </summary>
-    public WebApiClient(HttpClient Http)
+    public WebApiClient(HttpClient Http, Action<string> LogSql = null)
     {
         fHttp = Http;
+        fLogSql = LogSql;
     }
 
     // ● private
@@ -239,7 +241,7 @@ public sealed class WebApiClient
     /// </summary>
     public async Task<JsonObject> ExecuteAsync(RemoteRequest Request, CancellationToken Cancellation = default)
     {
-        Request["IncludeSqlLog"] = IncludeSqlLog;
+        Request["IncludeSqlLog"] ??= IncludeSqlLog;
         string AccessToken = await GetAccessTokenAsync(Cancellation);
         using (HttpRequestMessage Message = new(HttpMethod.Post, "api/operations"))
         {
@@ -254,7 +256,7 @@ public sealed class WebApiClient
                 {
                     foreach (JsonNode Statement in Statements)
                     {
-                        LogBox.AppendLine(Statement.GetValue<string>());
+                        fLogSql?.Invoke(Statement.GetValue<string>());
                     }
                 }
                 return Result;

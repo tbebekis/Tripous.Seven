@@ -10,5 +10,10 @@
                TextWrapping="Wrap" Classes="StartupTitle" />
     <TextBlock x:Name="lblStatus" Text="Waiting to connect to the Mini CRM API…"
                TextAlignment="Center" TextWrapping="Wrap" Classes="StartupMessage" />
+    <StackPanel x:Name="pnlConnectionActions" Orientation="Horizontal" HorizontalAlignment="Center"
+                Spacing="8" IsVisible="False">
+      <Button x:Name="btnTryAgain" Content="Try Again" MinWidth="100" />
+      <Button x:Name="btnExit" Content="Exit" MinWidth="100" />
+    </StackPanel>
   </StackPanel>
 </Window>

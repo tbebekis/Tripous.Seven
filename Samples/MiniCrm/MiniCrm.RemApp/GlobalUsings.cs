@@ -14,3 +14,5 @@ global using Tripous.RemoteOps;
 global using System.Data;
 
 global using MiniCrm.Desktop;
+
+global using MiniCrm.RemClient;

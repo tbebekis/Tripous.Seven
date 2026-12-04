@@ -12,7 +12,8 @@ trusted by the machine running the client.
 
 Open `Tripous.Seven.slnx` and select the shared **MiniCrm Remote** compound
 configuration. It starts the API on `https://localhost:7443` and the desktop
-client waits up to one minute for the API startup probe before showing first-run setup or login.
+client waits up to ten seconds on each connection attempt before showing first-run setup or login.
+If the API is unavailable, the startup window offers **Try Again** and **Exit**.
 While waiting, the RemApp displays a connection status at the top of its window.
 On first setup, the API profile suggests `MiniCrm.WebApi/bin/mini-crm-rider.db3`,
 the SQLite file used by **MiniCrm.App (Shared Database)**, and installs the demo

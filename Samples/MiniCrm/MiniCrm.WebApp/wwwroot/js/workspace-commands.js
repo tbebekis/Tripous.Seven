@@ -11,7 +11,7 @@ app.AppendWorkspaceSql = function (XHR) {
     }
 
     const Response = XHR.responseType === "json" ? XHR.response : JSON.parse(XHR.responseText);
-    for (const Statement of Response?.SqlStatements || []) {
+    for (const Statement of Response?.SqlStatements || Response?.Packet?.SqlStatements || []) {
         tp.LogBox.AppendLine(Statement);
     }
 };

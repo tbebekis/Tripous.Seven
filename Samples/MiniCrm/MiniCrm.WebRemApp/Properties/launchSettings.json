@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "MiniCrm.WebRemApp": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "applicationUrl": "https://localhost:7452;http://localhost:7453",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}

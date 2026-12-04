@@ -1,13 +1,8 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="MiniCrm.WebApi" type="DotNetProject" factoryName=".NET Project">
-    <option name="PROJECT_PATH" value="$PROJECT_DIR$/Samples/MiniCrm/MiniCrm.WebApi/MiniCrm.WebApi.csproj" />
-    <option name="PROJECT_TFM" value="net10.0" />
-    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/Samples/MiniCrm/MiniCrm.WebApi" />
-    <envs>
-      <env name="ASPNETCORE_ENVIRONMENT" value="Development" />
-      <env name="ASPNETCORE_URLS" value="https://localhost:7443" />
-      <env name="MiniCrm__LoadSampleData" value="true" />
-    </envs>
+  <configuration default="false" name="MiniCrm.WebApi" type="LaunchSettings" factoryName=".NET Launch Settings Profile">
+    <option name="LAUNCH_PROFILE_PROJECT_FILE_PATH" value="$PROJECT_DIR$/Samples/MiniCrm/MiniCrm.WebApi/MiniCrm.WebApi.csproj" />
+    <option name="LAUNCH_PROFILE_TFM" value="net10.0" />
+    <option name="LAUNCH_PROFILE_NAME" value="MiniCrm.WebApi" />
     <method v="2">
       <option name="Build" enabled="true" />
     </method>

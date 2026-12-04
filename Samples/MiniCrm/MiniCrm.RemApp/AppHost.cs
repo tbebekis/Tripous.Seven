@@ -22,6 +22,47 @@ static internal class AppHost
 
     // ● private
     /// <summary>
+    /// Waits briefly for the API and leaves the startup window open if a connection fails.
+    /// </summary>
+    static async Task<StartupInfo> ConnectAsync(StartupMainWindow Owner, CancellationToken Cancellation)
+    {
+        while (!Cancellation.IsCancellationRequested)
+        {
+            Owner.SetStatus("Waiting to connect to the Mini CRM API…");
+            using (CancellationTokenSource Attempt = CancellationTokenSource.CreateLinkedTokenSource(Cancellation))
+            {
+                Attempt.CancelAfter(TimeSpan.FromSeconds(10));
+                try
+                {
+                    await Api.WaitUntilReadyAsync(TimeSpan.FromSeconds(10), Attempt.Token);
+                    StartupInfo Info = await Api.GetStartupInfo(false, Attempt.Token);
+                    Owner.SetStatus("Connected to the Mini CRM API.");
+                    return Info;
+                }
+                catch (OperationCanceledException) when (Cancellation.IsCancellationRequested)
+                {
+                    return null;
+                }
+                catch (Exception Error) when (Error is HttpRequestException or TimeoutException or OperationCanceledException
+                    or JsonException or InvalidOperationException)
+                {
+                    Owner.SetStatus("Could not connect to the Mini CRM API. Start the API and try again.");
+                }
+            }
+
+            try
+            {
+                await Owner.WaitForRetryAsync(Cancellation);
+            }
+            catch (OperationCanceledException) when (Cancellation.IsCancellationRequested)
+            {
+                return null;
+            }
+        }
+
+        return null;
+    }
+    /// <summary>
     /// Prompts for credentials and signs in to the configured HTTPS endpoint.
     /// </summary>
     static async Task SignInAsync(IClassicDesktopStyleApplicationLifetime Desktop, StartupMainWindow Owner, CancellationToken Cancellation)
@@ -37,48 +78,10 @@ static internal class AppHost
 
         HttpClientHandler Handler = new() { AllowAutoRedirect = false };
         fHttp = new HttpClient(Handler) { BaseAddress = new Uri(ApiAddress.AbsoluteUri.TrimEnd('/') + "/") };
-        Api = new WebApiClient(fHttp);
-        Owner.Title = "Mini CRM — Waiting for API";
-        try
+        Api = new WebApiClient(fHttp, Statement => LogBox.AppendLine(Statement));
+        StartupInfo Info = await ConnectAsync(Owner, Cancellation);
+        if (Info == null || Cancellation.IsCancellationRequested)
         {
-            await Api.WaitUntilReadyAsync(TimeSpan.FromMinutes(1), Cancellation);
-        }
-        catch (OperationCanceledException) when (Cancellation.IsCancellationRequested)
-        {
-            return;
-        }
-        catch (Exception Error) when (Error is HttpRequestException or TimeoutException)
-        {
-            if (!Cancellation.IsCancellationRequested)
-            {
-                Owner.SetStatus("Could not connect to the Mini CRM API.");
-                await MessageBox.Error(Error.Message, Owner);
-                Owner.Close();
-            }
-
-            return;
-        }
-
-        if (Cancellation.IsCancellationRequested)
-        {
-            return;
-        }
-
-        Owner.Title = "Mini CRM";
-        Owner.SetStatus("Connected to the Mini CRM API.");
-        StartupInfo Info;
-        try
-        {
-            Info = await Api.GetStartupInfo(false, Cancellation);
-        }
-        catch (OperationCanceledException) when (Cancellation.IsCancellationRequested)
-        {
-            return;
-        }
-        catch (Exception Error) when (Error is HttpRequestException or OperationCanceledException or JsonException or InvalidOperationException)
-        {
-            await MessageBox.Error("Could not load startup information from the Mini CRM API.", Owner);
-            Owner.Close();
             return;
         }
 
