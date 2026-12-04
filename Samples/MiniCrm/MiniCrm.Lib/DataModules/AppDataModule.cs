@@ -1,9 +1,10 @@
 namespace MiniCrm.Lib;
 
 /// <summary>
-/// Data module for Mini CRM records.
+/// Shared <see cref="DataModule"/> implementation that applies
+/// application-specific defaults to new records.
 /// </summary>
-public class MiniCrmDataModule : DataModule
+public class AppDataModule : DataModule
 {
     // ● protected
     /// <summary>

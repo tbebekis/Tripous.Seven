@@ -1,9 +1,9 @@
 namespace MiniCrm.Lib;
 
 /// <summary>
-/// Loads and saves the settings shared by the MiniCrm desktop clients.
+/// Loads and saves the settings shared by the desktop and web clients.
 /// </summary>
-static public class MiniCrmSettings
+static public class AppSettings
 {
     // ● constants
     /// <summary>

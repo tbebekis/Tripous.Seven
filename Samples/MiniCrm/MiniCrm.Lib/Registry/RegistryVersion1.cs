@@ -48,7 +48,7 @@ public partial class RegistryVersion1 : RegistryVersion
                          order by
                              Name
 ";
-        ModuleDef Module = DataRegistry.AddModule("Customer", TitleKey: "Customers", ClassName: typeof(MiniCrmDataModule).FullName, ListSelectSql: SqlText, IsSingleSelect: true);
+        ModuleDef Module = DataRegistry.AddModule("Customer", TitleKey: "Customers", ClassName: typeof(AppDataModule).FullName, ListSelectSql: SqlText, IsSingleSelect: true);
         Module.FactBoxes.Add(new ItemFactBoxDef
         {
             Name = "Structure",
@@ -126,7 +126,7 @@ public partial class RegistryVersion1 : RegistryVersion
                              Contact.LastName,
                              Contact.FirstName
 ";
-        ModuleDef Module = DataRegistry.AddModule("Contact", TitleKey: "Contacts", ClassName: typeof(MiniCrmDataModule).FullName, ListSelectSql: SqlText, IsSingleSelect: true);
+        ModuleDef Module = DataRegistry.AddModule("Contact", TitleKey: "Contacts", ClassName: typeof(AppDataModule).FullName, ListSelectSql: SqlText, IsSingleSelect: true);
         TableDef Table = Module.Table;
         Table.Name = "Contact";
         Table.AddId();
@@ -175,7 +175,7 @@ public partial class RegistryVersion1 : RegistryVersion
                              Activity.ActivityDate desc,
                              Activity.Subject
 ";
-        ModuleDef Module = DataRegistry.AddModule("Activity", TitleKey: "Activities", ClassName: typeof(MiniCrmDataModule).FullName, ListSelectSql: SqlText, IsSingleSelect: true);
+        ModuleDef Module = DataRegistry.AddModule("Activity", TitleKey: "Activities", ClassName: typeof(AppDataModule).FullName, ListSelectSql: SqlText, IsSingleSelect: true);
         TableDef Table = Module.Table;
         Table.Name = "Activity";
         Table.AddId();

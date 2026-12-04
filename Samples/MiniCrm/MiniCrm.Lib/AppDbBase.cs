@@ -1,7 +1,8 @@
 namespace MiniCrm.Lib;
 
 /// <summary>
-/// Prepares a MiniCrm database and publishes its connection and account service together.
+/// Prepares the application database and provides its connection
+/// and the associated <see cref="AppUserAccounts"/> instance.
 /// </summary>
 public abstract class AppDbBase
 {

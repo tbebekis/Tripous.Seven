@@ -1,27 +1,27 @@
-.crm-connection-info-window .tp-WindowCaption {
+.app-connection-info-window .tp-WindowCaption {
     padding-inline: .8rem;
-    border-color: var(--crm-border);
-    background-color: var(--crm-surface);
+    border-color: var(--app-border);
+    background-color: var(--app-surface);
 }
 
-.crm-connection-info-window .tp-WindowContentContainer {
+.app-connection-info-window .tp-WindowContentContainer {
     display: flex;
 }
 
-.crm-connection-info-window .tp-WindowContentContainer > div {
+.app-connection-info-window .tp-WindowContentContainer > div {
     display: flex;
     flex: 1;
     min-width: 0;
 }
 
-.crm-connection-info {
+.app-connection-info {
     display: flex;
     flex: 1;
     flex-direction: column;
     min-width: 0;
 }
 
-.crm-connection-info fieldset {
+.app-connection-info fieldset {
     display: grid;
     grid-template-columns: minmax(0, 10.5rem) minmax(0, 1fr);
     align-items: center;
@@ -29,62 +29,62 @@
     min-width: 0;
     margin: .8rem 1rem;
     padding: .65rem .8rem .8rem;
-    border: 1px solid var(--crm-border);
+    border: 1px solid var(--app-border);
     border-radius: .25rem;
 }
 
-.crm-connection-info legend {
+.app-connection-info legend {
     padding-inline: .35rem;
 }
 
-.crm-connection-info :is(input, button) {
+.app-connection-info :is(input, button) {
     min-height: 1.85rem;
-    border: 1px solid var(--crm-border);
+    border: 1px solid var(--app-border);
     border-radius: .2rem;
     color: inherit;
-    background-color: var(--crm-form);
+    background-color: var(--app-form);
 }
 
-.crm-connection-info input {
+.app-connection-info input {
     width: 100%;
     min-width: 0;
     padding-inline: .5rem;
-    background-color: var(--crm-window);
+    background-color: var(--app-window);
 }
 
-.crm-connection-info [role="status"] {
+.app-connection-info [role="status"] {
     margin: 0 1rem .5rem;
 }
 
-.crm-connection-info [role="status"]:empty {
+.app-connection-info [role="status"]:empty {
     display: none;
 }
 
-.crm-connection-info footer {
+.app-connection-info footer {
     display: flex;
     justify-content: flex-end;
     gap: .5rem;
     margin-top: auto;
     padding: .6rem 1rem;
-    border-top: 1px solid var(--crm-border);
-    background-color: var(--crm-surface);
+    border-top: 1px solid var(--app-border);
+    background-color: var(--app-surface);
 }
 
-.crm-connection-info footer button {
+.app-connection-info footer button {
     min-width: 5rem;
 }
 
-.crm-connection-info footer button:disabled {
+.app-connection-info footer button:disabled {
     opacity: .5;
 }
 
-.crm-connection-info [data-close]:hover,
-.crm-connection-info [data-close]:focus-visible {
-    background-color: var(--crm-hover);
+.app-connection-info [data-close]:hover,
+.app-connection-info [data-close]:focus-visible {
+    background-color: var(--app-hover);
 }
 
 @media (max-width: 420px) {
-    .crm-connection-info fieldset {
+    .app-connection-info fieldset {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     }
 }

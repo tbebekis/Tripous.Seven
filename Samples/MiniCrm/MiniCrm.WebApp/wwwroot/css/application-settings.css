@@ -1,24 +1,24 @@
-.crm-settings-window {
+.app-settings-window {
     max-width: 100vw;
     max-height: 100dvh;
 }
 
-.crm-settings-window .tp-WindowCaption {
-    border-color: var(--crm-border);
-    background-color: var(--crm-surface);
+.app-settings-window .tp-WindowCaption {
+    border-color: var(--app-border);
+    background-color: var(--app-surface);
 }
 
-.crm-settings-window .tp-WindowContentContainer {
+.app-settings-window .tp-WindowContentContainer {
     overflow: hidden;
 }
 
-.crm-settings-window .tp-WindowContentContainer > div {
+.app-settings-window .tp-WindowContentContainer > div {
     display: flex;
     width: 100%;
     min-height: 0;
 }
 
-.crm-settings-form {
+.app-settings-form {
     display: flex;
     flex: 1;
     flex-direction: column;
@@ -26,7 +26,7 @@
     min-height: 0;
 }
 
-.crm-settings-form fieldset {
+.app-settings-form fieldset {
     display: flex;
     flex: 1;
     flex-direction: column;
@@ -37,7 +37,7 @@
     border: 0;
 }
 
-.crm-settings-scope {
+.app-settings-scope {
     display: flex;
     align-items: center;
     gap: .6rem;
@@ -70,37 +70,37 @@
     justify-self: start;
 }
 
-.crm-settings-form :is(select, button, input:not([type="checkbox"])) {
+.app-settings-form :is(select, button, input:not([type="checkbox"])) {
     min-height: 1.8rem;
     border: var(--Border);
-    background-color: var(--crm-form);
+    background-color: var(--app-form);
     color: inherit;
 }
 
-.crm-settings-form footer {
+.app-settings-form footer {
     display: flex;
     align-items: center;
     justify-content: flex-end;
     gap: .5rem;
     padding: .45rem .8rem;
     border-top: var(--Border);
-    background-color: var(--crm-surface);
+    background-color: var(--app-surface);
 }
 
 #ApplicationSettingsMessage {
     margin: 0 auto 0 0;
 }
 
-.crm-settings-form footer button {
+.app-settings-form footer button {
     min-width: 5.625rem;
 }
 
-.crm-settings-window .tp-WindowCaptionButton:hover,
-.crm-settings-form button:not(:disabled):hover {
-    background-color: var(--crm-hover);
+.app-settings-window .tp-WindowCaptionButton:hover,
+.app-settings-form button:not(:disabled):hover {
+    background-color: var(--app-hover);
 }
 
-.crm-settings-window :focus-visible {
-    outline: 2px solid var(--crm-accent);
+.app-settings-window :focus-visible {
+    outline: 2px solid var(--app-accent);
     outline-offset: -2px;
 }

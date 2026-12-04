@@ -12,7 +12,7 @@ app.AppSettingsDialog = class extends tp.WebForm {
         Dialog.Args.Height = Math.min(640, document.documentElement.clientHeight - 24);
         Dialog.Args.ResizeEdges = tp.Edge.All;
         Dialog.Args.DefaultDialogResult = tp.DialogResult.None;
-        tp.AddClass(Dialog.Handle, "crm-settings-window");
+        tp.AddClass(Dialog.Handle, "app-settings-window");
     }
     /**
      * Binds the rendered controls and loads settings for the available scopes.

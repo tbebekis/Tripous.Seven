@@ -1,9 +1,9 @@
 namespace MiniCrm.Lib;
 
 /// <summary>
-/// Revokes MiniCrm Web API user sessions and removes expired or revoked sessions from the database.
+/// Revokes Web API user sessions and removes expired or revoked sessions from the database.
 /// </summary>
-public sealed class CrmUserSessions
+public sealed class WebApiUserSessions
 {
     // ● private fields
     readonly DbConnectionInfo fConnection;
@@ -14,7 +14,7 @@ public sealed class CrmUserSessions
     /// <summary>
     /// Stores the connection and creates the SQL store for session operations.
     /// </summary>
-    public CrmUserSessions(DbConnectionInfo Connection)
+    public WebApiUserSessions(DbConnectionInfo Connection)
     {
         fConnection = Connection;
         fStore = new(Connection);

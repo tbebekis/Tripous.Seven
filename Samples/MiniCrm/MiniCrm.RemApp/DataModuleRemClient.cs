@@ -6,7 +6,7 @@ namespace MiniCrm.RemApp;
 public sealed class DataModuleRemClient
 {
     // ● private fields
-    readonly MiniCrmApiClient fApi;
+    readonly WebApiClient fApi;
     readonly string fModuleName;
     readonly IRegistryItemFinder fRegistryFinder;
 
@@ -14,7 +14,7 @@ public sealed class DataModuleRemClient
     /// <summary>
     /// Stores the API client, module name and registry used by this remote module.
     /// </summary>
-    public DataModuleRemClient(MiniCrmApiClient Api, string ModuleName, IRegistryItemFinder RegistryFinder)
+    public DataModuleRemClient(WebApiClient Api, string ModuleName, IRegistryItemFinder RegistryFinder)
     {
         fApi = Api;
         fModuleName = ModuleName;

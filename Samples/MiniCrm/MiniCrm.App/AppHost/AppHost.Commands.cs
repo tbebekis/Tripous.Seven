@@ -28,7 +28,7 @@ static public partial class AppHost
         {
             DbConnectionInfo Connection = Db.GetDefaultConnectionInfo();
             AppUserAccounts Accounts = new(Connection);
-            CrmUserSessions Sessions = new(Connection);
+            WebApiUserSessions Sessions = new(Connection);
             string CurrentPassword = Dialog.CurrentPassword;
             string NewPassword = Dialog.NewPassword;
             await Task.Run(() =>
@@ -47,10 +47,10 @@ static public partial class AppHost
     /// </summary>
     static async Task ShowApplicationSettingsAsync(UserContext Context)
     {
-        string Text = MiniCrmSettings.LoadJson(Context, IncludeLocalSettings: true);
+        string Text = AppSettings.LoadJson(Context, IncludeLocalSettings: true);
         await ConfigDialog.ShowJsonModal(Text, Changes =>
         {
-            MiniCrmSettings.SaveJson(Changes, Context, IncludeLocalSettings: true);
+            AppSettings.SaveJson(Changes, Context, IncludeLocalSettings: true);
             MainWindow.SetThemeSelection(Ui.GetConfiguredTheme(Context));
             return Task.CompletedTask;
         }, MainWindow);

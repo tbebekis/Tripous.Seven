@@ -209,9 +209,9 @@ public sealed class HomeController : Controller
     public IActionResult Workspace()
     {
         UserContext Context = HttpContext.RequestServices.GetRequiredService<WebSession>().UserContext;
-        string Theme = Config.GetValue(MiniCrmSettings.Theme, Context);
-        ViewData["Theme"] = MiniCrmSettings.Themes.FirstOrDefault(Item => Item.IsSameText(Theme)) ?? "Dark";
-        ViewData["AutoOpenCustomers"] = bool.TryParse(Config.GetValue(MiniCrmSettings.AutoOpenCustomers, Context), out bool AutoOpen) && AutoOpen;
+        string Theme = Config.GetValue(AppSettings.Theme, Context);
+        ViewData["Theme"] = AppSettings.Themes.FirstOrDefault(Item => Item.IsSameText(Theme)) ?? "Dark";
+        ViewData["AutoOpenCustomers"] = bool.TryParse(Config.GetValue(AppSettings.AutoOpenCustomers, Context), out bool AutoOpen) && AutoOpen;
         ViewData["ApplicationVersion"] = typeof(AppHost).Assembly.GetName().Version.ToString(2);
         DbConnectionInfo Connection = Database.GetReadyConnection();
         ViewData["ConnectionDisplay"] = Connection == null ? null : $"{Connection.Name} · {Connection.DbServerType}";

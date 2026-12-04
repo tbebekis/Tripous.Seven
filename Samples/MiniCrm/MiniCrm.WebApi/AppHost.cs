@@ -31,7 +31,7 @@ static internal class AppHost
     static void ConfigureServices(WebApplicationBuilder Builder)
     {
         RegisterOperations();
-        MiniCrmSettings.RegisterDesktopPreferences();
+        AppSettings.RegisterDesktopPreferences();
         AppDb Database = new(Builder.Configuration, Builder.Environment);
         Database.Initialize();
         Builder.Services.AddSingleton(Database);

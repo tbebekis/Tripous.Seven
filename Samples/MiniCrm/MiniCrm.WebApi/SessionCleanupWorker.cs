@@ -36,7 +36,7 @@ internal sealed class SessionCleanupWorker : BackgroundService
                     continue;
                 }
 
-                CrmUserSessions Sessions = new(Connection);
+                WebApiUserSessions Sessions = new(Connection);
                 try
                 {
                     DateTime UtcNow = DateTime.UtcNow;

@@ -15,7 +15,7 @@ static public partial class AppHost
     /// </summary>
     static void RegisterDesktopSettings()
     {
-        MiniCrmSettings.RegisterDesktopPreferences();
+        AppSettings.RegisterDesktopPreferences();
 #if DEBUG
         // Startup reads this setting before sign-in. Only administrators can edit System settings.
         ConfigPropertyDef Property = DataRegistry.AddConfigProperty("UseUsers");
@@ -325,7 +325,7 @@ static public partial class AppHost
             AppHost.SideBarHandler = SideBarHandler;
             AppHost.ContentHandler = ContentHandler;
             ShowSideBarPages();
-            if (Convert.ToBoolean(Config.GetValue(MiniCrmSettings.AutoOpenCustomers, fCommandContext), CultureInfo.InvariantCulture))
+            if (Convert.ToBoolean(Config.GetValue(AppSettings.AutoOpenCustomers, fCommandContext), CultureInfo.InvariantCulture))
                 ShowForm(fCommands.Get("Customer"), fCommandContext);
         }
     }

@@ -15,7 +15,7 @@ app.ConnectionInfoDialog = class extends tp.WebForm {
     /** Loads the connection metadata supplied by the server. */
     async LoadDataAsync() {
         const Dialog = this.ParentControl;
-        Dialog.Handle.classList.add("crm-connection-info-window");
+        Dialog.Handle.classList.add("app-connection-info-window");
         Dialog.Handle.setAttribute("role", "dialog");
         Dialog.Handle.setAttribute("aria-modal", "true");
         Dialog.Handle.setAttribute("aria-labelledby", Dialog.Header.id);

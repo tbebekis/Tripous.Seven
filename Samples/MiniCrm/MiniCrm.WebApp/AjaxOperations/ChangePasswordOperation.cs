@@ -21,7 +21,7 @@ public sealed class ChangePasswordOperation : AjaxOperation
         {
             DbConnectionInfo Connection = Db.GetDefaultConnectionInfo();
             AppUserAccounts Accounts = new(Connection);
-            CrmUserSessions Sessions = new(Connection);
+            WebApiUserSessions Sessions = new(Connection);
             Accounts.ChangePassword(Context.UserContext, CurrentPassword, NewPassword, Sessions.RevokeForUser);
             return Task.FromResult(new RemoteResponse());
         }

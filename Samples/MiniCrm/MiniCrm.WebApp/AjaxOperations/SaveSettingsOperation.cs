@@ -16,7 +16,7 @@ public sealed class SaveSettingsOperation : AjaxOperation
 
         try
         {
-            MiniCrmSettings.SaveJson(Changes.GetRawText(), Context.UserContext);
+            AppSettings.SaveJson(Changes.GetRawText(), Context.UserContext);
             return Task.FromResult(new RemoteResponse());
         }
         catch (Exception Error) when (Error is UnauthorizedAccessException or ArgumentException or JsonException)

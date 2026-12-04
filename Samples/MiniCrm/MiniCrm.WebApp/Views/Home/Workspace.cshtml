@@ -4,41 +4,41 @@
     ViewData["Title"] = "Mini CRM";
 }
 
-<main id="Workspace" class="crm-workspace" data-operations-url="@Url.Action("Execute", "Ajax")" data-can-show-data-fact-box="@((Model.IsAdmin || Model.IsGod) ? "true" : "false")" data-auto-open-customers="@((bool)ViewData["AutoOpenCustomers"] ? "true" : "false")" data-log-sql="@((bool)ViewData["LogSql"] ? "true" : "false")" data-icons-url="@Url.Content("~/images/toolbar/")">
-    <header class="crm-workspace-header">
+<main id="Workspace" class="app-workspace" data-operations-url="@Url.Action("Execute", "Ajax")" data-can-show-data-fact-box="@((Model.IsAdmin || Model.IsGod) ? "true" : "false")" data-auto-open-customers="@((bool)ViewData["AutoOpenCustomers"] ? "true" : "false")" data-log-sql="@((bool)ViewData["LogSql"] ? "true" : "false")" data-icons-url="@Url.Content("~/images/toolbar/")">
+    <header class="app-workspace-header">
         <strong>Mini CRM</strong>
     </header>
-    <div id="ApplicationToolBar" class="crm-workspace-toolbar" role="toolbar" aria-label="Application toolbar"></div>
+    <div id="ApplicationToolBar" class="app-workspace-toolbar" role="toolbar" aria-label="Application toolbar"></div>
     <template id="ThemeSelector">
         <select id="WorkspaceTheme" aria-label="Theme" title="Theme">
-            @foreach (string Theme in MiniCrm.Lib.MiniCrmSettings.Themes)
+            @foreach (string Theme in MiniCrm.Lib.AppSettings.Themes)
             {
                 <option selected="@(Theme.Equals(ViewData["Theme"]))" value="@Theme">@Theme</option>
             }
         </select>
     </template>
     <form id="LogoutForm" asp-action="Logout" method="post" hidden></form>
-    <div class="crm-workspace-body">
-        <aside id="CommandsSidebar" class="crm-command-sidebar" aria-labelledby="CommandsTitle">
+    <div class="app-workspace-body">
+        <aside id="CommandsSidebar" class="app-command-sidebar" aria-labelledby="CommandsTitle">
             <h1 id="CommandsTitle">Commands</h1>
             <nav aria-label="Application commands">
-                <div id="CommandTreeToolBar" class="crm-command-tree-toolbar" role="toolbar" aria-label="Command tree toolbar"></div>
+                <div id="CommandTreeToolBar" class="app-command-tree-toolbar" role="toolbar" aria-label="Command tree toolbar"></div>
                 <div id="WorkspaceCommands"></div>
             </nav>
         </aside>
-        <div id="CommandsSplitter" class="crm-workspace-splitter"></div>
-        <section class="crm-workspace-content" aria-label="Open forms">
+        <div id="CommandsSplitter" class="app-workspace-splitter"></div>
+        <section class="app-workspace-content" aria-label="Open forms">
             <div id="WorkspaceTabs"></div>
-            <div id="LogSplitter" class="crm-workspace-splitter"></div>
+            <div id="LogSplitter" class="app-workspace-splitter"></div>
             <textarea id="WorkspaceLog" aria-label="Application log" readonly></textarea>
         </section>
     </div>
-    <footer id="WorkspaceStatus" class="crm-workspace-status"
+    <footer id="WorkspaceStatus" class="app-workspace-status"
             data-application="Mini CRM v@(ViewData["ApplicationVersion"])"
             data-connection="@(ViewData["ConnectionDisplay"])" data-user="@Model.UserName"
             data-role-name="@Model.UserLevel" data-language="@Model.CultureCode"></footer>
     <template id="CreateUserFormTemplate">
-        <form id="CreateUserForm" class="crm-create-user-form" method="post">
+        <form id="CreateUserForm" class="app-create-user-form" method="post">
             <h3>Create User</h3>
             <p>Create an active account with the User role.</p>
             <fieldset>

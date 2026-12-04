@@ -10,7 +10,7 @@ internal sealed class LoadSettingsOperation : RemoteOperation
     public override RemoteResponse Execute(RemoteRequest Request)
     {
         RemoteResponse Result = new();
-        Result["Settings"] = JsonSerializer.Deserialize<JsonElement>(MiniCrmSettings.LoadJson(UserContext));
+        Result["Settings"] = JsonSerializer.Deserialize<JsonElement>(AppSettings.LoadJson(UserContext));
         return Result;
     }
 }
@@ -31,7 +31,7 @@ internal sealed class SaveSettingsOperation : RemoteOperation
 
         try
         {
-            MiniCrmSettings.SaveJson(Changes.GetRawText(), UserContext);
+            AppSettings.SaveJson(Changes.GetRawText(), UserContext);
             return new RemoteResponse();
         }
         catch (Exception Error) when (Error is UnauthorizedAccessException or ArgumentException or JsonException)

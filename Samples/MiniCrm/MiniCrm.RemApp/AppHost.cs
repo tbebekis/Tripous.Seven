@@ -37,7 +37,7 @@ static internal class AppHost
 
         HttpClientHandler Handler = new() { AllowAutoRedirect = false };
         fHttp = new HttpClient(Handler) { BaseAddress = new Uri(ApiAddress.AbsoluteUri.TrimEnd('/') + "/") };
-        Api = new MiniCrmApiClient(fHttp);
+        Api = new WebApiClient(fHttp);
         Owner.Title = "Mini CRM — Waiting for API";
         try
         {
@@ -859,5 +859,5 @@ static internal class AppHost
     /// <summary>
     /// Gets the API client for the desktop session.
     /// </summary>
-    static public MiniCrmApiClient Api { get; private set; }
+    static public WebApiClient Api { get; private set; }
 }

@@ -10,12 +10,12 @@ public sealed class SaveTheme : AjaxOperation
     public override Task<RemoteResponse> ExecuteAsync(RemoteRequest Request, AjaxOperationContext Context)
     {
         string Theme = GetStringParam(Request, "Theme");
-        if (!MiniCrmSettings.Themes.Contains(Theme))
+        if (!AppSettings.Themes.Contains(Theme))
         {
             return Task.FromResult(new RemoteResponse { IsSuccess = false, ErrorText = "Invalid theme." });
         }
 
-        Config.SetValue(MiniCrmSettings.Theme, Theme, ConfigScope.User, Context.UserContext);
+        Config.SetValue(AppSettings.Theme, Theme, ConfigScope.User, Context.UserContext);
         return Task.FromResult(new RemoteResponse());
     }
 }

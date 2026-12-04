@@ -9,7 +9,7 @@ app.ChangePasswordDialog = class extends tp.WebForm {
         Dialog.Args.Width = Math.min(420, document.documentElement.clientWidth - 24);
         Dialog.Args.Height = Math.min(340, document.documentElement.clientHeight - 24);
         Dialog.Args.ResizeEdges = tp.Edge.None;
-        Dialog.Handle.classList.add("crm-password-window");
+        Dialog.Handle.classList.add("app-password-window");
     }
 
     /** Binds the password fields and the submit and cancel buttons. */

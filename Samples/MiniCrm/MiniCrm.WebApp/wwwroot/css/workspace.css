@@ -1,20 +1,20 @@
-/* MiniCrm desktop palettes mapped to the TripousJS control variables. */
+/* palettes mapped to the TripousJS control variables. */
 body[data-theme] {
     color-scheme: light;
-    --BackColor: var(--crm-form);
-    --BackColor1: var(--crm-window);
-    --BackColor2: var(--crm-surface);
-    --BackColor3: var(--crm-hover);
-    --FontColor: var(--crm-text);
-    --FontColor2: var(--crm-text);
-    --BorderColor: var(--crm-border);
-    --FocusBorderColor: var(--crm-accent);
-    --HoverColor: var(--crm-hover);
-    --FocusColor: var(--crm-accent);
-    --SelectedColor: var(--crm-selection);
-    --SelectedListItemColor: var(--crm-selection);
-    --DisabledColor: var(--crm-log-text);
-    color: var(--crm-text);
+    --BackColor: var(--app-form);
+    --BackColor1: var(--app-window);
+    --BackColor2: var(--app-surface);
+    --BackColor3: var(--app-hover);
+    --FontColor: var(--app-text);
+    --FontColor2: var(--app-text);
+    --BorderColor: var(--app-border);
+    --FocusBorderColor: var(--app-accent);
+    --HoverColor: var(--app-hover);
+    --FocusColor: var(--app-accent);
+    --SelectedColor: var(--app-selection);
+    --SelectedListItemColor: var(--app-selection);
+    --DisabledColor: var(--app-log-text);
+    color: var(--app-text);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -31,110 +31,110 @@ body[data-theme="Coffee"] {
 }
 
 body[data-theme] {
-    --crm-window: light-dark(#f0f0f0, #202020);
-    --crm-surface: light-dark(#f4f4f4, #2b2b2b);
-    --crm-form: light-dark(#fff, #242424);
-    --crm-hover: light-dark(#e2eff8, #393939);
-    --crm-accent: light-dark(#1681cb, #60cdff);
-    --crm-selection: light-dark(#cce5f8, #344d5c);
-    --crm-border: light-dark(#c8c8c8, #444);
-    --crm-grid-line: light-dark(#bec7d0, #525b66);
-    --crm-text: light-dark(#20262c, #f4f4f4);
-    --crm-log-text: light-dark(#202020, #c2c6cc);
+    --app-window: light-dark(#f0f0f0, #202020);
+    --app-surface: light-dark(#f4f4f4, #2b2b2b);
+    --app-form: light-dark(#fff, #242424);
+    --app-hover: light-dark(#e2eff8, #393939);
+    --app-accent: light-dark(#1681cb, #60cdff);
+    --app-selection: light-dark(#cce5f8, #344d5c);
+    --app-border: light-dark(#c8c8c8, #444);
+    --app-grid-line: light-dark(#bec7d0, #525b66);
+    --app-text: light-dark(#20262c, #f4f4f4);
+    --app-log-text: light-dark(#202020, #c2c6cc);
 }
 
 body[data-theme="Slate"] {
-    --crm-window: #1c2530;
-    --crm-surface: #283747;
-    --crm-form: #222f3d;
-    --crm-hover: #394e63;
-    --crm-accent: #9ac4f0;
-    --crm-accent-hover: #b8d6f5;
-    --crm-log-text: #b8c7d6;
-    --crm-selection: #365575;
-    --crm-border: var(--crm-hover);
-    --crm-grid-line: #526981;
+    --app-window: #1c2530;
+    --app-surface: #283747;
+    --app-form: #222f3d;
+    --app-hover: #394e63;
+    --app-accent: #9ac4f0;
+    --app-accent-hover: #b8d6f5;
+    --app-log-text: #b8c7d6;
+    --app-selection: #365575;
+    --app-border: var(--app-hover);
+    --app-grid-line: #526981;
 }
 
 body[data-theme="Forest"] {
-    --crm-window: #182620;
-    --crm-surface: #24392e;
-    --crm-form: #20332a;
-    --crm-hover: #365743;
-    --crm-accent: #91d3a5;
-    --crm-accent-hover: #b4e4c4;
-    --crm-log-text: #b9cdc0;
-    --crm-selection: #326149;
-    --crm-border: var(--crm-hover);
-    --crm-grid-line: #526c5d;
+    --app-window: #182620;
+    --app-surface: #24392e;
+    --app-form: #20332a;
+    --app-hover: #365743;
+    --app-accent: #91d3a5;
+    --app-accent-hover: #b4e4c4;
+    --app-log-text: #b9cdc0;
+    --app-selection: #326149;
+    --app-border: var(--app-hover);
+    --app-grid-line: #526c5d;
 }
 
 body[data-theme="Coffee"] {
-    --crm-window: #29211c;
-    --crm-surface: #3b2a21;
-    --crm-form: #322720;
-    --crm-hover: #65402d;
-    --crm-accent: #ffb477;
-    --crm-accent-hover: #ffcca2;
-    --crm-log-text: #d3c2b6;
-    --crm-selection: #8a502f;
-    --crm-border: var(--crm-hover);
-    --crm-grid-line: #805f4d;
+    --app-window: #29211c;
+    --app-surface: #3b2a21;
+    --app-form: #322720;
+    --app-hover: #65402d;
+    --app-accent: #ffb477;
+    --app-accent-hover: #ffcca2;
+    --app-log-text: #d3c2b6;
+    --app-selection: #8a502f;
+    --app-border: var(--app-hover);
+    --app-grid-line: #805f4d;
 }
 
-.crm-workspace {
+.app-workspace {
     display: grid;
     grid-template-rows: auto auto minmax(0, 1fr) auto;
     height: 100dvh;
-    background: var(--crm-window);
-    color: var(--crm-text);
+    background: var(--app-window);
+    color: var(--app-text);
     font-size: .95rem;
 }
 
-.crm-workspace-header,
-.crm-workspace-toolbar {
+.app-workspace-header,
+.app-workspace-toolbar {
     display: flex;
     align-items: center;
     gap: .3rem;
     padding: .3rem .6rem;
-    border-bottom: 1px solid var(--crm-border);
+    border-bottom: 1px solid var(--app-border);
 }
 
-.crm-workspace-body {
+.app-workspace-body {
     display: flex;
     min-height: 0;
 }
 
-.crm-command-sidebar {
+.app-command-sidebar {
     flex: 0 0 auto;
     width: clamp(8rem, 24vw, 18rem);
     min-width: 0;
     overflow: auto;
-    background: var(--crm-form);
+    background: var(--app-form);
 }
 
-.crm-command-sidebar h1 {
+.app-command-sidebar h1 {
     margin: 0;
     padding: .45rem .6rem;
-    border-bottom: 1px solid var(--crm-border);
-    background: var(--crm-surface);
+    border-bottom: 1px solid var(--app-border);
+    background: var(--app-surface);
     font-size: 1rem;
     font-weight: normal;
 }
 
-.crm-command-tree-toolbar {
+.app-command-tree-toolbar {
     gap: .15rem;
     padding: .2rem .35rem;
     border-bottom: var(--Border);
-    background-color: var(--crm-surface);
+    background-color: var(--app-surface);
 }
 
-.crm-command-tree-toolbar .tp-ToolButton {
+.app-command-tree-toolbar .tp-ToolButton {
     border-color: transparent;
 }
 
-.crm-command-tree-toolbar .tp-ToolButton:not(.tp-Disabled):hover {
-    background-color: var(--crm-hover);
+.app-command-tree-toolbar .tp-ToolButton:not(.tp-Disabled):hover {
+    background-color: var(--app-hover);
 }
 
 #WorkspaceCommands {
@@ -156,20 +156,20 @@ body[data-theme="Coffee"] {
 }
 
 #WorkspaceCommands .tp-Strip:hover {
-    background-color: var(--crm-hover);
+    background-color: var(--app-hover);
 }
 
 #WorkspaceCommands .tp-Focused > .tp-Strip > :last-child {
-    background-color: var(--crm-selection);
+    background-color: var(--app-selection);
 }
 
-.crm-workspace-content {
+.app-workspace-content {
     display: flex;
     flex-direction: column;
     flex: 1 1 0;
     min-width: 0;
     min-height: 0;
-    background: var(--crm-form);
+    background: var(--app-form);
 }
 
 #WorkspaceTabs {
@@ -185,19 +185,19 @@ body[data-theme="Coffee"] {
     width: 100%;
     padding: .5rem;
     border: 0;
-    background: var(--crm-window);
-    color: var(--crm-log-text);
+    background: var(--app-window);
+    color: var(--app-log-text);
     resize: none;
     font-family: monospace;
     user-select: text;
 }
 
-.crm-workspace-splitter.tp-Splitter {
+.app-workspace-splitter.tp-Splitter {
     flex: 0 0 auto;
-    background: var(--crm-border);
+    background: var(--app-border);
 }
 
-.crm-workspace-content:has(#WorkspaceLog[hidden]) #WorkspaceTabs {
+.app-workspace-content:has(#WorkspaceLog[hidden]) #WorkspaceTabs {
     flex: 1 1 0;
     min-height: 0 !important;
 }
@@ -206,39 +206,39 @@ body[data-theme="Coffee"] {
     display: none;
 }
 
-.crm-workspace-header {
+.app-workspace-header {
     justify-content: center;
 }
 
-.crm-workspace-status.tp-StatusBar {
+.app-workspace-status.tp-StatusBar {
     min-height: 28px;
-    background-color: var(--crm-surface);
-    border-color: var(--crm-border);
-    color: var(--crm-text);
+    background-color: var(--app-surface);
+    border-color: var(--app-border);
+    color: var(--app-text);
 }
 
-.crm-workspace-status .tp-StatusBarItem {
+.app-workspace-status .tp-StatusBarItem {
     padding: 6px .6rem;
-    border-color: var(--crm-border);
+    border-color: var(--app-border);
 }
 
-.crm-workspace :focus-visible {
-    outline: 2px solid var(--crm-accent);
+.app-workspace :focus-visible {
+    outline: 2px solid var(--app-accent);
     outline-offset: -2px;
 }
 
-.crm-workspace-toolbar,
-.crm-workspace-header {
-    background: var(--crm-surface);
+.app-workspace-toolbar,
+.app-workspace-header {
+    background: var(--app-surface);
 }
 
-.crm-workspace-toolbar .tp-ToolButton {
+.app-workspace-toolbar .tp-ToolButton {
     border-color: transparent;
     background-color: transparent;
 }
 
-.crm-workspace-toolbar .tp-ToolButton:not(.tp-Disabled):hover {
-    background-color: var(--crm-hover);
+.app-workspace-toolbar .tp-ToolButton:not(.tp-Disabled):hover {
+    background-color: var(--app-hover);
 }
 
 #WorkspaceTheme {
@@ -246,24 +246,24 @@ body[data-theme="Coffee"] {
     min-height: 2.2em;
     padding-inline: .5em;
     border: var(--Border);
-    background-color: var(--crm-form);
+    background-color: var(--app-form);
     color: inherit;
 }
 
 body[data-theme] :is(.tp-Window, .tp-Grid-InplaceEditor-CheckBox) {
-    background-color: var(--crm-form);
-    border-color: var(--crm-border);
+    background-color: var(--app-form);
+    border-color: var(--app-border);
 }
 
 body[data-theme] :is(.tp-StatusBar, .tp-CalendarBox .tp-HeaderRow th) {
-    background-color: var(--crm-surface);
-    border-color: var(--crm-border);
+    background-color: var(--app-surface);
+    border-color: var(--app-border);
     color: inherit;
 }
 
 body[data-theme] .tp-ControlBar .tp-ButtonEx:not(.tp-Disabled):hover {
-    background-color: var(--crm-hover);
-    border-color: var(--crm-border);
+    background-color: var(--app-hover);
+    border-color: var(--app-border);
 }
 
 body[data-theme] :is(
@@ -275,25 +275,25 @@ body[data-theme] :is(
 }
 
 body[data-theme] :is(.tp-Grid-Cell, input, textarea)::selection {
-    background-color: var(--crm-selection);
+    background-color: var(--app-selection);
 }
 
 #WorkspaceTheme:hover {
-    border-color: var(--crm-accent-hover, var(--crm-accent));
+    border-color: var(--app-accent-hover, var(--app-accent));
 }
 
-.crm-workspace .tp-Grid,
+.app-workspace .tp-Grid,
 .tp-WebDesk-LocatorForm .tp-Grid {
-    --Border: 1px solid var(--crm-grid-line);
+    --Border: 1px solid var(--app-grid-line);
 }
 
 body[data-theme] .tp-Grid :is(.tp-Columns, .tp-Summaries) {
-    background-color: var(--crm-surface);
+    background-color: var(--app-surface);
 }
 
 body[data-theme] .tp-Grid .tp-Grid-Row.tp-Focused,
 body[data-theme] .tp-TreeView .tp-Strip.tp-Focused {
-    background-color: var(--crm-selection);
+    background-color: var(--app-selection);
 }
 
 body[data-theme] .tp-ToolButton.tp-Disabled {
@@ -303,203 +303,203 @@ body[data-theme] .tp-ToolButton.tp-Disabled {
 }
 
 body[data-theme] .tp-WebDataForm-HomeMenu {
-    --BackColor: var(--crm-form);
-    --FontColor2: var(--crm-text);
-    --HoverColor: var(--crm-hover);
+    --BackColor: var(--app-form);
+    --FontColor2: var(--app-text);
+    --HoverColor: var(--app-hover);
 }
 
-.crm-workspace .tp-WebDataForm-ItemPage:not([hidden]) {
+.app-workspace .tp-WebDataForm-ItemPage:not([hidden]) {
     display: flex;
 }
 
-.crm-workspace .tp-WebDataForm-ItemPageMain {
+.app-workspace .tp-WebDataForm-ItemPageMain {
     flex: 1 1 0;
     min-width: 0;
 }
 
-.crm-factbox-splitter {
+.app-factbox-splitter {
     flex: 0 0 4px;
-    background-color: var(--crm-border);
+    background-color: var(--app-border);
     cursor: col-resize;
 }
 
-.crm-factbox-pane {
+.app-factbox-pane {
     max-width: 65%;
     overflow: auto;
     border-left: var(--Border);
-    background-color: var(--crm-form);
+    background-color: var(--app-form);
 }
 
-.crm-factbox-pane section {
+.app-factbox-pane section {
     padding: .5rem;
 }
 
-.crm-factbox-pane h2 {
+.app-factbox-pane h2 {
     margin: 0 0 .4rem;
     font-size: 1rem;
 }
 
-.crm-factbox-pane .tp-WebDataForm-FactBoxPage,
-.crm-factbox-pane .tp-WebDataForm-FactBoxAccordion > .tp-Expanded > .tp-WebDataForm-FactBoxTableBody {
+.app-factbox-pane .tp-WebDataForm-FactBoxPage,
+.app-factbox-pane .tp-WebDataForm-FactBoxAccordion > .tp-Expanded > .tp-WebDataForm-FactBoxTableBody {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
     column-gap: .5rem;
     row-gap: .3rem;
 }
 
-.crm-factbox-pane :is(.tp-WebDataForm-FactBoxPage, .tp-WebDataForm-FactBoxTableBody) > * {
+.app-factbox-pane :is(.tp-WebDataForm-FactBoxPage, .tp-WebDataForm-FactBoxTableBody) > * {
     grid-column: 1 / -1;
     min-width: 0;
 }
 
-.crm-factbox-pane .tp-WebDataForm-FactBoxKeyValue {
+.app-factbox-pane .tp-WebDataForm-FactBoxKeyValue {
     display: grid;
     grid-template-columns: subgrid;
     align-items: start;
 }
 
-.crm-factbox-pane .tp-WebDataForm-FactBoxKey {
+.app-factbox-pane .tp-WebDataForm-FactBoxKey {
     font-weight: 600;
 }
 
-.crm-factbox-pane .tp-WebDataForm-FactBoxKey::after {
+.app-factbox-pane .tp-WebDataForm-FactBoxKey::after {
     content: ":";
 }
 
-.crm-factbox-pane .tp-WebDataForm-FactBoxValue {
+.app-factbox-pane .tp-WebDataForm-FactBoxValue {
     overflow-wrap: anywhere;
 }
 
-.crm-factbox-pane .tp-WebDataForm-FactBoxTableBody {
+.app-factbox-pane .tp-WebDataForm-FactBoxTableBody {
     padding: .5rem;
 }
 
-.crm-factbox-pane .tp-WebDataForm-FactBoxAccordion > * > :first-child {
-    background-color: var(--crm-surface);
+.app-factbox-pane .tp-WebDataForm-FactBoxAccordion > * > :first-child {
+    background-color: var(--app-surface);
 }
 
-.crm-factbox-pane .tp-WebDataForm-FactBoxFieldWrap {
+.app-factbox-pane .tp-WebDataForm-FactBoxFieldWrap {
     overflow: auto;
 }
 
-.crm-factbox-pane .tp-WebDataForm-FactBoxFieldTable {
+.app-factbox-pane .tp-WebDataForm-FactBoxFieldTable {
     border-collapse: collapse;
 }
 
-.crm-factbox-pane .tp-WebDataForm-FactBoxFieldTable :is(th, td) {
+.app-factbox-pane .tp-WebDataForm-FactBoxFieldTable :is(th, td) {
     padding: 2px 4px;
-    border-right: 1px solid var(--crm-grid-line);
-    border-bottom: 1px solid var(--crm-grid-line);
+    border-right: 1px solid var(--app-grid-line);
+    border-bottom: 1px solid var(--app-grid-line);
     text-align: left;
     white-space: nowrap;
 }
 
-.crm-factbox-pane .tp-WebDataForm-FactBoxFieldTable .tp-Center {
+.app-factbox-pane .tp-WebDataForm-FactBoxFieldTable .tp-Center {
     text-align: center;
 }
 
 /* Avalonia-style captions and themed item editors. */
-.crm-workspace .tp-TabControl > .tp-TabBar {
+.app-workspace .tp-TabControl > .tp-TabBar {
     border-bottom: 0;
 }
 
-.crm-workspace .tp-TabControl > .tp-TabBar :is(.tp-ItemList, .tp-ToggleItemList) > * {
+.app-workspace .tp-TabControl > .tp-TabBar :is(.tp-ItemList, .tp-ToggleItemList) > * {
     min-height: 2.8rem;
     border: 0;
     background: transparent;
-    color: var(--crm-log-text);
+    color: var(--app-log-text);
     font-weight: 600;
 }
 
-.crm-workspace .tp-TabControl > .tp-TabBar :is(.tp-ItemList, .tp-ToggleItemList) > .tp-Selected {
-    color: var(--crm-text);
-    background: linear-gradient(var(--crm-accent), var(--crm-accent)) center bottom / calc(100% - 24px) 2px no-repeat;
+.app-workspace .tp-TabControl > .tp-TabBar :is(.tp-ItemList, .tp-ToggleItemList) > .tp-Selected {
+    color: var(--app-text);
+    background: linear-gradient(var(--app-accent), var(--app-accent)) center bottom / calc(100% - 24px) 2px no-repeat;
 }
 
-.crm-workspace .tp-WebDataForm-ItemPage,
-.crm-factbox-pane {
-    background-color: var(--crm-window);
+.app-workspace .tp-WebDataForm-ItemPage,
+.app-factbox-pane {
+    background-color: var(--app-window);
 }
 
-.crm-workspace .tp-WebDataForm-ToolBar {
-    background-color: var(--crm-surface);
+.app-workspace .tp-WebDataForm-ToolBar {
+    background-color: var(--app-surface);
 }
 
-.crm-workspace .tp-WebDataForm-ItemPageMain .tp-Accordion > * {
-    background-color: var(--crm-form);
+.app-workspace .tp-WebDataForm-ItemPageMain .tp-Accordion > * {
+    background-color: var(--app-form);
 }
 
-.crm-workspace .tp-WebDataForm-ItemPageMain .tp-Accordion > * > :first-child {
-    background-color: var(--crm-surface);
+.app-workspace .tp-WebDataForm-ItemPageMain .tp-Accordion > * > :first-child {
+    background-color: var(--app-surface);
 }
 
-.crm-workspace [data-wdf-role="field-row"] :is(input:not([type="checkbox"]), select, textarea) {
-    background-color: light-dark(white, color-mix(in srgb, var(--crm-window) 83%, black));
-    border-color: color-mix(in srgb, var(--crm-text) 46%, var(--crm-form));
+.app-workspace [data-wdf-role="field-row"] :is(input:not([type="checkbox"]), select, textarea) {
+    background-color: light-dark(white, color-mix(in srgb, var(--app-window) 83%, black));
+    border-color: color-mix(in srgb, var(--app-text) 46%, var(--app-form));
     border-radius: 3px;
-    color: var(--crm-text);
+    color: var(--app-text);
 }
 
-.crm-workspace [data-wdf-role="field-row"] input[type="checkbox"] {
-    accent-color: var(--crm-accent);
+.app-workspace [data-wdf-role="field-row"] input[type="checkbox"] {
+    accent-color: var(--app-accent);
 }
 
-.crm-factbox-pane [data-role="factbox-tabs"] {
+.app-factbox-pane [data-role="factbox-tabs"] {
     height: 100%;
     min-height: 0;
 }
 
-.crm-factbox-pane .tp-WebDataForm-FactBoxAccordion > * {
-    background-color: var(--crm-form);
+.app-factbox-pane .tp-WebDataForm-FactBoxAccordion > * {
+    background-color: var(--app-form);
 }
 
-.crm-factbox-pane .tp-WebDataForm-DataFactBoxPage select {
-    background-color: var(--crm-form);
-    color: var(--crm-text);
+.app-factbox-pane .tp-WebDataForm-DataFactBoxPage select {
+    background-color: var(--app-form);
+    color: var(--app-text);
 }
 
-.crm-workspace [data-wdf-role="field-row"] textarea {
+.app-workspace [data-wdf-role="field-row"] textarea {
     min-height: 5rem;
 }
 
-.crm-workspace .tp-Grid .tp-Filters {
-    background-color: var(--crm-form);
+.app-workspace .tp-Grid .tp-Filters {
+    background-color: var(--app-form);
 }
 
-.crm-workspace .tp-Grid .tp-Filter-TextBox {
+.app-workspace .tp-Grid .tp-Filter-TextBox {
     background-color: transparent;
-    color: var(--crm-text);
+    color: var(--app-text);
 }
 
-.crm-workspace .tp-Grid .tp-Filter-TextBox:not(:disabled):focus {
-    background-color: var(--crm-hover);
+.app-workspace .tp-Grid .tp-Filter-TextBox:not(:disabled):focus {
+    background-color: var(--app-hover);
 }
 
-.crm-workspace .tp-Grid :is(.tp-Grid-InplaceEditor, .tp-Grid-InplaceEditor-CheckBox) {
-    background-color: var(--crm-surface);
-    color: var(--crm-text);
-    box-shadow: inset 0 0 0 1px var(--crm-accent);
+.app-workspace .tp-Grid :is(.tp-Grid-InplaceEditor, .tp-Grid-InplaceEditor-CheckBox) {
+    background-color: var(--app-surface);
+    color: var(--app-text);
+    box-shadow: inset 0 0 0 1px var(--app-accent);
 }
 
-.crm-workspace .tp-Grid-InplaceEditor input {
+.app-workspace .tp-Grid-InplaceEditor input {
     color: inherit;
-    accent-color: var(--crm-accent);
+    accent-color: var(--app-accent);
 }
 
-.crm-workspace .tp-Grid-InplaceEditor-Locator > .tp-LocatorBox-Button {
-    background-color: var(--crm-surface);
-    color: var(--crm-text);
+.app-workspace .tp-Grid-InplaceEditor-Locator > .tp-LocatorBox-Button {
+    background-color: var(--app-surface);
+    color: var(--app-text);
 }
 
-.crm-workspace .tp-Grid-InplaceEditor-Locator > .tp-LocatorBox-Button:hover {
-    background-color: var(--crm-hover);
+.app-workspace .tp-Grid-InplaceEditor-Locator > .tp-LocatorBox-Button:hover {
+    background-color: var(--app-hover);
 }
 
-.crm-workspace-toolbar .tp-ToolButton[aria-pressed="true"] {
-    background-color: var(--crm-selection);
+.app-workspace-toolbar .tp-ToolButton[aria-pressed="true"] {
+    background-color: var(--app-selection);
 }
 
-.crm-create-user-form {
+.app-create-user-form {
     display: flex;
     flex: 1;
     flex-direction: column;
@@ -509,7 +509,7 @@ body[data-theme] .tp-WebDataForm-HomeMenu {
     overflow: auto;
 }
 
-.crm-create-user-form fieldset {
+.app-create-user-form fieldset {
     display: grid;
     gap: .55rem;
     padding: 0;
@@ -518,44 +518,44 @@ body[data-theme] .tp-WebDataForm-HomeMenu {
     min-width: 0;
 }
 
-.crm-create-user-form h3 {
+.app-create-user-form h3 {
     margin: 0;
     font-size: 1.25rem;
 }
 
-.crm-create-user-form p {
+.app-create-user-form p {
     margin: .25rem 0 1rem;
 }
 
-.crm-create-user-form fieldset label {
+.app-create-user-form fieldset label {
     display: grid;
     grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr);
     gap: .75rem;
     align-items: center;
 }
 
-.crm-create-user-form input {
+.app-create-user-form input {
     width: 100%;
     min-width: 0;
     border: var(--Border);
     border-radius: 3px;
-    background-color: var(--crm-window);
+    background-color: var(--app-window);
     color: inherit;
     padding: .25rem .4rem;
 }
 
-.crm-create-user-dialog footer {
+.app-create-user-dialog footer {
     display: flex;
     justify-content: flex-end;
     margin-top: auto;
     padding-top: 1rem;
 }
 
-.crm-create-user-dialog footer button + button {
+.app-create-user-dialog footer button + button {
     margin-inline-start: .45rem;
 }
 
 body[data-theme] .tp-NotificationBox {
-    color: var(--crm-text);
-    background-color: var(--crm-form) !important;
+    color: var(--app-text);
+    background-color: var(--app-form) !important;
 }

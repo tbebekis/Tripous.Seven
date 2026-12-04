@@ -26,13 +26,13 @@ internal abstract class PasswordOperation : RemoteOperation
     /// <summary>
     /// Runs an account operation and keeps unexpected error details out of the response.
     /// </summary>
-    static protected RemoteResponse ExecuteAccountOperation(Action<AppUserAccounts, CrmUserSessions> Execute)
+    static protected RemoteResponse ExecuteAccountOperation(Action<AppUserAccounts, WebApiUserSessions> Execute)
     {
         try
         {
             DbConnectionInfo Connection = Db.GetDefaultConnectionInfo();
             AppUserAccounts Accounts = new(Connection);
-            CrmUserSessions Sessions = new(Connection);
+            WebApiUserSessions Sessions = new(Connection);
             Execute(Accounts, Sessions);
             return new RemoteResponse();
         }

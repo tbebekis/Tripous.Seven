@@ -123,7 +123,7 @@ static internal class AppHost
         AppDb Database = new(Builder.Configuration, Builder.Environment);
         RegisterWebDesk();
         Database.Initialize();
-        MiniCrmSettings.RegisterDesktopPreferences();
+        AppSettings.RegisterDesktopPreferences();
         Tripous.RemoteOps.RemOp.Initialize();
         Tripous.WebDesk.AjaxOperations AjaxRegistry = new();
         AjaxRegistry.Register(typeof(Tripous.WebDesk.AjaxOperations).Assembly);

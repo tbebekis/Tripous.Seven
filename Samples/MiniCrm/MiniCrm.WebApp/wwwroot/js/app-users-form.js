@@ -70,7 +70,7 @@ app.AppUsersForm = class extends tp.WebDataForm {
             Dialog = new app.CreateUserDialog({
                 Id: "CreateUserDialog",
                 Text: "Create User",
-                CssClasses: "crm-create-user-dialog",
+                CssClasses: "app-create-user-dialog",
                 Width: Math.min(420, document.documentElement.clientWidth - 24),
                 Height: Math.min(430, document.documentElement.clientHeight - 24),
                 Movable: true,

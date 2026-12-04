@@ -13,7 +13,7 @@ public sealed class CrmAppUsersForm : SysAppUsersForm
     {
         DbConnectionInfo Connection = Db.GetConnectionInfo(ModuleDef.ConnectionName);
         AppUserAccounts Accounts = new(Connection);
-        MiniCrm.Lib.CrmUserSessions Sessions = new(Connection);
+        MiniCrm.Lib.WebApiUserSessions Sessions = new(Connection);
         Accounts.ResetPassword(Context, UserId, Password, Sessions.RevokeForUser);
     }
 }

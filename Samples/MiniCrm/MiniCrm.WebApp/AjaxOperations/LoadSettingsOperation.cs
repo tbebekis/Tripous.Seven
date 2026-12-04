@@ -10,7 +10,7 @@ public sealed class LoadSettingsOperation : AjaxOperation
     public override Task<RemoteResponse> ExecuteAsync(RemoteRequest Request, AjaxOperationContext Context)
     {
         RemoteResponse Response = new();
-        Response["Settings"] = JsonSerializer.Deserialize<JsonElement>(MiniCrmSettings.LoadJson(Context.UserContext));
+        Response["Settings"] = JsonSerializer.Deserialize<JsonElement>(AppSettings.LoadJson(Context.UserContext));
         return Task.FromResult(Response);
     }
 }

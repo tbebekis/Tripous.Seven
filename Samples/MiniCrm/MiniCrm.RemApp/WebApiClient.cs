@@ -3,7 +3,7 @@ namespace MiniCrm.RemApp;
 /// <summary>
 /// Signs in to MiniCrm.WebApi and sends authenticated HTTP requests.
 /// </summary>
-public sealed class MiniCrmApiClient
+public sealed class WebApiClient
 {
     // ● private fields
     readonly HttpClient fHttp;
@@ -17,7 +17,7 @@ public sealed class MiniCrmApiClient
     /// <summary>
     /// Stores the HTTP client used to communicate with MiniCrm.WebApi.
     /// </summary>
-    public MiniCrmApiClient(HttpClient Http)
+    public WebApiClient(HttpClient Http)
     {
         fHttp = Http;
     }
