@@ -48,6 +48,8 @@ static public partial class Registry
     {
         foreach (RegistryVersion Version in fRegistryVersionList)
         {
+            Version.RegisterCodeProviders();
+            Version.RegisterLookups();
             Version.RegisterLookupSources();
             Version.RegisterLocators();
             Version.RegisterModules();

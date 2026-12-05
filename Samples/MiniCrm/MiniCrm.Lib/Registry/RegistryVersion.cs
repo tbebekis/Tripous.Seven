@@ -21,9 +21,21 @@ public class RegistryVersion
     {
     }
     /// <summary>
-    /// Registers lookup sources.
+    /// Registers lookup definitions.
+    /// </summary>
+    public virtual void RegisterLookups()
+    {
+    }
+    /// <summary>
+    /// Registers custom lookup sources.
     /// </summary>
     public virtual void RegisterLookupSources()
+    {
+    }
+    /// <summary>
+    /// Registers code provider definitions.
+    /// </summary>
+    public virtual void RegisterCodeProviders()
     {
     }
     /// <summary>
