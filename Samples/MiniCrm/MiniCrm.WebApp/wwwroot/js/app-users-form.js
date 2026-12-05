@@ -4,6 +4,29 @@
 app.AppUsersForm = class extends tp.WebDataForm {
     // ● protected
     /**
+     * Displays user levels with the same lookup as the profile editor.
+     * @returns {Promise<void>}
+     */
+    async SelectListAsync() {
+        await super.SelectListAsync();
+        const Column = this.ListGrid?.ColumnByName("UserLevel");
+        if (!Column) {
+            return;
+        }
+
+        await this.ItemPageBuilder.EnsureLookupSourceAsync("UserLevel");
+        const Lookup = this.Module.DataSet.FindTable("UserLevel");
+        if (!Lookup || Column !== this.ListGrid?.ColumnByName("UserLevel")) {
+            return;
+        }
+
+        Column.ListValueField = "Id";
+        Column.ListDisplayField = "Name";
+        Column.ListSource = Lookup;
+        this.ListGrid.Render();
+        this.RefreshListGridLayout(true);
+    }
+    /**
      * Updates the toolbar commands available for MiniCrm user profiles.
      * @returns {void}
      */

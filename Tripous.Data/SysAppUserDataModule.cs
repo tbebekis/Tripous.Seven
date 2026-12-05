@@ -37,7 +37,7 @@ public class SysAppUserDataModule : DataModule
     /// </summary>
     public override void CheckCanDelete(object RowId) => throw new NotSupportedException("This module only updates existing user profiles.");
     /// <summary>
-    /// Allows updates to existing users and reserves God accounts and privileges for God users.
+    /// Protects the first God account and checks changes to account activation.
     /// </summary>
     public override void CheckCanCommit(bool Reselect)
     {
@@ -49,10 +49,35 @@ public class SysAppUserDataModule : DataModule
             if (Row.RowState != DataRowState.Modified)
                 continue;
 
-            UserLevel Original = (UserLevel)Convert.ToInt32(Row["UserLevelId", DataRowVersion.Original]);
-            UserLevel Current = (UserLevel)Convert.ToInt32(Row["UserLevelId"]);
-            if (UserContext?.CurrentUser?.IsGod != true && ((Original | Current) & UserLevel.God) != 0)
-                throw new UnauthorizedAccessException("God accounts and privileges can only be managed by a God user.");
+            AppUser Actor = UserContext?.CurrentUser;
+            UserLevel OriginalLevel = (UserLevel)Convert.ToInt32(Row["UserLevelId", DataRowVersion.Original]);
+            UserLevel CurrentLevel = (UserLevel)Convert.ToInt32(Row["UserLevelId"]);
+            bool WasActive = Convert.ToBoolean(Row["IsActive", DataRowVersion.Original]);
+            bool IsActive = Convert.ToBoolean(Row["IsActive"]);
+
+            if ((OriginalLevel & UserLevel.God) != 0)
+            {
+                if (Actor?.IsGod != true || CurrentLevel != OriginalLevel || !IsActive)
+                {
+                    throw new UnauthorizedAccessException("The God account must remain active and keep its user level.");
+                }
+            }
+            else if ((CurrentLevel & UserLevel.God) != 0)
+            {
+                throw new UnauthorizedAccessException("God privileges can only be assigned during first run.");
+            }
+
+            if (WasActive != IsActive)
+            {
+                if (Actor?.IsActive != true || !(Actor.IsGod || Actor.IsAdmin))
+                {
+                    throw new UnauthorizedAccessException("Only an active administrator or God user can change account activation.");
+                }
+                if (!IsActive && string.Equals(Actor.Id, Convert.ToString(Row["Id", DataRowVersion.Original]), StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new UnauthorizedAccessException("You cannot deactivate your own account.");
+                }
+            }
         }
     }
     /// <summary>

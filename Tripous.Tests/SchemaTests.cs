@@ -148,12 +148,53 @@ public class SchemaTests
         Assert.NotEqual(OriginalSalt, Store.SelectResult("SELECT Salt FROM SYS_APP_USER WHERE UserName = 'demo-admin'", ""));
         Accounts.ResetPassword(new UserContext(Admin), SecondAdmin.Id, ChangedPassword);
         Assert.NotNull(Accounts.Authenticate(SecondAdmin.UserName, ChangedPassword));
+        CheckAccountActivation(Connection.Name, Accounts, Admin, SecondAdmin, ChangedPassword);
         Store.ExecSql("UPDATE SYS_APP_USER SET IsActive = 0");
         Assert.Throws<UnauthorizedAccessException>(() => Accounts.ResetPassword(new UserContext(SecondAdmin), Admin.Id, Password));
         Assert.Null(Accounts.Authenticate(Admin.UserName, ChangedPassword));
 #if DEBUG
         Assert.Null(Accounts.SignInForDevelopment(Admin.UserName));
 #endif
+    }
+
+    /// <summary>
+    /// Verifies profile edits preserve the bootstrap God and allow account activation changes.
+    /// </summary>
+    static void CheckAccountActivation(string ConnectionName, AppUserAccounts Accounts, AppUser God, AppUser Admin, string Password)
+    {
+        ModuleDef Users = SystemDefs.RegisterAppUsersModule(ConnectionName);
+        try
+        {
+            DataModule GodModule = Users.Create(new UserContext(God));
+            Assert.True(GodModule.Edit(God.Id));
+            GodModule.CurrentRow["IsActive"] = 0;
+            Assert.Throws<UnauthorizedAccessException>(() => GodModule.Commit(true));
+            GodModule.CurrentRow["IsActive"] = 1;
+            GodModule.CurrentRow["UserLevelId"] = (int)UserLevel.Admin;
+            Assert.Throws<UnauthorizedAccessException>(() => GodModule.Commit(true));
+            GodModule.Cancel();
+
+            Assert.True(GodModule.Edit(Admin.Id));
+            GodModule.CurrentRow["UserLevelId"] = (int)UserLevel.God;
+            Assert.Throws<UnauthorizedAccessException>(() => GodModule.Commit(true));
+
+            DataModule AdminModule = Users.Create(new UserContext(Admin));
+            Assert.True(AdminModule.Edit(Admin.Id));
+            AdminModule.CurrentRow["IsActive"] = 0;
+            Assert.Throws<UnauthorizedAccessException>(() => AdminModule.Commit(true));
+
+            GodModule.CurrentRow["UserLevelId"] = (int)UserLevel.Admin;
+            GodModule.CurrentRow["IsActive"] = 0;
+            GodModule.Commit(true);
+            Assert.Null(Accounts.Authenticate(Admin.UserName, Password));
+            GodModule.CurrentRow["IsActive"] = 1;
+            GodModule.Commit(true);
+            Assert.NotNull(Accounts.Authenticate(Admin.UserName, Password));
+        }
+        finally
+        {
+            DataRegistry.Modules.Remove(Users);
+        }
     }
 
     static void CheckSystemDefs(string Name, SqlStore Store)
