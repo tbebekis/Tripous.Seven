@@ -1,0 +1,6 @@
+global using System.Data;
+global using System.Data.Common;
+global using MiniErp.Lib;
+global using Tripous;
+global using Tripous.Data;
+global using Xunit;
