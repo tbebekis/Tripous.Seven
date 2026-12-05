@@ -7,6 +7,7 @@
         SizeToContent="WidthAndHeight"
         CanResize="False"
         Classes="ModalDialog"
+        ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
         MinWidth="300" MaxWidth="500">
         

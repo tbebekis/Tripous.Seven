@@ -11,6 +11,7 @@
         MinHeight="170"
         MaxWidth="800"
         MaxHeight="1000"
+        ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
         CanResize="False">
         

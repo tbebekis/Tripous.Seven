@@ -10,6 +10,7 @@
     Title="First Application Run"
     Width="420"
     Height="400"
+    ShowInTaskbar="False"
     WindowStartupLocation="CenterOwner"
     CanResize="False">
  <Border Padding="24">

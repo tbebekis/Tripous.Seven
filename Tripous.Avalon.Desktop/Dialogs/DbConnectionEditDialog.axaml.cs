@@ -398,7 +398,8 @@ public partial class DbConnectionEditDialog : Window
         DbConnectionEditDialog Dialog = new()
         {
             Title = "Connection Info",
-            Height = 260,
+            Height = double.NaN,
+            SizeToContent = SizeToContent.Height,
         };
         Dialog.edtName.Text = Name;
         Dialog.cboDbServerType.ItemsSource = new[] { Provider };

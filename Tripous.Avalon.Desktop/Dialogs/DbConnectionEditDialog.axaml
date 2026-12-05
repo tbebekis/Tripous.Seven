@@ -12,6 +12,7 @@
     Height="640"
     SizeToContent="Manual"
     Classes="ModalDialog"
+    ShowInTaskbar="False"
     WindowStartupLocation="CenterOwner"
     CanResize="False">
     <Border Classes="ModalDialogBorder"
