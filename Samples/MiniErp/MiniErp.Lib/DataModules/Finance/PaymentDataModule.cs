@@ -78,19 +78,31 @@ where S.FinanceMovementId = :MovementId and P.StatusId = :Status and P.IsCancell
         CurrentRow["PaymentDate"] = DateTime.Today;
         CurrentRow["TradeTypeId"] = (int)TradeType.Financial;
         CurrentRow["PartnerTradeTypeId"] = (int)PartnerTradeType;
-        DataRow Bank = Store.SelectResults(@"
+        string Method = Config.GetValue(AppSettings.DefaultFinancePaymentMethod, UserContext, Store);
+        CurrentRow["PaymentMethodId"] = Store.SelectResult(@"
+select Id from PaymentMethod where IsActive = 1
+order by case when Id = :ConfiguredId then 0 when Code = '42' then 1 else 2 end, Code",
+            DBNull.Value, new SqlParams().Add("ConfiguredId", Method));
+
+        DataRow Bank = FindDefaultBankAccount();
+        CurrentRow["CompanyBankAccountId"] = Bank?["Id"] ?? DBNull.Value;
+        CurrentRow["CurrencyId"] = Bank?["CurrencyId"] ?? Store.SelectResult(@"
+select Id from Currency
+order by case when Code = 'EUR' then 0 else 1 end, Code", DBNull.Value);
+    }
+
+    /// <summary>
+    /// Chooses an active bank account, optionally constrained to the source invoice currency.
+    /// </summary>
+    internal DataRow FindDefaultBankAccount(string CurrencyId = null)
+    {
+        string ConfiguredId = Config.GetValue(AppSettings.DefaultFinanceBankAccount, UserContext, Store);
+        return Store.SelectResults(@"
 select Id, CurrencyId from CompanyBankAccount
-where CompanyId = :CompanyId and IsDefault = 1 and IsActive = 1
-order by Code", new SqlParams().Add("CompanyId", SystemSchema.DefaultCompanyId));
-        if (Bank != null)
-        {
-            CurrentRow["CompanyBankAccountId"] = Bank["Id"];
-            CurrentRow["CurrencyId"] = Bank["CurrencyId"];
-        }
-        else
-        {
-            CurrentRow["CurrencyId"] = Store.SelectResult("select Id from Currency where Code = 'EUR'");
-        }
+where CompanyId = :CompanyId and IsActive = 1 and (:CurrencyId is null or CurrencyId = :CurrencyId)
+order by case when Id = :ConfiguredId then 0 when Code = 'MAIN-EUR' then 1 when IsDefault = 1 then 2 else 3 end, Code",
+            new SqlParams().Add("CompanyId", UserContext?.CompanyId ?? SystemSchema.DefaultCompanyId)
+                .Add("ConfiguredId", ConfiguredId).Add("CurrencyId", CurrencyId));
     }
 
     /// <summary>
@@ -195,7 +207,8 @@ order by Code", new SqlParams().Add("CompanyId", SystemSchema.DefaultCompanyId))
         PaymentDataModule Cancellation = (PaymentDataModule)DataRegistry.Modules.Get(ModuleDef.Name + "Cancellation").Create(UserContext);
         Cancellation.Insert();
         Cancellation.CurrentRow["CancelledPaymentId"] = Source.Id;
-        foreach (string Field in new[] { "PersonId", "PaymentMethodId", "CashAccountId", "CompanyBankAccountId",
+        Cancellation.CurrentRow["CancelledPayment__Code"] = Source.CurrentRow["Code"];
+        foreach (string Field in new[] { "PersonId", "Person__Code", "Person__Name", "PaymentMethodId", "CashAccountId", "CompanyBankAccountId",
             "CurrencyId", "ExchangeRate", "Amount" })
         {
             Cancellation.CurrentRow[Field] = Source.CurrentRow[Field];

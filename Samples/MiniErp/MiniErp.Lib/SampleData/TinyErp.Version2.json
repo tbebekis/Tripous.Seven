@@ -1,7 +1,6 @@
 [
   {"Table": "SYS_NUMBER_SERIES", "Columns": ["Id", "Code", "NextNumber"], "Rows": [
     ["8FE3A29E-75E5-432A-86B2-A4DD4185A7FD", "Asset", 3],
-    ["F941267B-9947-414B-BDBA-32D7F004819E", "BillOfMaterial", 1],
     ["862ECDF8-CCDB-4B44-9AC1-678F9731998A", "CashAccount", 4],
     ["9855A5C3-AAB2-4D8A-B53A-B507D7119009", "Company", 2],
     ["0AFCD035-5242-45AA-A183-8AE0EB13A682", "CustomerReceipt", 1],
@@ -27,7 +26,6 @@
     ["D7FE98B6-C222-4317-BAA0-D3C5D8B2D0F1", "DRAFT-SupplierPaymentCancellation", 1],
     ["90D97CCB-18AB-4682-9E00-6A58E798F33D", "FixedAsset", 3],
     ["FFB4ABD7-1245-48CE-BA3B-0E582D8E9415", "JournalEntry", 1],
-    ["8C36EAED-8133-4F44-B8B6-2E2EEAA5E205", "PersonAddress", 1],
     ["4F61B385-1712-4526-BCC3-43B03387279A", "Product", 9],
     ["131FB711-BC11-48E5-868C-9C5CA146F29B", "Project", 4],
     ["0DDB947D-00E3-4DA7-A52C-CC03DCDDF0ED", "PurchaseCancellation", 1],
@@ -47,8 +45,7 @@
     ["48E8D684-35D4-4EDA-AE23-94D30B58A0A0", "StockTrade", 1],
     ["62EA8957-17F2-457D-B747-9857C9754FA7", "SupplierPayment", 1],
     ["89BCC4A3-C5AC-424B-94B5-D55B4E4DF7EA", "SupplierPaymentCancellation", 1],
-    ["855D32C1-CA7A-4CE7-A707-A4A7E19C1301", "Warehouse", 5],
-    ["96D6E72F-0FB9-44BC-98EC-84658DA7E4C6", "WarehouseLocation", 1]
+    ["855D32C1-CA7A-4CE7-A707-A4A7E19C1301", "Warehouse", 5]
   ]},
   {"Table": "DocumentType", "Columns": ["Id", "Code", "Name", "TradeTypeId", "NumberSeriesId", "ModuleName", "IsActive", "IsSystem", "AllowManualNumber", "AutoComplete", "AffectsStock", "AffectsFinancial", "AffectsAccounting", "StockDirection", "FinancialDirection", "AccountingDirection", "IsCancellation", "CancellationTargetId", "PrintTemplate", "ReportName", "DisplayOrder", "Color", "IconName", "Remarks"], "Rows": [
     ["49441A60-CE57-43C8-93E4-D5517A14C480", "SAL-ORD", "Sales Order", 1, "DE724130-A0AB-4EEA-8F5F-2360C8B63B79", "SalesOrder", 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, null, null, 10, "#2563EB", "ShoppingCart", null],

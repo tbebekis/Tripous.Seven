@@ -9,7 +9,7 @@
         Classes="ModalDialog"
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
-        MinWidth="300" MaxWidth="500">
+        MinWidth="380" MaxWidth="720">
         
         <Border Classes="ModalDialogBorder">
         <Grid Margin="20" ColumnDefinitions="Auto, *" RowDefinitions="Auto, Auto">
@@ -21,13 +21,14 @@
                          Grid.Column="1" Grid.Row="0"
                          TextWrapping="Wrap" 
                          IsReadOnly="True"
-                         Focusable="False" 
+                         Focusable="True"
                          FocusAdorner="{x:Null}"
                          BorderThickness="0"
                          Background="Transparent"
                          CaretBrush="Transparent"
                          MinWidth="300"
-                         MaxWidth="500" 
+                         MaxWidth="620" MaxHeight="420"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto"
                          FontSize="14" 
                          VerticalAlignment="Center"/>
 

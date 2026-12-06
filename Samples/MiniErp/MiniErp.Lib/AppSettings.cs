@@ -3,13 +3,33 @@ namespace MiniErp.Lib;
 /// <summary>
 /// Loads and saves the settings shared by the desktop and web clients.
 /// </summary>
-static public class AppSettings
+static public partial class AppSettings
 {
     // ● constants
     /// <summary>
     /// The name of the desktop theme setting.
     /// </summary>
     public const string Theme = "Ui.Theme";
+    /// <summary>
+    /// The system-wide default price list type for new sales documents.
+    /// </summary>
+    public const string DefaultSalesPriceListType = "Sales.DefaultPriceListType";
+    /// <summary>
+    /// Controls whether sales document lines can have a zero unit price.
+    /// </summary>
+    public const string AllowZeroSalesUnitPrice = "Sales.AllowZeroUnitPrice";
+    /// <summary>
+    /// Controls whether purchase document lines can have a zero unit price.
+    /// </summary>
+    public const string AllowZeroPurchaseUnitPrice = "Purchases.AllowZeroUnitPrice";
+    /// <summary>
+    /// The default payment method for new receipts and payments.
+    /// </summary>
+    public const string DefaultFinancePaymentMethod = "Finance.DefaultPaymentMethod";
+    /// <summary>
+    /// The preferred company bank account for new receipts and payments.
+    /// </summary>
+    public const string DefaultFinanceBankAccount = "Finance.DefaultCompanyBankAccount";
 #if DEBUG
     /// <summary>
     /// The system setting that controls whether development startup prompts for credentials.
@@ -66,6 +86,30 @@ static public class AppSettings
 #endif
     }
     /// <summary>
+    /// Registers the settings used by sales and purchasing.
+    /// </summary>
+    static public void RegisterCommercialSettings()
+    {
+        RegisterCommercialDefaults();
+
+        RegisterZeroPriceSetting(AllowZeroSalesUnitPrice, "Sales");
+        RegisterZeroPriceSetting(AllowZeroPurchaseUnitPrice, "Purchases");
+    }
+
+    /// <summary>
+    /// Registers the zero-price option for one trade family.
+    /// </summary>
+    static void RegisterZeroPriceSetting(string Name, string Group)
+    {
+        ConfigPropertyDef Definition = DataRegistry.AddConfigProperty(Name);
+        Definition.TitleKey = "Allow Zero Unit Price";
+        Definition.GroupName = Group;
+        Definition.Kind = ConfigValueKind.Boolean;
+        Definition.Scopes = ConfigScopeFlags.System;
+        Definition.DefaultValue = "false";
+    }
+
+    /// <summary>
     /// Exports the configuration dialog data for the current user.
     /// </summary>
     static public string LoadJson(UserContext Context)
@@ -108,6 +152,14 @@ static public class AppSettings
                 {
                     Value = Definition.DefaultValue;
                 }
+                if (IsOptionalDefaultLookup(Definition))
+                {
+                    Choices.Add(string.Empty, "Automatic");
+                    if (!Choices.ContainsKey(Value ?? string.Empty))
+                    {
+                        Value = string.Empty;
+                    }
+                }
                 Entries.Add(new ConfigDialogEntry(Definition, Value, Choices));
             }
             Packet.Scopes.Add(Scope, Entries.ToArray());
@@ -137,11 +189,17 @@ static public class AppSettings
             {
                 throw new ArgumentException($"Invalid value for '{Definition.TitleKey}'.");
             }
+            if (IsCommercialQuantity(Definition) &&
+                (!decimal.TryParse(Value, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal Quantity) || Quantity <= 0m))
+            {
+                throw new ArgumentException($"Invalid value for '{Definition.TitleKey}'.");
+            }
             if (Definition.Name == Theme && !Themes.Contains(Value))
             {
                 throw new ArgumentException("Invalid theme.");
             }
             if (Definition.Kind == ConfigValueKind.Lookup &&
+                !(IsOptionalDefaultLookup(Definition) && string.IsNullOrEmpty(Value)) &&
                 !DataRegistry.Lookups.Get(Definition.TypeName).Create().GetList().Any(Item =>
                     !Item.IsNullItem && Convert.ToString(Item.Value, CultureInfo.InvariantCulture) == Value))
             {
@@ -176,6 +234,7 @@ static public class AppSettings
             return Scope == ConfigScope.System;
         }
 #endif
-        return Definition.Name is Theme;
+        return Definition.Name is Theme or AllowZeroSalesUnitPrice or AllowZeroPurchaseUnitPrice
+            || IsOptionalDefaultLookup(Definition) || IsCommercialQuantity(Definition);
     }
 }

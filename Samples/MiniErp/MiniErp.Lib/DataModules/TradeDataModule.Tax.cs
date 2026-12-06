@@ -3,7 +3,7 @@ namespace MiniErp.Lib;
 public abstract partial class TradeDataModule
 {
     /// <summary>
-    /// Resolves the origin from the selected branch and the destination from the order address.
+    /// Uses the document jurisdictions when set, with the branch and destination address as fallbacks.
     /// </summary>
     TaxResolveArgs CreateTaxContext()
     {
@@ -20,6 +20,8 @@ public abstract partial class TradeDataModule
             TradeDate = CurrentRow.Field<DateTime?>("TradeDate") ?? DateTime.Today,
             PersonId = CurrentRow.Field<string>("PersonId"),
             TaxBusinessGroupId = CurrentRow.Field<string>("TaxBusinessGroupId"),
+            OriginTaxJurisdictionId = CurrentRow.Field<string>("OriginTaxJurisdictionId"),
+            DestinationTaxJurisdictionId = CurrentRow.Field<string>("DestinationTaxJurisdictionId"),
             OriginAddress = new PersonAddress
             {
                 CountryId = Branch?.Field<string>("CountryId"),
@@ -32,6 +34,25 @@ public abstract partial class TradeDataModule
                 PostalCode = CurrentRow.Field<string>(Prefix + "PostalCode"),
             },
         };
+    }
+
+    /// <summary>
+    /// Removes included tax using the tax context of the selected product and document.
+    /// </summary>
+    protected decimal GetTaxExclusiveUnitPrice(DataRow Line, decimal UnitPrice)
+    {
+        if (UnitPrice == 0m)
+        {
+            return 0m;
+        }
+
+        TaxResolveArgs Context = CreateTaxContext();
+        Context.TradeLineId = Line.Field<string>("Id");
+        Context.ProductId = Line.Field<string>("ProductId");
+        Context.TaxProductGroupId = Line.Field<string>("TaxProductGroupId");
+        Context.TaxableAmount = UnitPrice;
+        decimal TaxPercent = new TaxResolver(Store).Resolve(Context).TaxPercent;
+        return TaxPercent == 0m ? UnitPrice : RoundAmount(UnitPrice / (1m + TaxPercent / 100m));
     }
 
     /// <summary>
@@ -86,11 +107,25 @@ public abstract partial class TradeDataModule
             }
         }
 
-        TaxResult Jurisdictions = Results.Select(Item => Item.Tax)
-            .FirstOrDefault(Item => Item.Components.Count > 0);
-        CurrentRow["OriginTaxJurisdictionId"] = (object)Jurisdictions?.OriginTaxJurisdictionId ?? DBNull.Value;
-        CurrentRow["DestinationTaxJurisdictionId"] = (object)Jurisdictions?.DestinationTaxJurisdictionId ?? DBNull.Value;
+        TaxResult Jurisdictions = Results.Select(Item => Item.Tax).FirstOrDefault(Item =>
+            !string.IsNullOrWhiteSpace(Item.OriginTaxJurisdictionId) && !string.IsNullOrWhiteSpace(Item.DestinationTaxJurisdictionId));
+        if (Jurisdictions != null)
+        {
+            CurrentRow["OriginTaxJurisdictionId"] = Jurisdictions.OriginTaxJurisdictionId;
+            CurrentRow["DestinationTaxJurisdictionId"] = Jurisdictions.DestinationTaxJurisdictionId;
+        }
         SaveTaxSummary(Results.SelectMany(Item => Item.Tax.Components));
+    }
+
+    /// <summary>
+    /// Requires a tax business group on the header even when there is no taxable amount.
+    /// </summary>
+    void ValidateTaxBusinessGroup()
+    {
+        if (string.IsNullOrWhiteSpace(CurrentRow.Field<string>("TaxBusinessGroupId")))
+        {
+            throw new InvalidOperationException("Tax business group is required.");
+        }
     }
 
     /// <summary>
@@ -106,10 +141,6 @@ public abstract partial class TradeDataModule
         if (Context.TaxableAmount == 0)
         {
             return;
-        }
-        if (string.IsNullOrWhiteSpace(Context.TaxBusinessGroupId))
-        {
-            throw new InvalidOperationException("Tax business group is required.");
         }
         if (string.IsNullOrWhiteSpace(Result.OriginTaxJurisdictionId) || string.IsNullOrWhiteSpace(Result.DestinationTaxJurisdictionId))
         {

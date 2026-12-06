@@ -156,6 +156,53 @@ public sealed class MiniErpTests : IDisposable
         Assert.Equal(1, Convert.ToInt32(fStore.SelectResult("select count(*) from DocumentType where ModuleName = 'SalesOrder'")));
     }
     /// <summary>
+    /// Checks the common item layout and read-only status across sales and purchase documents.
+    /// </summary>
+    [Fact]
+    public void CommercialDocumentsExposeTheTinyErpItemGroups()
+    {
+        foreach (string Family in new[] { "Sales", "Purchase" })
+        {
+            foreach (string Document in new[] { "Order", "DeliveryNote", "Invoice", "Return", "CreditNote", "Cancellation" })
+            {
+                TableDef Table = DataRegistry.Modules.Get(Family + Document).Table;
+                Assert.Equal(new[] { "Totals", "Billing", "Shipping", "Organization", "Relations", "Audit", "Notes" },
+                    Table.FieldGroups);
+                FieldDef Status = Table.Fields.Get("TradeStatusId");
+                Assert.Equal(nameof(TradeStatus), Status.LookupSource);
+                Assert.True(Status.Flags.HasFlag(FieldFlags.ReadOnlyUI));
+                Assert.False(Status.Flags.HasFlag(FieldFlags.Hidden));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Checks the document list projections when searches find no matching rows.
+    /// </summary>
+    [Fact]
+    public void DocumentListsLoadEmptyResultsWithTheirConfiguredColumns()
+    {
+        DataModule Sample = OpenSampleOrder();
+        string[] Modules = [
+            "SalesOrder", "SalesDeliveryNote", "SalesInvoice", "SalesCreditNote", "SalesReturn", "SalesCancellation",
+            "PurchaseOrder", "PurchaseDeliveryNote", "PurchaseInvoice", "PurchaseCreditNote", "PurchaseReturn", "PurchaseCancellation",
+            "CustomerReceipt", "CustomerReceiptCancellation", "SupplierPayment", "SupplierPaymentCancellation", "StockTrade", "StockCount"
+        ];
+        foreach (string Name in Modules)
+        {
+            DataModule Module = DataRegistry.CreateModule(Name, Sample.UserContext);
+            SelectDef Select = Module.ModuleDef.SelectList[0];
+            Module.ListSelect(Select);
+            Assert.Equal(0, Module.ListSelect("select * from (" + Select.SqlText + ") Documents where 1 = 0"));
+            Assert.Contains("TradeStatus", Select.ColumnTypes.Keys);
+            foreach (SqlFilterDef Filter in Select.FilterDefs)
+            {
+                Assert.True(Module.ListTable.Columns.Contains(Filter.FieldName), $"{Name}.{Filter.FieldName}");
+            }
+        }
+    }
+
+    /// <summary>
     /// Loads sample data once and leaves the sample image payloads empty.
     /// </summary>
     [Fact]
@@ -175,6 +222,14 @@ public sealed class MiniErpTests : IDisposable
         Assert.Equal(19, Convert.ToInt32(fStore.SelectResult("select count(*) from DocumentType")));
         Assert.Equal(16, Convert.ToInt32(fStore.SelectResult("select count(*) from StockMovement where SourceModule = 'SampleData'")));
         Assert.Equal(16, Convert.ToInt32(fStore.SelectResult("select count(*) from StockBalance")));
+        foreach ((string Table, int Rows) in new[] { ("PersonAddress", 12), ("WarehouseLocation", 2), ("BillOfMaterial", 1) })
+        {
+            Assert.Equal(Rows, fStore.IntegerResult($"select count(*) from {Table}", 0));
+            Assert.Equal(0, fStore.IntegerResult($"select count(*) from pragma_table_info('{Table}') where name = 'Code'", 0));
+        }
+
+        Assert.Equal(0, fStore.IntegerResult(@"select count(*) from SYS_NUMBER_SERIES
+where Code in ('PersonAddress', 'WarehouseLocation', 'BillOfMaterial')", 0));
         Assert.Equal(0, Convert.ToInt32(fStore.SelectResult("select count(*) from pragma_foreign_key_check")));
         Assert.Equal(2, Convert.ToInt32(fStore.SelectResult("select count(*) from ProductImage where ImageBlob is null")));
         Assert.Equal(1, Convert.ToInt32(fStore.SelectResult("select count(*) from Trade where Code = 'DRAFT-SO-SAMPLE-001'")));
@@ -298,6 +353,339 @@ public sealed class MiniErpTests : IDisposable
         Assert.Equal(0m, Summary.Field<decimal>("TaxAmount"));
     }
     /// <summary>
+    /// Applies tax defaults on insert, reloads the tax context after address changes and copies it on transformation.
+    /// </summary>
+    [Fact]
+    public void UsesTaxDefaultsAndRecalculatesAfterAddressChanges()
+    {
+        SalesOrderDataModule Existing = (SalesOrderDataModule)OpenSampleOrder();
+        UserContext Context = Existing.UserContext;
+        string ExemptGroup = Convert.ToString(fStore.SelectResult("select Id from TaxBusinessGroup where Code = 'EXEMPT'"));
+        object RegisteredGroup = fStore.SelectResult("select Id from TaxBusinessGroup where Code = 'REGISTERED'");
+        string Germany = Convert.ToString(fStore.SelectResult("select Id from TaxJurisdiction where Code = 'DE'"));
+        object Greece = fStore.SelectResult("select Id from TaxJurisdiction where Code = 'GR'");
+        AppSettings.SaveJson(Json.Serialize(new ConfigDialogChanges(ConfigScope.System,
+            new Dictionary<string, string>
+            {
+                ["Sales.DefaultTaxBusinessGroup"] = ExemptGroup,
+                ["Sales.DefaultOriginTaxJurisdiction"] = Germany,
+                ["Sales.DefaultDestinationTaxJurisdiction"] = Germany,
+            })), Context);
+
+        DataModule Purchase = DataRegistry.CreateModule("PurchaseOrder", Context);
+        Purchase.Insert();
+        Assert.Equal(RegisteredGroup, Purchase.CurrentRow["TaxBusinessGroupId"]);
+        Assert.Equal(Greece, Purchase.CurrentRow["OriginTaxJurisdictionId"]);
+
+        SalesOrderDataModule Sales = Assert.IsType<SalesOrderDataModule>(DataRegistry.CreateModule("SalesOrder", Context));
+        Sales.Insert();
+        Assert.Equal(ExemptGroup, Sales.CurrentRow["TaxBusinessGroupId"]);
+        Assert.Equal(Germany, Sales.CurrentRow["OriginTaxJurisdictionId"]);
+        Assert.Equal(Germany, Sales.CurrentRow["DestinationTaxJurisdictionId"]);
+
+        Sales.CurrentRow["PersonId"] = Existing.CurrentRow["PersonId"];
+        Assert.Equal(RegisteredGroup, Sales.CurrentRow["TaxBusinessGroupId"]);
+        Assert.True(Sales.CurrentRow.IsNull("DestinationTaxJurisdictionId"));
+        object OriginalBranch = Sales.CurrentRow["BranchId"];
+        Sales.CurrentRow["BranchId"] = DBNull.Value;
+        Sales.CurrentRow["BranchId"] = OriginalBranch;
+        Assert.True(Sales.CurrentRow.IsNull("OriginTaxJurisdictionId"));
+
+        MemTable tblLines = Sales.GetTable("TradeLine");
+        DataRow Line = tblLines.NewRow();
+        Line["ProductId"] = fStore.SelectResult("select Id from Product where Name = 'Espresso Beans'");
+        Line["UnitPrice"] = 20m;
+        tblLines.Rows.Add(Line);
+        Sales.CurrentRow["ShippingCountryId"] = fStore.SelectResult("select CountryId from TaxJurisdiction where Code = 'DE'");
+        Sales.Commit(true);
+        object Id = Sales.Id;
+        Assert.Equal(Greece, Sales.CurrentRow["OriginTaxJurisdictionId"]);
+        Assert.Equal(Germany, Sales.CurrentRow["DestinationTaxJurisdictionId"]);
+        Assert.Equal(0m, Sales.CurrentRow.Field<decimal>("TaxAmount"));
+
+        Sales.Post();
+        Assert.True(Sales.Edit(Id));
+        SalesDeliveryNoteDataModule Delivery = Sales.CreateDeliveryNote();
+        Assert.Equal(Greece, Delivery.CurrentRow["OriginTaxJurisdictionId"]);
+        Assert.Equal(Germany, Delivery.CurrentRow["DestinationTaxJurisdictionId"]);
+    }
+
+    /// <summary>
+    /// Applies independent settings to new headers and lines while preserving an existing draft.
+    /// </summary>
+    [Fact]
+    public void UsesConfiguredCommercialDefaultsOnInsert()
+    {
+        SalesOrderDataModule Existing = (SalesOrderDataModule)OpenSampleOrder();
+        UserContext Context = Existing.UserContext;
+        object ExistingId = Existing.Id;
+        object OriginalWarehouse = Existing.CurrentRow["WarehouseId"];
+        string RetailWarehouse = Convert.ToString(fStore.SelectResult("select Id from Warehouse where Code = 'WH-000002'"));
+        string Cash = Convert.ToString(fStore.SelectResult("select Id from PaymentMethod where Code = '10'"));
+        string ExportPriceList = Convert.ToString(fStore.SelectResult("select Id from PriceListType where Code = 'EXPORT'"));
+        AppSettings.SaveJson(Json.Serialize(new ConfigDialogChanges(ConfigScope.System,
+            new Dictionary<string, string>
+            {
+                ["Sales.DefaultWarehouse"] = RetailWarehouse,
+                ["Sales.DefaultPaymentMethod"] = Cash,
+                ["Sales.DefaultQuantity"] = "2.5",
+                ["Purchases.DefaultPriceListType"] = ExportPriceList,
+                ["Purchases.DefaultQuantity"] = "4",
+            })), Context);
+
+        Assert.True(Existing.Edit(ExistingId));
+        Assert.Equal(OriginalWarehouse, Existing.CurrentRow["WarehouseId"]);
+
+        DataModule Sales = DataRegistry.CreateModule("SalesOrder", Context);
+        Sales.Insert();
+        Assert.Equal(RetailWarehouse, Sales.CurrentRow["WarehouseId"]);
+        Assert.Equal(Cash, Sales.CurrentRow["PaymentMethodId"]);
+        Assert.Equal(2.5m, Sales.GetTable("TradeLine").NewRow().Field<decimal>("Quantity"));
+
+        DataModule Purchase = DataRegistry.CreateModule("PurchaseOrder", Context);
+        Purchase.Insert();
+        Assert.Equal(OriginalWarehouse, Purchase.CurrentRow["WarehouseId"]);
+        Assert.Equal(ExportPriceList, Purchase.CurrentRow["PriceListTypeId"]);
+        Assert.Equal(4m, Purchase.GetTable("TradeLine").NewRow().Field<decimal>("Quantity"));
+
+        fStore.ExecSql("update Warehouse set IsActive = 0 where Code = 'WH-000002'");
+        Sales.Cancel();
+        Sales.Insert();
+        Assert.Equal(OriginalWarehouse, Sales.CurrentRow["WarehouseId"]);
+    }
+
+    /// <summary>
+    /// Requires a valid currency and stock warehouse and resolves the primary unit when saving.
+    /// </summary>
+    [Fact]
+    public void RequiresCommercialCurrencyUnitAndStockWarehouse()
+    {
+        SalesDeliveryNoteDataModule Delivery = OpenPostedDelivery();
+        SalesInvoiceDataModule Invoice = Delivery.CreateInvoice();
+        object CurrencyId = Invoice.CurrentRow["CurrencyId"];
+        Invoice.CurrentRow["CurrencyId"] = DBNull.Value;
+        Assert.Contains("Select a valid currency", Assert.Throws<InvalidOperationException>(() => Invoice.Commit(true)).Message);
+        Invoice.CurrentRow["CurrencyId"] = CurrencyId;
+
+        DataRow InvoiceLine = Invoice.GetTable("TradeLine").Rows[0];
+        InvoiceLine["UnitOfMeasureId"] = DBNull.Value;
+        Invoice.Commit(true);
+        object InvoiceId = Invoice.Id;
+        Assert.False(Invoice.GetTable("TradeLine").Rows[0].IsNull("UnitOfMeasureId"));
+
+        fStore.ExecSql("update TradeLine set UnitOfMeasureId = null where TradeId = :Id", new SqlParams().Add("Id", InvoiceId));
+        Assert.True(Invoice.Edit(InvoiceId));
+        Assert.Contains("Select an applicable unit", Assert.Throws<InvalidOperationException>(() => Invoice.Post()).Message);
+
+        DataModule Standalone = DataRegistry.CreateModule("SalesDeliveryNote", Delivery.UserContext);
+        Standalone.Insert();
+        Standalone.CurrentRow["PersonId"] = Delivery.CurrentRow["PersonId"];
+        object WarehouseId = Standalone.CurrentRow["WarehouseId"];
+        Standalone.CurrentRow["WarehouseId"] = DBNull.Value;
+        MemTable tblLines = Standalone.GetTable("TradeLine");
+        DataRow Line = tblLines.NewRow();
+        Line["ProductId"] = Delivery.GetTable("TradeLine").Rows[0]["ProductId"];
+        Line["UnitPrice"] = 20m;
+        tblLines.Rows.Add(Line);
+        Assert.Contains("Line 1: Select an active warehouse", Assert.Throws<InvalidOperationException>(() => Standalone.Commit(true)).Message);
+        Line["WarehouseId"] = WarehouseId;
+        Standalone.Commit(true);
+        Assert.Equal(WarehouseId, Standalone.GetTable("TradeLine").Rows[0]["WarehouseId"]);
+    }
+
+    /// <summary>
+    /// Applies independent zero-price settings when saving and posting sales and purchase drafts.
+    /// </summary>
+    [Fact]
+    public void AllowsZeroUnitPriceOnlyForTheConfiguredTradeFamily()
+    {
+        SalesOrderDataModule Sales = (SalesOrderDataModule)OpenSampleOrder();
+        UserContext Context = Sales.UserContext;
+        Sales.GetTable("TradeLine").Rows[0]["UnitPrice"] = 0m;
+        Assert.Contains("Unit price must be greater than zero.",
+            Assert.Throws<InvalidOperationException>(() => Sales.Commit(true)).Message);
+
+        AppSettings.SaveJson(Json.Serialize(new ConfigDialogChanges(ConfigScope.System,
+            new Dictionary<string, string> { [AppSettings.AllowZeroSalesUnitPrice] = "true" })), Context);
+        Sales.Commit(true);
+
+        PurchaseOrderDataModule Purchase = Assert.IsType<PurchaseOrderDataModule>(
+            DataRegistry.CreateModule("PurchaseOrder", Context));
+        Purchase.Insert();
+        Purchase.CurrentRow["PersonId"] = fStore.SelectResult("select Id from Person where Code = 'SUP-HELIOS'");
+        MemTable tblLines = Purchase.GetTable("TradeLine");
+        DataRow Line = tblLines.NewRow();
+        Line["ProductId"] = fStore.SelectResult("select Id from Product where Name = 'Espresso Beans'");
+        Line["Quantity"] = 1m;
+        tblLines.Rows.Add(Line);
+        Line["UnitPrice"] = 0m;
+        Assert.Contains("Unit price must be greater than zero.",
+            Assert.Throws<InvalidOperationException>(() => Purchase.Commit(true)).Message);
+
+        AppSettings.SaveJson(Json.Serialize(new ConfigDialogChanges(ConfigScope.System,
+            new Dictionary<string, string>
+            {
+                [AppSettings.AllowZeroSalesUnitPrice] = "false",
+                [AppSettings.AllowZeroPurchaseUnitPrice] = "true",
+            })), Context);
+        Purchase.Commit(true);
+        Assert.StartsWith("PO-", Purchase.Post());
+        Assert.Contains("Unit price must be greater than zero.",
+            Assert.Throws<InvalidOperationException>(() => Sales.Post()).Message);
+
+        AppSettings.SaveJson(Json.Serialize(new ConfigDialogChanges(ConfigScope.System,
+            new Dictionary<string, string> { [AppSettings.AllowZeroSalesUnitPrice] = "true" })), Context);
+        Assert.EndsWith("-000001", Sales.Post());
+    }
+
+    /// <summary>
+    /// Posts a standalone delivery with an alternate unit and allows negative stock only when configured.
+    /// </summary>
+    [Fact]
+    public void PostsStandaloneDeliveryWithAlternateUnitAndWarehousePolicy()
+    {
+        SalesOrderDataModule SampleOrder = (SalesOrderDataModule)OpenSampleOrder();
+        SalesDeliveryNoteDataModule Delivery = Assert.IsType<SalesDeliveryNoteDataModule>(
+            DataRegistry.CreateModule("SalesDeliveryNote", SampleOrder.UserContext));
+        Delivery.Insert();
+        Delivery.CurrentRow["PersonId"] = SampleOrder.CurrentRow["PersonId"];
+        object WarehouseId = Delivery.CurrentRow["WarehouseId"];
+        object ProductId = fStore.SelectResult("select Id from Product where Name = 'Coffee Machine'");
+        object UnitId = fStore.SelectResult("select UnitId from ProductUnitOfMeasure where ProductId = :ProductId and Ratio = 12",
+            null, new SqlParams().Add("ProductId", ProductId));
+        decimal StartingStock = Convert.ToDecimal(fStore.SelectResult(@"
+select PrimaryQuantity from StockBalance where ProductId = :ProductId and WarehouseId = :WarehouseId",
+            null, new SqlParams().Add("ProductId", ProductId).Add("WarehouseId", WarehouseId)));
+
+        MemTable tblLines = Delivery.GetTable("TradeLine");
+        DataRow Line = tblLines.NewRow();
+        Line["ProductId"] = ProductId;
+        Line["UnitOfMeasureId"] = UnitId;
+        Line["Quantity"] = Math.Floor(StartingStock / 12m) + 1m;
+        Line["UnitPrice"] = 120m;
+        tblLines.Rows.Add(Line);
+        Delivery.Commit(true);
+
+        DataRow SavedLine = Assert.Single(tblLines.Rows.Cast<DataRow>());
+        object LineId = SavedLine["Id"];
+        decimal Quantity = SavedLine.Field<decimal>("Quantity");
+        Assert.Equal(12m, SavedLine.Field<decimal>("UnitRatio"));
+        Assert.Throws<InvalidOperationException>(() => Delivery.Post());
+        Assert.Equal(0, fStore.IntegerResult("select count(*) from StockMovement where SourceModule = 'SalesDeliveryNote'", 0));
+
+        fStore.ExecSql("update Warehouse set AllowNegativeStock = 1 where Id = :Id", new SqlParams().Add("Id", WarehouseId));
+        Assert.EndsWith("-000001", Delivery.Post());
+        Assert.Throws<InvalidOperationException>(() => Delivery.Post());
+        DataRow Movement = fStore.SelectResults("select * from StockMovement where SourceTable = 'TradeLine' and SourceId = :Id",
+            new SqlParams().Add("Id", LineId));
+        Assert.Equal(Quantity, Convert.ToDecimal(Movement["Quantity"]));
+        Assert.Equal(Quantity * 12m, Convert.ToDecimal(Movement["PrimaryQuantity"]));
+        Assert.Equal(-1, Convert.ToInt32(Movement["Direction"]));
+        Assert.Equal(StartingStock - Quantity * 12m, Convert.ToDecimal(fStore.SelectResult(@"
+select PrimaryQuantity from StockBalance where ProductId = :ProductId and WarehouseId = :WarehouseId",
+            null, new SqlParams().Add("ProductId", ProductId).Add("WarehouseId", WarehouseId))));
+        Assert.Equal(1, fStore.IntegerResult("select count(*) from StockMovement where SourceModule = 'SalesDeliveryNote'", 0));
+    }
+
+    /// <summary>Verifies transformed stock uses the posted source conversion.</summary>
+    [Fact]
+    public void KeepsSourceUnitRatioAfterProductConversionChanges()
+    {
+        SalesOrderDataModule Sample = (SalesOrderDataModule)OpenSampleOrder();
+        SalesOrderDataModule Order = (SalesOrderDataModule)DataRegistry.CreateModule("SalesOrder", Sample.UserContext);
+        Order.Insert();
+        Order.CurrentRow["PersonId"] = Sample.CurrentRow["PersonId"];
+        object ProductId = fStore.SelectResult("select Id from Product where Name = 'Coffee Machine'");
+        SqlParams Product = new SqlParams().Add("Id", ProductId);
+        object UnitId = fStore.SelectResult("select UnitId from ProductUnitOfMeasure where ProductId = :Id and Ratio = 12", null, Product);
+        MemTable tblLines = Order.GetTable("TradeLine");
+        DataRow Line = tblLines.NewRow();
+        Line["ProductId"] = ProductId;
+        Line["UnitOfMeasureId"] = UnitId;
+        Line["Quantity"] = 1m;
+        Line["UnitPrice"] = 120m;
+        tblLines.Rows.Add(Line);
+        Order.Commit(true);
+        object Id = Order.Id;
+        Assert.Equal(12m, tblLines.Rows[0].Field<decimal>("PrimaryUnitQuantity"));
+        Order.Post();
+        Assert.True(Order.Edit(Id));
+        fStore.ExecSql("update ProductUnitOfMeasure set Ratio = 24 where ProductId = :Id and Ratio = 12", Product);
+        SalesDeliveryNoteDataModule Delivery = Order.CreateDeliveryNote();
+        Delivery.Commit(true);
+        DataRow Delivered = Delivery.GetTable("TradeLine").Rows[0];
+        Assert.Equal(12m, Delivered.Field<decimal>("UnitRatio"));
+        Assert.Equal(12m, Delivered.Field<decimal>("PrimaryUnitQuantity"));
+        object LineId = Delivered["Id"];
+        Delivery.Post();
+        Assert.Equal(12m, Convert.ToDecimal(fStore.SelectResult(@"
+select PrimaryQuantity from StockMovement where SourceTable = 'TradeLine' and SourceId = :Id", null,
+            new SqlParams().Add("Id", LineId))));
+    }
+
+    /// <summary>Requires a tax group regardless of the taxable amount.</summary>
+    [Fact]
+    public void RequiresTaxBusinessGroupOnZeroPricedOrders()
+    {
+        SalesOrderDataModule Order = (SalesOrderDataModule)OpenSampleOrder();
+        Config.SetValue(AppSettings.AllowZeroSalesUnitPrice, "true", ConfigScope.System, Order.UserContext, fStore);
+        Order.CurrentRow["TaxBusinessGroupId"] = DBNull.Value;
+        foreach (DataRow Line in Order.GetTable("TradeLine").Rows)
+        {
+            Line["UnitPrice"] = 0m;
+        }
+        Assert.Equal("Tax business group is required.", Assert.Throws<InvalidOperationException>(() => Order.Commit(true)).Message);
+    }
+
+    /// <summary>
+    /// Rejects missing billing and shipping fields on save and on posting an older draft.
+    /// </summary>
+    [Fact]
+    public void RequiresBillingAndShippingAddressesOnOrders()
+    {
+        SalesOrderDataModule Order = (SalesOrderDataModule)OpenSampleOrder();
+        object Id = Order.Id;
+        object BillingCity = Order.CurrentRow["BillingCity"];
+        object ShippingPostalCode = Order.CurrentRow["ShippingPostalCode"];
+
+        Order.CurrentRow["BillingCity"] = " ";
+        Order.CurrentRow["ShippingPostalCode"] = DBNull.Value;
+        InvalidOperationException SaveError = Assert.Throws<InvalidOperationException>(() => Order.Commit(true));
+        Assert.Contains("Billing city is required.", SaveError.Message);
+        Assert.Contains("Shipping postal code is required.", SaveError.Message);
+        Order.Cancel();
+
+        fStore.ExecSql("update Trade set BillingCity = null, ShippingPostalCode = null where Id = :Id", new SqlParams().Add("Id", Id));
+        Assert.True(Order.Edit(Id));
+        InvalidOperationException PostError = Assert.Throws<InvalidOperationException>(() => Order.Post());
+        Assert.Contains("Billing city is required.", PostError.Message);
+        Assert.Contains("Shipping postal code is required.", PostError.Message);
+
+        Order.CurrentRow["BillingCity"] = BillingCity;
+        Order.CurrentRow["ShippingPostalCode"] = ShippingPostalCode;
+        Order.Commit(true);
+        Assert.EndsWith("-000001", Order.Post());
+    }
+
+    /// <summary>
+    /// Requires a billing address on invoices and permits an incomplete shipping address.
+    /// </summary>
+    [Fact]
+    public void RequiresOnlyBillingAddressOnInvoices()
+    {
+        SalesInvoiceDataModule Invoice = OpenPostedDelivery().CreateInvoice();
+        object BillingName = Invoice.CurrentRow["BillingName"];
+        Invoice.CurrentRow["BillingName"] = DBNull.Value;
+        Invoice.CurrentRow["ShippingPostalCode"] = DBNull.Value;
+        InvalidOperationException Error = Assert.Throws<InvalidOperationException>(() => Invoice.Commit(true));
+        Assert.Equal("Billing name is required.", Error.Message);
+
+        Invoice.CurrentRow["BillingName"] = BillingName;
+        Invoice.Commit(true);
+        Invoice.Post();
+    }
+
+    /// <summary>
     /// Posts a saved order once, with a final number and an audit record.
     /// </summary>
     [Fact]
@@ -308,7 +696,7 @@ public sealed class MiniErpTests : IDisposable
         object Id = Order.Id;
         SelectDef List = Order.ModuleDef.SelectList[0];
         Assert.Equal(1, Order.ListSelect(List));
-        Assert.Equal((int)TradeStatus.Draft, Convert.ToInt32(Order.ListTable.Rows[0]["Status"]));
+        Assert.Equal((int)TradeStatus.Draft, Convert.ToInt32(Order.ListTable.Rows[0]["TradeStatusId"]));
         Assert.True(Other.Edit(Id));
         Other.CurrentRow["ExternalRef"] = "Stale edit";
 
@@ -323,7 +711,14 @@ public sealed class MiniErpTests : IDisposable
         Assert.True(Convert.ToBoolean(Posted["IsLocked"]));
         Assert.Equal(Order.UserContext.CurrentUser.Id, Posted["PostedBy"]);
         Assert.Equal(1, Order.ListSelect(List));
-        Assert.Equal((int)TradeStatus.Posted, Convert.ToInt32(Order.ListTable.Rows[0]["Status"]));
+        Assert.Equal((int)TradeStatus.Posted, Convert.ToInt32(Order.ListTable.Rows[0]["TradeStatusId"]));
+        SqlFilterDefs Filters = new();
+        SqlFilterDef StatusFilter = Filters.Add("TradeStatus", "TradeStatus", DataFieldType.String);
+        StatusFilter.Value = "Draft";
+        Assert.Equal(0, Order.ListSelect(List, Filters));
+        StatusFilter.Value = "Posted";
+        Assert.Equal(1, Order.ListSelect(List, Filters));
+        Assert.Equal("Posted", Order.ListTable.Rows[0]["TradeStatus"]);
         Assert.Equal(Code, Order.ListTable.Rows[0]["Code"]);
         Assert.True(Order.Edit(Id));
         Assert.True(Order.IsPosted);
@@ -338,8 +733,8 @@ public sealed class MiniErpTests : IDisposable
         Order.CurrentRow["PersonId"] = fStore.SelectResult("select Id from Person where Code = 'CUST-ACME'");
         Order.Commit(true);
         Assert.Equal(2, Order.ListSelect(List));
-        Assert.Contains(Order.ListTable.Rows.Cast<DataRow>(), Row => Convert.ToInt32(Row["Status"]) == (int)TradeStatus.Draft);
-        Assert.Contains(Order.ListTable.Rows.Cast<DataRow>(), Row => Convert.ToInt32(Row["Status"]) == (int)TradeStatus.Posted);
+        Assert.Contains(Order.ListTable.Rows.Cast<DataRow>(), Row => Convert.ToInt32(Row["TradeStatusId"]) == (int)TradeStatus.Draft);
+        Assert.Contains(Order.ListTable.Rows.Cast<DataRow>(), Row => Convert.ToInt32(Row["TradeStatusId"]) == (int)TradeStatus.Posted);
         Assert.Equal(0, Order.ListSelect("select * from (" + List.SqlText + ") Orders where 1 = 0"));
     }
     /// <summary>
@@ -352,15 +747,26 @@ public sealed class MiniErpTests : IDisposable
         object OrderId = Order.Id;
         Assert.Throws<InvalidOperationException>(() => Order.CreateDeliveryNote());
         Order.CurrentRow["DiscountPercent"] = 10m;
+        object PaymentMethodId = fStore.SelectResult("select Id from PaymentMethod where Code = '10'");
+        Order.CurrentRow["PaymentMethodId"] = PaymentMethodId;
         Order.Commit(true);
         Order.Post();
         Assert.True(Order.Edit(OrderId));
 
         SalesDeliveryNoteDataModule Delivery = Order.CreateDeliveryNote();
         SalesDeliveryNoteDataModule Stale = Order.CreateDeliveryNote();
+        Assert.Equal(Order.CurrentRow["Code"], Delivery.CurrentRow["Source__Code"]);
+        Assert.Equal("CUST-ACME", Delivery.CurrentRow.Field<string>("Customer__Code"));
+        Assert.Equal("Acme Retail SA", Delivery.CurrentRow.Field<string>("Customer__Name"));
+        Assert.Equal(PaymentMethodId, Delivery.CurrentRow["PaymentMethodId"]);
         Assert.Equal(10m, Delivery.CurrentRow.Field<decimal>("DiscountPercent"));
         DataRow Beans = Assert.Single(Delivery.GetTable("TradeLine").Rows.Cast<DataRow>(), Row => Row.Field<decimal>("Quantity") == 2m);
+        Assert.False(string.IsNullOrWhiteSpace(Beans.Field<string>("Product__Code")));
         Beans["Quantity"] = 1m;
+        DateTime Date = Delivery.CurrentRow.Field<DateTime>("TradeDate");
+        Delivery.CurrentRow["TradeDate"] = DBNull.Value;
+        Assert.Throws<TripousBusinessException>(() => Delivery.Commit(true));
+        Delivery.CurrentRow["TradeDate"] = Date;
         Delivery.Commit(true);
         object DeliveryId = Delivery.Id;
         Stale.Commit(true);
@@ -452,6 +858,54 @@ where P.Name = 'Espresso Beans' and W.Code = 'WH-000001'")));
         Assert.Equal(1, fStore.IntegerResult("select count(*) from FinanceBalance", 0));
         Assert.Equal(2, fStore.IntegerResult("select count(*) from JournalEntry", 0));
         Assert.Equal(0, fStore.IntegerResult("select count(*) from StockMovement where SourceModule = 'SalesInvoice'", 0));
+    }
+
+    /// <summary>
+    /// Posts charges in net and payable totals and reverses the same amounts on cancellation.
+    /// </summary>
+    [Fact]
+    public void PostsAndReversesInvoiceCharges()
+    {
+        SalesDeliveryNoteDataModule Delivery = OpenPostedDelivery();
+        SalesInvoiceDataModule Invoice = Delivery.CreateInvoice();
+        DataRow Header = Invoice.CurrentRow;
+        decimal Subtotal = Header.Field<decimal>("LinesAmount");
+        decimal Tax = Header.Field<decimal>("TaxAmount");
+
+        Header["ChargesAmount"] = 12.50m;
+        Assert.Equal(Subtotal + 12.50m, Header.Field<decimal>("NetAmount"));
+        Assert.Equal(Tax, Header.Field<decimal>("TaxAmount"));
+        Assert.Equal(Subtotal + 12.50m + Tax, Header.Field<decimal>("TotalAmount"));
+
+        Invoice.Commit(true);
+        object Id = Invoice.Id;
+        Invoice.Post();
+        Assert.True(Invoice.Edit(Id));
+        Assert.Equal(12.50m, Invoice.CurrentRow.Field<decimal>("ChargesAmount"));
+
+        decimal Net = Subtotal + 12.50m;
+        decimal Total = Net + Tax;
+        Assert.Equal(Total, Convert.ToDecimal(fStore.SelectResult("select Amount from FinanceMovement where SourceModule = 'SalesInvoice'")));
+        Assert.Equal(Total, Convert.ToDecimal(fStore.SelectResult("select Balance from FinanceBalance")));
+        Assert.Equal(Net, Convert.ToDecimal(fStore.SelectResult(@"
+select L.CreditAmount from JournalEntryLine L join JournalEntry J on J.Id = L.JournalEntryId
+where J.SourceModule = 'SalesInvoice' and L.DisplayOrder = 20")));
+
+        SalesCancellationDataModule Cancellation = Invoice.CreateCancellation();
+        Assert.Equal(12.50m, Cancellation.CurrentRow.Field<decimal>("ChargesAmount"));
+        Cancellation.CurrentRow["ChargesAmount"] = 1m;
+        Cancellation.Commit(true);
+        Assert.Throws<InvalidOperationException>(() => Cancellation.Post());
+        Assert.Equal(Total, Convert.ToDecimal(fStore.SelectResult("select Balance from FinanceBalance")));
+
+        Cancellation.CurrentRow["ChargesAmount"] = 12.50m;
+        Cancellation.Commit(true);
+        Cancellation.Post();
+        Assert.Equal(0m, Convert.ToDecimal(fStore.SelectResult("select Balance from FinanceBalance")));
+        Assert.Equal(Total, Convert.ToDecimal(fStore.SelectResult("select Amount from FinanceMovement where SourceModule = 'SalesCancellation'")));
+        Assert.Equal(Net, Convert.ToDecimal(fStore.SelectResult(@"
+select L.DebitAmount from JournalEntryLine L join JournalEntry J on J.Id = L.JournalEntryId
+where J.SourceModule = 'SalesCancellation' and L.DisplayOrder = 10")));
     }
 
     /// <summary>
@@ -558,6 +1012,595 @@ where J.SourceModule = 'SalesInvoice' and J.StatusId = 3 and R.CancelledDocument
         Assert.True(Delivery.CanCreateInvoice);
         Assert.All(Delivery.GetTable("TradeLine").Rows.Cast<DataRow>(), Line => Assert.Equal(0m, Line.Field<decimal>("InvoicedQuantity")));
         Assert.Equal(0, fStore.IntegerResult("select count(*) from StockMovement where SourceModule = 'SalesCancellation'", 0));
+    }
+
+    /// <summary>
+    /// Saves a product dimension with a child value.
+    /// </summary>
+    [Fact]
+    public void MaintainsProductDimensionsAndValues()
+    {
+        AppUser User = CreateFirstUser();
+        DataModule Dimensions = DataRegistry.CreateModule("ProductDimension", new UserContext(User));
+        Dimensions.Insert();
+        Dimensions.CurrentRow["Name"] = "Length";
+        MemTable tblValues = Dimensions.GetTable("ProductDimensionValue");
+        DataRow Value = tblValues.NewRow();
+        Value["Name"] = "Long";
+        tblValues.Rows.Add(Value);
+        Dimensions.Commit(true);
+
+        Assert.True(Dimensions.Edit(Dimensions.Id));
+        DataRow Saved = Assert.Single(tblValues.Rows.Cast<DataRow>());
+        Assert.Equal(Dimensions.Id, Saved["ProductDimensionId"]);
+        Assert.Equal("Long", Saved["Name"]);
+        Assert.True(Convert.ToBoolean(Saved["IsActive"]));
+    }
+
+    /// <summary>
+    /// Saves a tax clause and rate and verifies that the tax rule list resolves both references.
+    /// </summary>
+    [Fact]
+    public void MaintainsTaxClausesRatesAndRules()
+    {
+        AppUser User = CreateFirstUser();
+        SampleData.Load(fConnection, User.Id);
+        UserContext Context = new(User);
+
+        DataModule Clauses = DataRegistry.CreateModule("TaxClause", Context);
+        Clauses.Insert();
+        Clauses.CurrentRow["Code"] = "DEMO-TAX";
+        Clauses.CurrentRow["Name"] = "Sample Tax Clause";
+        Clauses.CurrentRow["ClauseText"] = "Applies to the test rule.";
+        Clauses.Commit(true);
+
+        DataModule Rates = DataRegistry.CreateModule("TaxRate", Context);
+        Rates.Insert();
+        Rates.CurrentRow["Code"] = "DEMO-RATE";
+        Rates.CurrentRow["Name"] = "Sample Tax Rate";
+        Rates.CurrentRow["Percent"] = 16.25m;
+        Rates.Commit(true);
+
+        DataModule Rules = DataRegistry.CreateModule("TaxRule", Context);
+        object RuleId = fStore.SelectResult("select Id from TaxRule order by Code");
+        Assert.True(Rules.Edit(RuleId));
+        Rules.CurrentRow["TaxClauseId"] = Clauses.Id;
+        Rules.CurrentRow["TaxRateId"] = Rates.Id;
+        Rules.Commit(true);
+
+        SelectDef List = Rules.ModuleDef.SelectList[0];
+        Assert.True(Rules.ListSelect(List) > 0);
+        DataRow Rule = Assert.Single(Rules.ListTable.Rows.Cast<DataRow>(), Row => Equals(Row["Id"], RuleId));
+        Assert.Equal("DEMO-TAX", Rule["TaxClause__Code"]);
+        Assert.Equal("DEMO-RATE", Rule["TaxRate__Code"]);
+        Assert.Equal(0, Rules.ListSelect("select * from (" + List.SqlText + ") Rules where 1 = 0"));
+        Assert.True(Rates.Edit(Rates.Id));
+        Assert.Equal(16.25m, Rates.CurrentRow.Field<decimal>("Percent"));
+    }
+
+    /// <summary>
+    /// Saves the sales default through application settings and applies it only on insert.
+    /// </summary>
+    [Fact]
+    public void UsesConfiguredSalesPriceListForNewDocuments()
+    {
+        SalesOrderDataModule Existing = (SalesOrderDataModule)OpenSampleOrder();
+        UserContext Context = Existing.UserContext;
+        object ExistingId = Existing.Id;
+        object OriginalType = Existing.CurrentRow["PriceListTypeId"];
+        string RetailId = Convert.ToString(fStore.SelectResult("select Id from PriceListType where Code = 'RETAIL'"));
+        object WholesaleId = fStore.SelectResult("select Id from PriceListType where Code = 'WHOLESALE'");
+        string ExportId = Convert.ToString(fStore.SelectResult("select Id from PriceListType where Code = 'EXPORT'"));
+        fStore.ExecSql("update PriceListType set IsActive = 0 where Code = 'EXPORT'");
+
+        ConfigDialogPacket Settings = Json.Deserialize<ConfigDialogPacket>(AppSettings.LoadJson(Context));
+        ConfigDialogEntry Entry = Assert.Single(Settings.Scopes[ConfigScope.System],
+            Item => Item.Definition.Name == AppSettings.DefaultSalesPriceListType);
+        Assert.Equal("Sales", Entry.Definition.GroupName);
+        Assert.Contains(string.Empty, Entry.Choices.Keys);
+        Assert.Contains(RetailId, Entry.Choices.Keys);
+        Assert.DoesNotContain(ExportId, Entry.Choices.Keys);
+
+        string Changes = Json.Serialize(new ConfigDialogChanges(ConfigScope.System,
+            new Dictionary<string, string> { [AppSettings.DefaultSalesPriceListType] = RetailId }));
+        AppSettings.SaveJson(Changes, Context);
+        Assert.True(Existing.Edit(ExistingId));
+        Assert.Equal(OriginalType, Existing.CurrentRow["PriceListTypeId"]);
+
+        DataModule NewOrder = DataRegistry.CreateModule("SalesOrder", Context);
+        NewOrder.Insert();
+        Assert.Equal(RetailId, NewOrder.CurrentRow["PriceListTypeId"]);
+        NewOrder.Cancel();
+
+        Changes = Json.Serialize(new ConfigDialogChanges(ConfigScope.System,
+            new Dictionary<string, string> { [AppSettings.DefaultSalesPriceListType] = ExportId }));
+        Assert.Throws<ArgumentException>(() => AppSettings.SaveJson(Changes, Context));
+
+        fStore.ExecSql("update PriceListType set IsActive = 0 where Code = 'RETAIL'");
+        NewOrder.Insert();
+        Assert.Equal(WholesaleId, NewOrder.CurrentRow["PriceListTypeId"]);
+        NewOrder.Cancel();
+
+        Changes = Json.Serialize(new ConfigDialogChanges(ConfigScope.System,
+            new Dictionary<string, string> { [AppSettings.DefaultSalesPriceListType] = string.Empty }));
+        AppSettings.SaveJson(Changes, Context);
+        fStore.ExecSql("update PriceListType set IsActive = 1 where Code = 'RETAIL'");
+        fStore.ExecSql("update PriceListType set IsActive = 0 where Code = 'WHOLESALE'");
+        NewOrder.Insert();
+        Assert.Equal(RetailId, NewOrder.CurrentRow["PriceListTypeId"]);
+    }
+
+    /// <summary>
+    /// Selects the applicable sales price before tax and retains it on a transformed line.
+    /// </summary>
+    [Fact]
+    public void ResolvesSalesPriceByCustomerQuantityAndDate()
+    {
+        SalesOrderDataModule Order = (SalesOrderDataModule)OpenSampleOrder();
+        object Id = Order.Id;
+        object CustomerId = Order.CurrentRow["PersonId"];
+        MemTable tblLines = Order.GetTable("TradeLine");
+        DataRow Beans = Assert.Single(tblLines.Rows.Cast<DataRow>(), Row => Row.Field<string>("ProductName") == "Espresso Beans");
+
+        fStore.ExecSql(@"
+insert into PriceList (Id, PriceListTypeId, CustomerId, ProductId, UnitOfMeasureId, MinQuantity, UnitPrice, ValidFrom, ValidTo, IsActive)
+select :Id, PL.PriceListTypeId, :Customer, PL.ProductId, PL.UnitOfMeasureId, 3, 33.9, :Start, :End, 1
+from PriceList PL
+join PriceListType T on T.Id = PL.PriceListTypeId
+where T.Code = 'RETAIL' and PL.ProductId = :Product and PL.CustomerId is null and PL.MinQuantity = 1",
+            new SqlParams().Add("Id", Guid.NewGuid().ToString("D")).Add("Customer", CustomerId).Add("Product", Beans["ProductId"])
+                .Add("Start", new DateTime(2026, 1, 1)).Add("End", new DateTime(2026, 12, 31)));
+
+        Order.CurrentRow["TradeDate"] = new DateTime(2026, 6, 1);
+        Order.CurrentRow["PriceListTypeId"] = fStore.SelectResult("select Id from PriceListType where Code = 'RETAIL'");
+        Assert.Equal(16.3717m, Beans.Field<decimal>("UnitPrice"));
+        Beans["Quantity"] = 3m;
+        Assert.Equal(30m, Beans.Field<decimal>("UnitPrice"));
+
+        Order.CurrentRow["TradeDate"] = new DateTime(2027, 1, 1);
+        Assert.Equal(16.3717m, Beans.Field<decimal>("UnitPrice"));
+        Order.CurrentRow["TradeDate"] = new DateTime(2026, 6, 1);
+        Assert.Equal(30m, Beans.Field<decimal>("UnitPrice"));
+
+        object ProductId = Beans["ProductId"];
+        Beans["UnitPrice"] = 31m;
+        Order.Commit(true);
+        Order.Post();
+        Assert.True(Order.Edit(Id));
+        SalesDeliveryNoteDataModule Delivery = Order.CreateDeliveryNote();
+        DataRow DeliveredBeans = Assert.Single(Delivery.GetTable("TradeLine").Rows.Cast<DataRow>(),
+            Row => Equals(Row["ProductId"], ProductId));
+        DeliveredBeans["Quantity"] = 2m;
+        Assert.Equal(31m, DeliveredBeans.Field<decimal>("UnitPrice"));
+    }
+
+    /// <summary>
+    /// Saves a quantity-tier price and lists its product and price list type.
+    /// </summary>
+    [Fact]
+    public void MaintainsPriceListEntries()
+    {
+        AppUser User = CreateFirstUser();
+        SampleData.Load(fConnection, User.Id);
+        DataModule Prices = DataRegistry.CreateModule("PriceList", new UserContext(User));
+
+        Prices.Insert();
+        DataRow Product = fStore.SelectResults("select Id, PrimaryUnitOfMeasureId from Product where Name = 'Espresso Beans'");
+        Prices.CurrentRow["ProductId"] = Product["Id"];
+        Prices.CurrentRow["UnitOfMeasureId"] = Product["PrimaryUnitOfMeasureId"];
+        Prices.CurrentRow["PriceListTypeId"] = fStore.SelectResult("select Id from PriceListType order by Code");
+        Prices.CurrentRow["MinQuantity"] = 12m;
+        Prices.CurrentRow["UnitPrice"] = 18.75m;
+        Prices.CurrentRow["ValidFrom"] = new DateTime(2031, 1, 1);
+        Prices.Commit(true);
+
+        Assert.True(Prices.Edit(Prices.Id));
+        Assert.Equal(12m, Prices.CurrentRow.Field<decimal>("MinQuantity"));
+        Assert.Equal(18.75m, Prices.CurrentRow.Field<decimal>("UnitPrice"));
+        Assert.True(Prices.CurrentRow.IsNull("CustomerId"));
+        Assert.True(Prices.CurrentRow.IsNull("ValidTo"));
+
+        SelectDef List = Prices.ModuleDef.SelectList[0];
+        Assert.True(Prices.ListSelect(List) > 0);
+        DataRow Listed = Assert.Single(Prices.ListTable.Rows.Cast<DataRow>(), Row => Equals(Row["Id"], Prices.Id));
+        Assert.Equal("Espresso Beans", Listed["Product__Name"]);
+        Assert.False(string.IsNullOrWhiteSpace(Listed.Field<string>("PriceListType__Name")));
+        Assert.Equal(0, Prices.ListSelect("select * from (" + List.SqlText + ") PriceEntries where 1 = 0"));
+    }
+
+    /// <summary>
+    /// Saves a cash account with its configured currency and branch and exposes it in the active lookup.
+    /// </summary>
+    [Fact]
+    public void MaintainsCashAccountsAndTheirLookup()
+    {
+        AppUser User = CreateFirstUser();
+        SampleData.Load(fConnection, User.Id);
+        DataModule Accounts = DataRegistry.CreateModule("CashAccount", new UserContext(User));
+
+        Accounts.Insert();
+        Accounts.CurrentRow["Name"] = "Workshop Cash";
+        Accounts.CurrentRow["CurrencyId"] = fStore.SelectResult("select Id from Currency where Code = 'EUR'");
+        Accounts.CurrentRow["CompanyBranchId"] = fStore.SelectResult("select Id from CompanyBranch order by Code");
+        Accounts.CurrentRow["Balance"] = 150m;
+        Accounts.Commit(true);
+        object Id = Accounts.Id;
+        Assert.StartsWith("CASH-", Accounts.CurrentRow.Field<string>("Code"));
+
+        SelectDef List = Accounts.ModuleDef.SelectList[0];
+        Assert.True(Accounts.ListSelect(List) > 0);
+        DataRow Listed = Assert.Single(Accounts.ListTable.Rows.Cast<DataRow>(), Row => Equals(Row["Id"], Id));
+        Assert.Equal("EUR", Listed["Currency__Code"]);
+        Assert.False(string.IsNullOrWhiteSpace(Listed.Field<string>("CompanyBranch__Name")));
+        Assert.Equal(150m, Convert.ToDecimal(Listed["Balance"]));
+
+        LookupDef Lookup = DataRegistry.Lookups.Get("CashAccount");
+        Assert.Contains(fStore.Select(Lookup.SqlText).Rows.Cast<DataRow>(), Row => Equals(Row["Id"], Id));
+        Assert.True(Accounts.Edit(Id));
+        Accounts.CurrentRow["IsActive"] = false;
+        Accounts.Commit(true);
+        Assert.DoesNotContain(fStore.Select(Lookup.SqlText).Rows.Cast<DataRow>(), Row => Equals(Row["Id"], Id));
+    }
+
+    /// <summary>
+    /// Saves a fiscal year and its periods and preserves the closed flags on reload.
+    /// </summary>
+    [Fact]
+    public void MaintainsFiscalYearAndPeriods()
+    {
+        AppUser User = CreateFirstUser();
+        DataModule Years = DataRegistry.CreateModule("FiscalYear", new UserContext(User));
+        DateTime Start = new(2031, 1, 1);
+        DateTime End = new(2031, 12, 31);
+
+        Years.Insert();
+        Years.CurrentRow["Code"] = "FY-2031";
+        Years.CurrentRow["Name"] = "Fiscal Year 2031";
+        Years.CurrentRow["StartDate"] = Start;
+        Years.CurrentRow["EndDate"] = End;
+        Years.CurrentRow["IsClosed"] = true;
+
+        MemTable tblPeriods = Years.GetTable("FiscalPeriod");
+        DataRow Period = tblPeriods.NewRow();
+        Period["Code"] = "FY-2031-01";
+        Period["Name"] = "January 2031";
+        Period["PeriodNo"] = 1;
+        Period["StartDate"] = Start;
+        Period["EndDate"] = new DateTime(2031, 1, 31);
+        Period["IsClosed"] = true;
+        tblPeriods.Rows.Add(Period);
+        Years.Commit(true);
+
+        Assert.True(Years.Edit(Years.Id));
+        Assert.True(Convert.ToBoolean(Years.CurrentRow["IsClosed"]));
+        DataRow SavedPeriod = Assert.Single(tblPeriods.Rows.Cast<DataRow>());
+        Assert.Equal(Years.Id, SavedPeriod["YearId"]);
+        Assert.True(Convert.ToBoolean(SavedPeriod["IsClosed"]));
+        Assert.Equal(Start, SavedPeriod.Field<DateTime>("StartDate"));
+        Assert.Equal(1, Years.ListSelect(Years.ModuleDef.SelectList[0]));
+    }
+
+    /// <summary>
+    /// Saves and reopens entries in the operational reference tables.
+    /// </summary>
+    [Theory]
+    [InlineData("Carrier", true, true)]
+    [InlineData("DiscountCategory", false, false)]
+    [InlineData("ExpenseCategory", true, false)]
+    [InlineData("ProductBrand", false, false)]
+    [InlineData("SalesPerson", false, true)]
+    [InlineData("StockReason", true, true)]
+    [InlineData("SupplierCategory", false, false)]
+    public void MaintainsOperationalReference(string Name, bool ManualCode, bool HasActive)
+    {
+        AppUser User = CreateFirstUser();
+        DataModule Module = DataRegistry.CreateModule(Name, new UserContext(User));
+        Module.Insert();
+        Module.CurrentRow["Name"] = "Example " + Name;
+        if (ManualCode)
+        {
+            Module.CurrentRow["Code"] = "EXAMPLE";
+        }
+        Module.Commit(true);
+        object Id = Module.Id;
+
+        Assert.True(Module.Edit(Id));
+        Assert.Equal("Example " + Name, Module.CurrentRow["Name"]);
+        if (Name == "SalesPerson")
+        {
+            Assert.Equal("0001", Module.CurrentRow["Code"]);
+        }
+        if (HasActive)
+        {
+            Assert.True(Convert.ToBoolean(Module.CurrentRow["IsActive"]));
+            Module.CurrentRow["IsActive"] = false;
+            Module.Commit(true);
+            Assert.False(Convert.ToBoolean(Module.CurrentRow["IsActive"]));
+        }
+
+        Assert.Equal(1, Module.ListSelect(Module.ModuleDef.SelectList[0]));
+    }
+
+    /// <summary>
+    /// Saves a Version 2 asset with a valid product supplier and audited depreciation history.
+    /// </summary>
+    [Fact]
+    public void MaintainsAssetWithAuditedDepreciationHistory()
+    {
+        AppUser User = CreateFirstUser();
+        SampleData.Load(fConnection, User.Id);
+        DataModule Assets = DataRegistry.CreateModule("Asset", new UserContext(User));
+
+        Assets.Insert();
+        Assets.CurrentRow["Name"] = "Workshop Machine";
+        Assets.CurrentRow["AssetCategoryId"] = fStore.SelectResult("select Id from AssetCategory order by Name");
+        Assets.CurrentRow["DepreciationMethodId"] = fStore.SelectResult("select Id from AssetDepreciationMethod order by Name");
+        Assets.CurrentRow["AcquisitionDate"] = DateTime.Today;
+        Assets.CurrentRow["AcquisitionCost"] = 1200m;
+        Assets.CurrentRow["UsefulLifeMonths"] = 24;
+        LookupDef Suppliers = DataRegistry.Lookups.Get("AssetProductSupplier");
+        object SupplierId = fStore.Select(Suppliers.SqlText).Rows[0]["Id"];
+        Assets.CurrentRow["SupplierId"] = SupplierId;
+
+        MemTable tblLines = Assets.GetTable("AssetDepreciationLine");
+        DataRow Line = tblLines.NewRow();
+        Line["DepreciationDate"] = DateTime.Today;
+        Line["DepreciationAmount"] = 50m;
+        Line["AccumulatedDepreciation"] = 50m;
+        Line["BookValueAfter"] = 1150m;
+        tblLines.Rows.Add(Line);
+        Assets.Commit(true);
+        object Id = Assets.Id;
+        Assert.StartsWith("AST-", Assets.CurrentRow.Field<string>("Code"));
+
+        Assert.True(Assets.Edit(Id));
+        Assert.Equal(SupplierId, Assets.CurrentRow["SupplierId"]);
+        DataRow SavedLine = Assert.Single(tblLines.Rows.Cast<DataRow>());
+        Assert.Equal(User.Id, SavedLine["CreatedBy"]);
+        Assert.False(SavedLine.IsNull("CreatedAt"));
+        Assert.Equal(1150m, SavedLine.Field<decimal>("BookValueAfter"));
+
+        SelectDef List = Assets.ModuleDef.SelectList[0];
+        Assert.Equal(3, Assets.ListSelect(List));
+        DataRow Asset = Assert.Single(Assets.ListTable.Rows.Cast<DataRow>(), Row => Equals(Row["Id"], Id));
+        Assert.Equal((int)AssetStatus.Draft, Convert.ToInt32(Asset["AssetStatus"]));
+        Assert.Equal(0, Assets.ListSelect("select * from (" + List.SqlText + ") Assets where 1 = 0"));
+    }
+
+    /// <summary>
+    /// Saves a fixed asset with its catalogs and maintenance history.
+    /// </summary>
+    [Fact]
+    public void MaintainsFixedAssetsAndAssetReferenceData()
+    {
+        AppUser User = CreateFirstUser();
+        SampleData.Load(fConnection, User.Id);
+        UserContext Context = new(User);
+        DataModule Categories = DataRegistry.CreateModule("AssetCategory", Context);
+        Categories.Insert();
+        Categories.CurrentRow["Name"] = "Workshop Equipment";
+        Categories.Commit(true);
+        object CategoryId = Categories.Id;
+        Assert.True(Convert.ToBoolean(Categories.CurrentRow["IsActive"]));
+
+        DataModule Assets = DataRegistry.CreateModule("FixedAsset", Context);
+        Assets.Insert();
+        Assets.CurrentRow["Name"] = "Workshop Drill";
+        Assets.CurrentRow["AssetCategoryId"] = CategoryId;
+        Assets.CurrentRow["AssetLocationId"] = fStore.SelectResult("select Id from AssetLocation order by Name");
+        Assets.CurrentRow["AssetDepreciationMethodId"] = fStore.SelectResult("select Id from AssetDepreciationMethod order by Name");
+        Assets.CurrentRow["PurchaseValue"] = 250m;
+
+        MemTable tblMaintenance = Assets.GetTable("AssetMaintenance");
+        DataRow Maintenance = tblMaintenance.NewRow();
+        Maintenance["Date"] = DateTime.Today;
+        Maintenance["Description"] = "Initial inspection";
+        tblMaintenance.Rows.Add(Maintenance);
+        Assets.Commit(true);
+        object Id = Assets.Id;
+        Assert.StartsWith("AST-", Assets.CurrentRow.Field<string>("Code"));
+
+        Assert.True(Assets.Edit(Id));
+        Assert.Equal(CategoryId, Assets.CurrentRow["AssetCategoryId"]);
+        Assert.Equal("Initial inspection", Assert.Single(tblMaintenance.Rows.Cast<DataRow>())["Description"]);
+
+        SelectDef List = Assets.ModuleDef.SelectList[0];
+        Assert.Equal(3, Assets.ListSelect(List));
+        DataRow Listed = Assert.Single(Assets.ListTable.Rows.Cast<DataRow>(), Row => Equals(Row["Id"], Id));
+        Assert.Equal("Workshop Equipment", Listed["AssetCategory__Name"]);
+        Assert.Equal(0, Assets.ListSelect("select * from (" + List.SqlText + ") Assets where 1 = 0"));
+    }
+
+    /// <summary>
+    /// Saves a document type configuration and posts using its selected number series.
+    /// </summary>
+    [Fact]
+    public void PostsUsingNumberSeriesSelectedOnDocumentType()
+    {
+        SalesOrderDataModule Order = (SalesOrderDataModule)OpenSampleOrder();
+        DataModule Types = DataRegistry.CreateModule("DocumentType", Order.UserContext);
+        LookupDef Modules = DataRegistry.Lookups.Get("ModuleName");
+        LookupSource Source = TypeStore.CreateInstance<LookupSource>(Modules.ClassName);
+        Source.Initialize(Modules);
+        Assert.NotNull(Source.FindItem("SalesOrder"));
+        Assert.Null(Source.FindItem("Account"));
+
+        object TypeId = Order.CurrentRow["DocumentTypeId"];
+        Assert.True(Types.Edit(TypeId));
+        Types.CurrentRow["NumberSeriesId"] = fStore.SelectResult(
+            $"select Id from {DbConfig.SysNumberSeriesTableName} where Code = 'PurchaseOrder'");
+        Types.Commit(true);
+
+        SelectDef List = Types.ModuleDef.SelectList[0];
+        Assert.True(Types.ListSelect(List) > 0);
+        DataRow Type = Assert.Single(Types.ListTable.Rows.Cast<DataRow>(), Row => Equals(Row["Id"], TypeId));
+        Assert.Equal("PurchaseOrder", Type.Field<string>("NumberSeries__Code"));
+        Assert.Equal(0, Types.ListSelect("select * from (" + List.SqlText + ") Types where 1 = 0"));
+        Assert.StartsWith("PO-", Order.Post());
+    }
+
+    /// <summary>
+    /// Saves an account below a non-posting parent and keeps it out of the posting lookup when disabled.
+    /// </summary>
+    [Fact]
+    public void MaintainsChartOfAccountsAndPostingLookup()
+    {
+        AppUser User = CreateFirstUser();
+        SampleData.Load(fConnection, User.Id);
+        DataModule Accounts = DataRegistry.CreateModule("Account", new UserContext(User));
+
+        LookupDef Parents = DataRegistry.Lookups.Get("AccountParent");
+        LookupDef Posting = DataRegistry.Lookups.Get("Account");
+        DataTable tblParents = fStore.Select(Parents.SqlText);
+        object ParentId = Assert.Single(tblParents.Rows.Cast<DataRow>(), Row => Row.Field<string>("Name") == "Assets")["Id"];
+        Assert.DoesNotContain(fStore.Select(Posting.SqlText).Rows.Cast<DataRow>(), Row => Equals(Row["Id"], ParentId));
+
+        Accounts.Insert();
+        Accounts.CurrentRow["Code"] = "10-9900";
+        Accounts.CurrentRow["Name"] = "Clearing Account";
+        Accounts.CurrentRow["ParentAccountId"] = ParentId;
+        Accounts.CurrentRow["AccountTypeId"] = (int)AccountType.Asset;
+        Accounts.CurrentRow["NormalBalanceId"] = (int)NormalBalance.Debit;
+        Accounts.Commit(true);
+        object Id = Accounts.Id;
+        Assert.Contains(fStore.Select(Posting.SqlText).Rows.Cast<DataRow>(), Row => Equals(Row["Id"], Id));
+
+        Assert.True(Accounts.Edit(Id));
+        Assert.Equal(ParentId, Accounts.CurrentRow["ParentAccountId"]);
+        Accounts.CurrentRow["IsActive"] = false;
+        Accounts.Commit(true);
+        Assert.DoesNotContain(fStore.Select(Posting.SqlText).Rows.Cast<DataRow>(), Row => Equals(Row["Id"], Id));
+
+        SelectDef List = Accounts.ModuleDef.SelectList[0];
+        Assert.True(Accounts.ListSelect(List) > 0);
+        DataRow AccountRow = Assert.Single(Accounts.ListTable.Rows.Cast<DataRow>(), Row => Equals(Row["Id"], Id));
+        Assert.Equal((int)AccountType.Asset, Convert.ToInt32(AccountRow["AccountType"]));
+        Assert.Equal((int)NormalBalance.Debit, Convert.ToInt32(AccountRow["NormalBalance"]));
+        Assert.Equal(0, Accounts.ListSelect("select * from (" + List.SqlText + ") Inquiry where 1 = 0"));
+    }
+
+    /// <summary>
+    /// Rejects an unbalanced draft and posts a balanced manual entry with its lines and audit fields.
+    /// </summary>
+    [Fact]
+    public void PostsBalancedManualJournalEntry()
+    {
+        SalesInvoiceDataModule Invoice = OpenPostedInvoice(OpenPostedDelivery());
+        JournalEntryDataModule Journal = Assert.IsType<JournalEntryDataModule>(
+            DataRegistry.CreateModule("JournalEntry", Invoice.UserContext));
+        SelectDef List = Journal.ModuleDef.SelectList[0];
+        Assert.Equal(1, Journal.ListSelect(List));
+        Assert.True(Journal.Edit(Journal.ListTable.Rows[0]["Id"]));
+        Assert.Equal(TradeStatus.Posted, Journal.Status);
+        Assert.NotEmpty(Journal.GetTable("JournalEntryLine").Rows.Cast<DataRow>());
+        Assert.Equal(0, Journal.ListSelect("select * from (" + List.SqlText + ") Inquiry where 1 = 0"));
+
+        Journal.Insert();
+        MemTable tblLines = Journal.GetTable("JournalEntryLine");
+        DataRow Debit = tblLines.NewRow();
+        Debit["AccountId"] = fStore.SelectResult("select Id from Account where Code = '10-2000'");
+        Debit["DebitAmount"] = 100m;
+        tblLines.Rows.Add(Debit);
+        DataRow Credit = tblLines.NewRow();
+        Credit["AccountId"] = fStore.SelectResult("select Id from Account where Code = '10-3000'");
+        Credit["CreditAmount"] = 90m;
+        tblLines.Rows.Add(Credit);
+
+        Assert.Equal(100m, Journal.CurrentRow.Field<decimal>("TotalDebit"));
+        Assert.Equal(90m, Journal.CurrentRow.Field<decimal>("TotalCredit"));
+        Assert.Throws<InvalidOperationException>(() => Journal.Commit(true));
+        Credit["CreditAmount"] = 100m;
+        Journal.Commit(true);
+
+        object Id = Journal.Id;
+        Assert.StartsWith("DRAFT-JE-", Journal.CurrentRow.Field<string>("Code"));
+        fStore.ExecSql("update Account set IsActive = 0 where Code = '10-2000'");
+        Assert.Throws<InvalidOperationException>(() => Journal.Post());
+        fStore.ExecSql("update Account set IsActive = 1 where Code = '10-2000'");
+        string Code = Journal.Post();
+        Assert.StartsWith("JE-", Code);
+        Assert.EndsWith("-000001", Code);
+        Assert.True(Journal.Edit(Id));
+        Assert.Equal(TradeStatus.Posted, Journal.Status);
+        Assert.True(Convert.ToBoolean(Journal.CurrentRow["IsLocked"]));
+        Assert.Equal(Invoice.UserContext.CurrentUser.Id, Journal.CurrentRow["PostedBy"]);
+        Assert.Equal(100m, Journal.CurrentRow.Field<decimal>("TotalCredit"));
+        Assert.Throws<InvalidOperationException>(() => Journal.CheckCanDelete(Id));
+    }
+
+    /// <summary>
+    /// Defaults new payments from Finance settings and matches the invoice currency when settling.
+    /// </summary>
+    [Fact]
+    public void UsesFinanceDefaultsAndRespectsInvoiceCurrency()
+    {
+        SalesInvoiceDataModule Invoice = OpenPostedInvoice(OpenPostedDelivery());
+        UserContext Context = Invoice.UserContext;
+        string MethodId = Convert.ToString(fStore.SelectResult("select Id from PaymentMethod where Code = '30'"));
+        object EuroBankId = fStore.SelectResult("select Id from CompanyBankAccount where Code = 'MAIN-EUR'");
+        object UsdId = fStore.SelectResult("select Id from Currency where Code = 'USD'");
+        string UsdBankId = Guid.NewGuid().ToString("D");
+        fStore.ExecSql(@"
+insert into CompanyBankAccount (Id, CompanyId, Code, Name, BankName, Iban, CurrencyId, IsDefault, IsActive)
+values (:Id, :CompanyId, 'MAIN-USD', 'USD Account', 'Test Bank', 'TEST-USD', :CurrencyId, 0, 1)",
+            new SqlParams().Add("Id", UsdBankId).Add("CompanyId", SystemSchema.DefaultCompanyId).Add("CurrencyId", UsdId));
+
+        AppSettings.SaveJson(Json.Serialize(new ConfigDialogChanges(ConfigScope.System,
+            new Dictionary<string, string>
+            {
+                [AppSettings.DefaultFinancePaymentMethod] = MethodId,
+                [AppSettings.DefaultFinanceBankAccount] = UsdBankId,
+            })), Context);
+
+        DataModule Payment = DataRegistry.CreateModule("SupplierPayment", Context);
+        Payment.Insert();
+        Assert.Equal(MethodId, Payment.CurrentRow["PaymentMethodId"]);
+        Assert.Equal(UsdBankId, Payment.CurrentRow["CompanyBankAccountId"]);
+        Assert.Equal(UsdId, Payment.CurrentRow["CurrencyId"]);
+
+        PaymentDataModule Receipt = Invoice.CreateCustomerReceipt();
+        Assert.Equal(MethodId, Receipt.CurrentRow["PaymentMethodId"]);
+        Assert.Equal(EuroBankId, Receipt.CurrentRow["CompanyBankAccountId"]);
+        Assert.Equal(Invoice.CurrentRow["CurrencyId"], Receipt.CurrentRow["CurrencyId"]);
+        Receipt.Commit(true);
+        Assert.StartsWith("CREC-", Receipt.Post());
+    }
+
+    /// <summary>
+    /// Shows a posted receipt in both finance inquiries with its currency and counterparty.
+    /// </summary>
+    [Fact]
+    public void ListsFinanceBalancesAndMovementsForPostedReceipt()
+    {
+        SalesInvoiceDataModule Invoice = OpenPostedInvoice(OpenPostedDelivery());
+        PaymentDataModule Receipt = Invoice.CreateCustomerReceipt();
+        DataRow Settlement = Assert.Single(Receipt.GetTable("PaymentSettlement").Rows.Cast<DataRow>());
+        Assert.Equal("CUST-ACME", Receipt.CurrentRow.Field<string>("Person__Code"));
+        Assert.Equal("Acme Retail SA", Receipt.CurrentRow.Field<string>("Person__Name"));
+        Assert.Equal(Invoice.CurrentRow["Code"], Settlement["FinanceMovement__DocumentCode"]);
+        Settlement["Amount"] = 100m;
+        Receipt.Commit(true);
+        string Code = Receipt.Post();
+
+        DataModule Balances = DataRegistry.CreateModule("FinanceBalance", Invoice.UserContext);
+        SelectDef BalanceList = Balances.ModuleDef.SelectList[0];
+        Assert.Equal(2, Balances.ListSelect(BalanceList));
+        DataRow Customer = Assert.Single(Balances.ListTable.Rows.Cast<DataRow>(), Row => !Row.IsNull("PersonId"));
+        Assert.Equal(259.72m, Convert.ToDecimal(Customer["Balance"]));
+        Assert.False(string.IsNullOrWhiteSpace(Customer.Field<string>("Person__Name")));
+        Assert.False(string.IsNullOrWhiteSpace(Customer.Field<string>("Currency__Code")));
+
+        DataModule Movements = DataRegistry.CreateModule("FinanceMovement", Invoice.UserContext);
+        SelectDef MovementList = Movements.ModuleDef.SelectList[0];
+        Assert.Equal(3, Movements.ListSelect(MovementList));
+        DataRow[] ReceiptMovements = Movements.ListTable.Rows.Cast<DataRow>()
+            .Where(Row => Row.Field<string>("DocumentCode") == Code).ToArray();
+        Assert.Equal(2, ReceiptMovements.Length);
+        Assert.All(ReceiptMovements, Row => Assert.Equal(100m, Convert.ToDecimal(Row["Amount"])));
+        Assert.Contains(ReceiptMovements, Row => !string.IsNullOrWhiteSpace(Row.Field<string>("CompanyBankAccount__Name")));
+
+        Assert.Equal(0, Balances.ListSelect("select * from (" + BalanceList.SqlText + ") Inquiry where 1 = 0"));
+        Assert.Equal(0, Movements.ListSelect("select * from (" + MovementList.SqlText + ") Inquiry where 1 = 0"));
     }
 
     /// <summary>
@@ -926,6 +1969,8 @@ where L.SourceModule = :Module and A.Code = :Code";
 
         PaymentDataModule Cancellation = Payment.CreateCancellation();
         PaymentDataModule Duplicate = Payment.CreateCancellation();
+        Assert.Equal("SUP-HELIOS", Cancellation.CurrentRow.Field<string>("Person__Code"));
+        Assert.Equal("Helios Supplies OE", Cancellation.CurrentRow.Field<string>("Person__Name"));
         Cancellation.Commit(true);
         Duplicate.Commit(true);
         Assert.StartsWith("SPAY-CANCEL-", Cancellation.Post());
@@ -974,6 +2019,9 @@ where F.SourceModule = 'SupplierPayment' and R.CancelledMovementId = F.Id and F.
         StockTradeDataModule Duplicate = Transfer.CreateCancellation();
         Assert.Equal(Retail, Cancellation.CurrentRow["WarehouseId"]);
         Assert.Equal(Main, Cancellation.CurrentRow["ToWarehouseId"]);
+        DataRow CancellationLine = Assert.Single(Cancellation.GetTable("StockTradeLine").Rows.Cast<DataRow>());
+        Assert.Equal("000002", CancellationLine.Field<string>("Product__Code"));
+        Assert.Equal("Espresso Beans", CancellationLine.Field<string>("Product__Name"));
         Cancellation.Commit(true);
         object CancellationId = Cancellation.Id;
         Duplicate.Commit(true);
@@ -1047,6 +2095,45 @@ where F.SourceModule = 'SupplierPayment' and R.CancelledMovementId = F.Id and F.
 select B.PrimaryQuantity from StockBalance B join Product P on P.Id = B.ProductId
 where P.Name = 'Espresso Beans' and B.WarehouseId = :Warehouse", 0m,
             new SqlParams().Add("Warehouse", Warehouse)));
+    }
+
+    /// <summary>
+    /// Lists warehouse balances, movements and reservations with their product and warehouse details.
+    /// </summary>
+    [Fact]
+    public void ListsStockInquiriesWithProductAndWarehouseDetails()
+    {
+        SalesOrderDataModule Order = (SalesOrderDataModule)OpenSampleOrder();
+        object OrderId = Order.Id;
+        Order.Post();
+
+        // The inquiry reads reservations written by other workflows or imported data.
+        fStore.ExecSql(@"
+insert into StockReservation
+    (Id, ProductId, WarehouseId, ReservedQuantity, SourceModule, SourceTable, SourceId, SourceLineId, CreatedAt)
+select L.Id, L.ProductId, coalesce(L.WarehouseId, T.WarehouseId), L.Quantity,
+       'SalesOrder', 'Trade', T.Id, L.Id, T.TradeDate
+from TradeLine L
+join Trade T on T.Id = L.TradeId
+where T.Id = :Id", new SqlParams().Add("Id", OrderId));
+
+        foreach (string Name in new[] { "StockBalance", "StockMovement", "StockReservation" })
+        {
+            DataModule Inquiry = DataRegistry.CreateModule(Name, Order.UserContext);
+            SelectDef List = Inquiry.ModuleDef.SelectList[0];
+            int Count = Inquiry.ListSelect(List);
+
+            Assert.True(Count > 0, Name);
+            Assert.Equal(fStore.IntegerResult("select count(*) from " + Name, 0), Count);
+            Assert.All(Inquiry.ListTable.Rows.Cast<DataRow>(), Row =>
+            {
+                Assert.False(string.IsNullOrWhiteSpace(Row.Field<string>("Product__Code")));
+                Assert.False(string.IsNullOrWhiteSpace(Row.Field<string>("Warehouse__Code")));
+            });
+
+            Assert.Equal(0, Inquiry.ListSelect("select * from (" + List.SqlText + ") Inquiry where 1 = 0"));
+            Assert.Equal(typeof(string), Inquiry.ListTable.Columns["Product__Name"].DataType);
+        }
     }
 
     /// <summary>

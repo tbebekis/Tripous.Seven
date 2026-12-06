@@ -831,19 +831,19 @@
     ["96271E6C-FEA3-4407-9FC3-1C782CC5A74C", "000007", "Mineral Water", 1, "7BF92A24-F8DD-4929-A41E-23AD6B9A5884", "3EFAA9EB-2830-4B95-B539-0FD24A9EFE60", "26AEFDBD-5CDC-48AB-9B1C-DB79B12FE958", "5200000000073", 1.0, 0.001, 1, "#06B6D4", "Bottle", null],
     ["D9C6DBEB-0315-4F47-B3AB-699E4BE6C55F", "000008", "Orange Juice", 1, "7BF92A24-F8DD-4929-A41E-23AD6B9A5884", "3EFAA9EB-2830-4B95-B539-0FD24A9EFE60", "26AEFDBD-5CDC-48AB-9B1C-DB79B12FE958", "5200000000080", 1.05, 0.001, 1, "#F97316", "CupSoda", null]
   ]},
-  {"Table": "PersonAddress", "Columns": ["Id", "PersonId", "AddressTypeId", "Code", "Name", "CountryId", "Region", "City", "PostalCode", "AddressLine1", "AddressLine2", "IsDefault", "Notes"], "Rows": [
-    ["FD602D5D-4F1A-4165-B17B-CEFD2B4053B5", "DDB3342E-CA2C-4C15-92EC-B83B02515EEE", 2, "ADR-ACME-BILL", "Billing Address", "06E01D93-76E5-4961-8127-475DB633B2CC", null, "Athens", "10563", "10 Ermou Street", null, 1, null],
-    ["1ADE7730-67A5-43CE-A9AD-9A1E8246331D", "DDB3342E-CA2C-4C15-92EC-B83B02515EEE", 3, "ADR-ACME-SHIP", "Shipping Address", "06E01D93-76E5-4961-8127-475DB633B2CC", null, "Athens", "10435", "20 Iera Odos", null, 1, null],
-    ["4C5D67AB-FB82-40CA-9529-822B146F1B41", "29E23970-70E1-4F34-807D-CC6EC5007D12", 2, "ADR-NORTH-BILL", "Billing Address", "06E01D93-76E5-4961-8127-475DB633B2CC", null, "Athens", "11523", "25 Kifisias Avenue", null, 1, null],
-    ["710F90B4-FFC7-4122-BEA5-74CF87784F01", "29E23970-70E1-4F34-807D-CC6EC5007D12", 3, "ADR-NORTH-SHIP", "Shipping Address", "06E01D93-76E5-4961-8127-475DB633B2CC", null, "Marousi", "15124", "80 Kifisias Avenue", null, 1, null],
-    ["549F9179-B051-4106-BD48-39B081A19760", "340A013D-F0A0-4265-83B6-572F127C09BE", 2, "ADR-HELIOS-BILL", "Billing Address", "06E01D93-76E5-4961-8127-475DB633B2CC", null, "Piraeus", "18531", "8 Piraeus Street", null, 1, null],
-    ["FCFA986F-0098-4472-BE55-1625D77683F6", "340A013D-F0A0-4265-83B6-572F127C09BE", 3, "ADR-HELIOS-SHIP", "Shipping Address", "06E01D93-76E5-4961-8127-475DB633B2CC", null, "Aspropyrgos", "19300", "12 Industrial Road", null, 1, null],
-    ["0B0A4848-C741-49FA-ABE6-26C5CB0011CC", "58B07AF0-9B67-4B56-82CE-8623E86DE6E8", 2, "ADR-BERLIN-BILL", "Billing Address", "978A18B3-17B7-4957-AA5E-BCA76917B939", null, "Berlin", "10178", "42 Alexanderplatz", null, 1, null],
-    ["F1FDCDBF-57A9-4EA4-AA8A-F36CB0A45445", "58B07AF0-9B67-4B56-82CE-8623E86DE6E8", 3, "ADR-BERLIN-SHIP", "Shipping Address", "978A18B3-17B7-4957-AA5E-BCA76917B939", null, "Berlin", "10179", "18 Holzmarktstrasse", null, 1, null],
-    ["AAD653E6-B092-42AE-ACD5-ECE608604EB4", "DC5DD69C-B353-4A31-BB49-29A3507C7D28", 2, "ADR-NIKOS-BILL", "Home Address", "06E01D93-76E5-4961-8127-475DB633B2CC", null, "Athens", "10434", "15 Patision Street", null, 1, null],
-    ["C4C1E333-7860-4094-8C1D-CE6B4F8353D9", "DC5DD69C-B353-4A31-BB49-29A3507C7D28", 3, "ADR-NIKOS-SHIP", "Delivery Address", "06E01D93-76E5-4961-8127-475DB633B2CC", null, "Athens", "10434", "15 Patision Street", null, 1, null],
-    ["278A72BA-6C19-4514-8E3C-218A316F325A", "FDD38260-BE67-41F0-BBD0-3890862E0FF5", 2, "ADR-LIBERTY-BILL", "Billing Address", "A8AC51D8-6404-47C8-921B-6D1E94A7BBFC", null, "San Francisco", "94105", "100 Market Street", null, 1, null],
-    ["0736C882-EC5B-40A6-99E1-EB0F50DF319D", "FDD38260-BE67-41F0-BBD0-3890862E0FF5", 3, "ADR-LIBERTY-SHIP", "Shipping Address", "A8AC51D8-6404-47C8-921B-6D1E94A7BBFC", null, "San Francisco", "94107", "250 King Street", null, 1, null]
+  {"Table": "PersonAddress", "Columns": ["Id", "PersonId", "AddressTypeId", "Name", "CountryId", "Region", "City", "PostalCode", "AddressLine1", "AddressLine2", "IsDefault", "Notes"], "Rows": [
+    ["FD602D5D-4F1A-4165-B17B-CEFD2B4053B5", "DDB3342E-CA2C-4C15-92EC-B83B02515EEE", 2, "Billing Address", "06E01D93-76E5-4961-8127-475DB633B2CC", null, "Athens", "10563", "10 Ermou Street", null, 1, null],
+    ["1ADE7730-67A5-43CE-A9AD-9A1E8246331D", "DDB3342E-CA2C-4C15-92EC-B83B02515EEE", 3, "Shipping Address", "06E01D93-76E5-4961-8127-475DB633B2CC", null, "Athens", "10435", "20 Iera Odos", null, 1, null],
+    ["4C5D67AB-FB82-40CA-9529-822B146F1B41", "29E23970-70E1-4F34-807D-CC6EC5007D12", 2, "Billing Address", "06E01D93-76E5-4961-8127-475DB633B2CC", null, "Athens", "11523", "25 Kifisias Avenue", null, 1, null],
+    ["710F90B4-FFC7-4122-BEA5-74CF87784F01", "29E23970-70E1-4F34-807D-CC6EC5007D12", 3, "Shipping Address", "06E01D93-76E5-4961-8127-475DB633B2CC", null, "Marousi", "15124", "80 Kifisias Avenue", null, 1, null],
+    ["549F9179-B051-4106-BD48-39B081A19760", "340A013D-F0A0-4265-83B6-572F127C09BE", 2, "Billing Address", "06E01D93-76E5-4961-8127-475DB633B2CC", null, "Piraeus", "18531", "8 Piraeus Street", null, 1, null],
+    ["FCFA986F-0098-4472-BE55-1625D77683F6", "340A013D-F0A0-4265-83B6-572F127C09BE", 3, "Shipping Address", "06E01D93-76E5-4961-8127-475DB633B2CC", null, "Aspropyrgos", "19300", "12 Industrial Road", null, 1, null],
+    ["0B0A4848-C741-49FA-ABE6-26C5CB0011CC", "58B07AF0-9B67-4B56-82CE-8623E86DE6E8", 2, "Billing Address", "978A18B3-17B7-4957-AA5E-BCA76917B939", null, "Berlin", "10178", "42 Alexanderplatz", null, 1, null],
+    ["F1FDCDBF-57A9-4EA4-AA8A-F36CB0A45445", "58B07AF0-9B67-4B56-82CE-8623E86DE6E8", 3, "Shipping Address", "978A18B3-17B7-4957-AA5E-BCA76917B939", null, "Berlin", "10179", "18 Holzmarktstrasse", null, 1, null],
+    ["AAD653E6-B092-42AE-ACD5-ECE608604EB4", "DC5DD69C-B353-4A31-BB49-29A3507C7D28", 2, "Home Address", "06E01D93-76E5-4961-8127-475DB633B2CC", null, "Athens", "10434", "15 Patision Street", null, 1, null],
+    ["C4C1E333-7860-4094-8C1D-CE6B4F8353D9", "DC5DD69C-B353-4A31-BB49-29A3507C7D28", 3, "Delivery Address", "06E01D93-76E5-4961-8127-475DB633B2CC", null, "Athens", "10434", "15 Patision Street", null, 1, null],
+    ["278A72BA-6C19-4514-8E3C-218A316F325A", "FDD38260-BE67-41F0-BBD0-3890862E0FF5", 2, "Billing Address", "A8AC51D8-6404-47C8-921B-6D1E94A7BBFC", null, "San Francisco", "94105", "100 Market Street", null, 1, null],
+    ["0736C882-EC5B-40A6-99E1-EB0F50DF319D", "FDD38260-BE67-41F0-BBD0-3890862E0FF5", 3, "Shipping Address", "A8AC51D8-6404-47C8-921B-6D1E94A7BBFC", null, "San Francisco", "94107", "250 King Street", null, 1, null]
   ]},
   {"Table": "PersonContact", "Columns": ["Id", "PersonId", "ContactTypeId", "Name", "JobTitle", "Phone", "Mobile", "Email", "IsDefault", "Notes"], "Rows": [
     ["1D3DDFD9-8E01-4767-A076-D098B15EBFFC", "DDB3342E-CA2C-4C15-92EC-B83B02515EEE", "ED58B33A-DB0F-4889-8AF0-46E144FC3BB3", "Maria Antoniou", "Sales Manager", "+30 210 1000001", null, "sales@acmeretail.example", 1, null],
@@ -943,8 +943,8 @@
     ["68CA5995-EE67-450E-9BF4-04D9F09DDCE1", "96271E6C-FEA3-4407-9FC3-1C782CC5A74C", "340A013D-F0A0-4265-83B6-572F127C09BE", "WAT-1L", 3, 0.35, 1, 1, null],
     ["DDBE9338-7839-40BF-BBDA-2582CD45C01E", "D9C6DBEB-0315-4F47-B3AB-699E4BE6C55F", "340A013D-F0A0-4265-83B6-572F127C09BE", "JUI-1L", 3, 1.1, 1, 1, null]
   ]},
-  {"Table": "BillOfMaterial", "Columns": ["Id", "ProductId", "Code", "Name", "Quantity", "IsDefault", "IsActive", "Notes"], "Rows": [
-    ["3FA79F86-DF63-45D5-AAD2-A71ADA1673A2", "20DF2FDA-3A03-4739-9A59-12377D18C184", "BOM-CM-001", "Coffee Machine Bundle", 1, 1, 1, null]
+  {"Table": "BillOfMaterial", "Columns": ["Id", "ProductId", "Name", "Quantity", "IsDefault", "IsActive", "Notes"], "Rows": [
+    ["3FA79F86-DF63-45D5-AAD2-A71ADA1673A2", "20DF2FDA-3A03-4739-9A59-12377D18C184", "Coffee Machine Bundle", 1, 1, 1, null]
   ]},
   {"Table": "CashAccount", "Columns": ["Id", "Code", "Name", "CurrencyId", "CompanyBranchId", "Balance", "IsActive", "Notes"], "Rows": [
     ["A394940A-4A9A-4A07-9D6D-922B3BFAD6C3", "CAS2H-000001", "Main Cash", "EEB62E14-8E38-416B-A8A4-ABF891007A7F", "102673B3-D80B-47A5-991A-B78E21BFB04B", 1000, 1, null],
@@ -978,9 +978,9 @@
     ["40A4B588-364D-4045-A49F-744EEE04FE52", "D9C6DBEB-0315-4F47-B3AB-699E4BE6C55F", "97A524E8-7F5E-44CC-81DE-62A0C2DE2A5D", 5, 500, 20, 1, 1, null],
     ["3A7E1A79-F26A-44AA-8458-9D7476F9706D", "D9C6DBEB-0315-4F47-B3AB-699E4BE6C55F", "ACBBB693-15BF-4E13-9BC7-7BD36A6DAFCF", 2, 100, 10, 0, 1, null]
   ]},
-  {"Table": "WarehouseLocation", "Columns": ["Id", "WarehouseId", "Code", "Name", "Zone", "Aisle", "Rack", "Shelf", "Bin", "IsActive", "Notes"], "Rows": [
-    ["7A56BD04-D433-4C1F-998D-D814B7D1428D", "97A524E8-7F5E-44CC-81DE-62A0C2DE2A5D", "LOC-A-01-01", "Zone A Rack 01", "A", "01", "01", "01", "A-01-01", 1, null],
-    ["7FD543B8-04E0-43F1-8F2E-0C5BA2088CF6", "ACBBB693-15BF-4E13-9BC7-7BD36A6DAFCF", "LOC-R-01-01", "Retail Shelf 01", "R", "01", "01", "01", "R-01-01", 1, null]
+  {"Table": "WarehouseLocation", "Columns": ["Id", "WarehouseId", "Name", "Zone", "Aisle", "Rack", "Shelf", "Bin", "IsActive", "Notes"], "Rows": [
+    ["7A56BD04-D433-4C1F-998D-D814B7D1428D", "97A524E8-7F5E-44CC-81DE-62A0C2DE2A5D", "Zone A Rack 01", "A", "01", "01", "01", "A-01-01", 1, null],
+    ["7FD543B8-04E0-43F1-8F2E-0C5BA2088CF6", "ACBBB693-15BF-4E13-9BC7-7BD36A6DAFCF", "Retail Shelf 01", "R", "01", "01", "01", "R-01-01", 1, null]
   ]},
   {"Table": "BillOfMaterialLine", "Columns": ["Id", "BillOfMaterialId", "ProductId", "Quantity", "Notes"], "Rows": [
     ["C13F9395-E57F-4814-9F24-81E0DBF5B5A6", "3FA79F86-DF63-45D5-AAD2-A71ADA1673A2", "5E6CF23D-D7B3-45A8-9729-267929F24D91", 1, null]

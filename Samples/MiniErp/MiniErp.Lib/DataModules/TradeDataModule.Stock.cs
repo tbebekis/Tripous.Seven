@@ -14,7 +14,7 @@ public abstract partial class TradeDataModule
         }
 
         foreach (DataRow Line in GetTable("TradeLine").Rows.Cast<DataRow>()
-            .OrderBy(Row => Row.Field<string>("WarehouseId"), StringComparer.OrdinalIgnoreCase)
+            .OrderBy(Row => Row.Field<string>("WarehouseId") ?? CurrentRow.Field<string>("WarehouseId"), StringComparer.OrdinalIgnoreCase)
             .ThenBy(Row => Row.Field<string>("ProductId"), StringComparer.OrdinalIgnoreCase))
         {
             PostStockMovement(Transaction, Code, Direction, Line);
@@ -22,39 +22,105 @@ public abstract partial class TradeDataModule
     }
 
     /// <summary>
-    /// Resolves warehouse and unit defaults when saving stock-affecting lines.
+    /// Validates commercial lines and records their resolved unit and stock warehouse when saving.
     /// </summary>
-    protected void PrepareStockLines()
+    void PrepareCommercialLines(bool Saving)
     {
+        bool StockDocument = this is SalesStockDataModule or PurchaseStockDataModule;
+        bool MovesStock = StockDocument && Convert.ToInt32(Store.SelectResult(@"
+select count(*) from DocumentType where Id = :Id and AffectsStock = 1 and StockDirection <> 0",
+            0, new SqlParams().Add("Id", CurrentRow["DocumentTypeId"]))) > 0;
+        int LineNumber = 0;
         foreach (DataRow Line in GetTable("TradeLine").Rows.Cast<DataRow>().Where(Row => Row.RowState != DataRowState.Deleted))
         {
-            if (Line.IsNull("WarehouseId"))
+            LineNumber++;
+            decimal Quantity = Line.Field<decimal?>("Quantity") ?? 0m;
+            if (Quantity <= 0m || Line.Field<decimal?>("UnitPrice") is null or < 0m)
             {
-                Line["WarehouseId"] = CurrentRow["WarehouseId"];
+                throw new InvalidOperationException($"Line {LineNumber}: A positive quantity and a nonnegative unit price are required.");
             }
-            if (Line.IsNull("WarehouseId"))
+            if (string.IsNullOrWhiteSpace(Line.Field<string>("ProductId")))
             {
-                throw new InvalidOperationException("Select a warehouse for each delivery line.");
+                throw new InvalidOperationException($"Line {LineNumber}: Select a product.");
             }
 
-            DataRow Unit = Store.SelectResults(@"
+            decimal Ratio = ResolveCommercialUnit(Line, LineNumber, Saving);
+
+            if (MovesStock)
+            {
+                object WarehouseId = Line.IsNull("WarehouseId") ? CurrentRow["WarehouseId"] : Line["WarehouseId"];
+                object Warehouse = Store.SelectResult("select Id from Warehouse where Id = :Id and IsActive = 1",
+                    null, new SqlParams().Add("Id", WarehouseId));
+                if (Sys.IsNull(Warehouse))
+                {
+                    throw new InvalidOperationException($"Line {LineNumber}: Select an active warehouse for the stock movement.");
+                }
+                if (Saving)
+                {
+                    Line["WarehouseId"] = WarehouseId;
+                }
+            }
+
+            if (Saving)
+            {
+                Line["PrimaryUnitQuantity"] = RoundAmount(Quantity * Ratio);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Uses the source line's unit snapshot for transformations and resolves the product unit for independent lines.
+    /// </summary>
+    decimal ResolveCommercialUnit(DataRow Line, int LineNumber, bool Saving)
+    {
+        if (!Line.IsNull("SourceTradeLineId"))
+        {
+            if (Saving && Line.IsNull("UnitOfMeasureId"))
+            {
+                DataRow Source = Store.SelectResults(@"
+select UnitOfMeasureId, UnitOfMeasureName, UnitRatio from TradeLine where Id = :Id",
+                    new SqlParams().Add("Id", Line["SourceTradeLineId"]));
+                if (Source != null)
+                {
+                    Line["UnitOfMeasureId"] = Source["UnitOfMeasureId"];
+                    Line["UnitOfMeasureName"] = Source["UnitOfMeasureName"];
+                    Line["UnitRatio"] = Source["UnitRatio"];
+                }
+            }
+
+            decimal SourceRatio = Line.Field<decimal?>("UnitRatio") ?? 0m;
+            if (Line.IsNull("UnitOfMeasureId") || SourceRatio <= 0m)
+            {
+                throw new InvalidOperationException($"Line {LineNumber}: Select an applicable unit of measure from the source line with a positive conversion ratio.");
+            }
+            return SourceRatio;
+        }
+
+        DataRow Unit = Store.SelectResults(@"
 select U.Id, U.Name, P.PrimaryUnitOfMeasureId, PU.Ratio
 from Product P
 join UnitOfMeasure U on U.Id = coalesce(:Unit, P.PrimaryUnitOfMeasureId)
 left join ProductUnitOfMeasure PU on PU.ProductId = P.Id and PU.UnitId = U.Id
 where P.Id = :Product",
-                new SqlParams().Add("Product", Line["ProductId"]).Add("Unit", Line["UnitOfMeasureId"]));
-            if (Unit == null || (!Equals(Unit["Id"], Unit["PrimaryUnitOfMeasureId"]) && Unit.IsNull("Ratio")))
-            {
-                throw new InvalidOperationException("An applicable unit of measure is required.");
-            }
+            new SqlParams().Add("Product", Line["ProductId"]).Add("Unit", Line["UnitOfMeasureId"]));
+        if ((!Saving && Line.IsNull("UnitOfMeasureId")) || Unit == null)
+        {
+            throw new InvalidOperationException($"Line {LineNumber}: Select an applicable unit of measure.");
+        }
 
-            decimal Ratio = Equals(Unit["Id"], Unit["PrimaryUnitOfMeasureId"]) ? 1m : Convert.ToDecimal(Unit["Ratio"]);
+        decimal Ratio = Equals(Unit["Id"], Unit["PrimaryUnitOfMeasureId"]) ? 1m : Convert.ToDecimal(Unit["Ratio"] is DBNull ? 0m : Unit["Ratio"]);
+        if (Ratio <= 0m)
+        {
+            throw new InvalidOperationException($"Line {LineNumber}: Select an applicable unit of measure.");
+        }
+
+        if (Saving)
+        {
             Line["UnitOfMeasureId"] = Unit["Id"];
             Line["UnitOfMeasureName"] = Unit["Name"];
             Line["UnitRatio"] = Ratio;
-            Line["PrimaryUnitQuantity"] = RoundAmount(Line.Field<decimal>("Quantity") * Ratio);
         }
+        return Ratio;
     }
 
     /// <summary>
@@ -63,9 +129,12 @@ where P.Id = :Product",
     void PostStockMovement(DbTransaction Transaction, string Code, int Direction, DataRow Line)
     {
         object ProductId = Line["ProductId"];
-        object WarehouseId = Line["WarehouseId"];
-        DataRow Warehouse = LockRow(Transaction, "Warehouse", WarehouseId)
-            ?? throw new InvalidOperationException("The selected warehouse does not exist.");
+        object WarehouseId = Line.IsNull("WarehouseId") ? CurrentRow["WarehouseId"] : Line["WarehouseId"];
+        DataRow Warehouse = LockRow(Transaction, "Warehouse", WarehouseId);
+        if (Warehouse == null || !Convert.ToBoolean(Warehouse["IsActive"]))
+        {
+            throw new InvalidOperationException("The selected stock warehouse is unavailable.");
+        }
         DataRow Balance = LockStockBalance(Transaction, ProductId, WarehouseId);
 
         decimal PrimaryQuantity = Line.Field<decimal>("PrimaryUnitQuantity");

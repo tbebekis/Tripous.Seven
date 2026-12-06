@@ -500,7 +500,6 @@ CREATE TABLE {TableName}
     Id                  @NVARCHAR(40) @NOT_NULL primary key,
     PersonId            @NVARCHAR(40) @NOT_NULL,                -- Master
     AddressTypeId       int @NOT_NULL,                          -- Enum AddressType
-    Code                @NVARCHAR(40) @NULL,                    -- Code ADR-XXXXXX
 
     Name                @NVARCHAR(96) @NULL,
     CountryId           @NVARCHAR(40) @NULL,                    -- Lookup
@@ -784,7 +783,6 @@ CREATE TABLE {TableName}
     Id                  @NVARCHAR(40) @NOT_NULL primary key,
     WarehouseId         @NVARCHAR(40) @NOT_NULL, -- Master
 
-    Code                @NVARCHAR(40) @NOT_NULL, -- Code LOC-XXXXXX
     Name                @NVARCHAR(96) @NOT_NULL,
 
     Zone                @NVARCHAR(40) @NULL,
@@ -897,7 +895,6 @@ CREATE TABLE {TableName}
     Id                  @NVARCHAR(40) @NOT_NULL primary key,
     ProductId           @NVARCHAR(40) @NOT_NULL, -- Master
 
-    Code                @NVARCHAR(40) @NOT_NULL, -- Code BOM-XXXXXX
     Name                @NVARCHAR(96) @NOT_NULL,
 
     Quantity            @DECIMAL_(18, 4) @NOT_NULL,

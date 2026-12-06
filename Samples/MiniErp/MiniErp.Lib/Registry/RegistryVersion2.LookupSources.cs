@@ -8,5 +8,6 @@ public partial class RegistryVersion2
     /// </summary>
     public override void RegisterLookupSources()
     {
+        TypeStore.Register(typeof(DocumentModuleLookupSource));
     }
 }

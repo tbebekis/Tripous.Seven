@@ -31,13 +31,15 @@ public sealed partial class StockTradeDataModule
         StockTradeDataModule Draft = (StockTradeDataModule)ModuleDef.Create(UserContext);
         Draft.Insert();
         Draft.CurrentRow["CancelsStockTradeId"] = Source.Id;
+        Draft.CurrentRow["CancelsStockTrade__Code"] = Source.CurrentRow["Code"];
         Draft.CurrentRow["OperationTypeId"] = (int)ReverseOperation(Source.Operation);
         bool Transfer = Source.Operation == StockTradeOperation.Transfer;
         Draft.CurrentRow["WarehouseId"] = Source.CurrentRow[Transfer ? "ToWarehouseId" : "WarehouseId"];
         Draft.CurrentRow["ToWarehouseId"] = Transfer ? Source.CurrentRow["WarehouseId"] : DBNull.Value;
         Draft.CurrentRow["Remarks"] = $"Cancellation of {Source.CurrentRow["Code"]}";
         MemTable tblLines = Draft.GetTable("StockTradeLine");
-        string[] Fields = ["ProductId", "ProductCode", "ProductName", "UnitOfMeasureId", "UnitOfMeasureName",
+        string[] Fields = ["ProductId", "ProductCode", "ProductName", "Product__Code", "Product__Name",
+            "UnitOfMeasureId", "UnitOfMeasureName",
             "UnitRatio", "Quantity", "PrimaryQuantity", "UnitCost", "CostAmount", "Remarks"];
         foreach (DataRow SourceLine in Source.ActiveLines().OrderBy(Line => Line.Field<int>("DisplayOrder")))
         {

@@ -21,6 +21,48 @@ where P.Id = :Id and P.IsActive = 1 and T.Code = :Role";
         }
     }
     /// <summary>
+    /// Requires billing fields on every trade and shipping fields on orders, deliveries and returns.
+    /// </summary>
+    void ValidateDocumentAddresses()
+    {
+        List<string> Errors = [];
+        ValidateAddress("Billing", Errors);
+        if (ModuleDef.Name is "SalesOrder" or "SalesDeliveryNote" or "SalesReturn"
+            or "PurchaseOrder" or "PurchaseDeliveryNote" or "PurchaseReturn")
+        {
+            ValidateAddress("Shipping", Errors);
+        }
+
+        if (Errors.Count > 0)
+        {
+            throw new InvalidOperationException(string.Join(Environment.NewLine, Errors));
+        }
+    }
+
+    /// <summary>
+    /// Reports each required address field missing from the document snapshot.
+    /// </summary>
+    void ValidateAddress(string Prefix, List<string> Errors)
+    {
+        (string Field, string Label)[] Fields =
+        [
+            ("Name", "name"),
+            ("AddressLine1", "address line 1"),
+            ("City", "city"),
+            ("PostalCode", "postal code"),
+            ("CountryId", "country"),
+        ];
+
+        foreach ((string Field, string Label) in Fields)
+        {
+            if (string.IsNullOrWhiteSpace(CurrentRow.Field<string>(Prefix + Field)))
+            {
+                Errors.Add($"{Prefix} {Label} is required.");
+            }
+        }
+    }
+
+    /// <summary>
     /// Copies the partner's billing and shipping address snapshots into the draft.
     /// </summary>
     void CopyPartnerAddresses(DataRow Order)
@@ -29,7 +71,7 @@ where P.Id = :Id and P.IsActive = 1 and T.Code = :Role";
 select Name, AddressLine1, AddressLine2, City, Region, PostalCode, CountryId, AddressTypeId, IsDefault
 from PersonAddress
 where PersonId = :PersonId
-order by IsDefault desc, Code, Id";
+order by IsDefault desc, Name, Id";
         SqlParams Params = new SqlParams().Add("PersonId", Order["PersonId"]);
         using (DataTable tblAddresses = Store.Select(SqlText, Params))
         {
@@ -69,17 +111,6 @@ order by IsDefault desc, Code, Id";
         CopyPartnerAddresses(Row);
     }
 
-    /// <summary>
-    /// Sets the default branch, currency and payment term when configured.
-    /// </summary>
-    void SetPartnerDefaults()
-    {
-        CurrentRow["BranchId"] = Store.SelectResult(
-            "select Id from CompanyBranch where CompanyId = :Id and IsPrimary = 1 and IsActive = 1 order by Code", DBNull.Value,
-            new SqlParams().Add("Id", SystemSchema.DefaultCompanyId)) ?? DBNull.Value;
-        CurrentRow["CurrencyId"] = Store.SelectResult("select Id from Currency where Code = 'EUR'");
-        CurrentRow["PaymentTermId"] = Store.SelectResult("select Id from PaymentTerm where Code = 'NET30' and IsActive = 1");
-    }
     /// <summary>
     /// Gets the required person role for this trade family.
     /// </summary>

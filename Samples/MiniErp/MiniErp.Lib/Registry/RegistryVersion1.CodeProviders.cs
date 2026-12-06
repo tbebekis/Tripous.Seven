@@ -8,6 +8,9 @@ public partial class RegistryVersion1
     /// </summary>
     public override void RegisterCodeProviders()
     {
+        DataRegistry.AddOrUpdateCodeProvider("FixedAsset");
+        DataRegistry.AddOrUpdateCodeProvider("SalesPerson");
+        DataRegistry.AddOrUpdateCodeProvider("CashAccount");
         DataRegistry.AddOrUpdateCodeProvider("Product");
         DataRegistry.AddOrUpdateCodeProvider("Company");
         DataRegistry.AddOrUpdateCodeProvider("Warehouse");

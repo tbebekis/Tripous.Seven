@@ -29,13 +29,18 @@ public abstract partial class TradeDataModule
             Target.Insert();
             CopyDocumentFields(Source.CurrentRow, Target.CurrentRow,
                 ["PersonId", "BranchId", "WarehouseId", "CurrencyId", "ExchangeRate", "PriceListTypeId", "PaymentMethodId", "PaymentTermId",
-                    "ProjectId", "CostCenterId", "ExternalRef", "TaxBusinessGroupId", "Remarks"]);
+                    "ProjectId", "CostCenterId", "ExternalRef", "Remarks"]);
+            string Partner = TradeType == (int)MiniErp.Common.TradeType.Purchases ? "Supplier" : "Customer";
+            CopyDocumentFields(Source.CurrentRow, Target.CurrentRow, [$"{Partner}__Code", $"{Partner}__Name"]);
             foreach (string Prefix in new[] { "Billing", "Shipping" })
             {
                 CopyDocumentFields(Source.CurrentRow, Target.CurrentRow,
                     new[] { "Name", "AddressLine1", "AddressLine2", "City", "Region", "PostalCode", "CountryId" }.Select(Field => Prefix + Field));
             }
+            CopyDocumentFields(Source.CurrentRow, Target.CurrentRow,
+                ["TaxBusinessGroupId", "OriginTaxJurisdictionId", "DestinationTaxJurisdictionId"]);
             Target.CurrentRow["SourceId"] = Source.Id;
+            Target.CurrentRow["Source__Code"] = Source.CurrentRow["Code"];
 
             MemTable tblLines = Target.GetTable("TradeLine");
             foreach (DataRow SourceLine in Source.GetTable("TradeLine").Rows.Cast<DataRow>().OrderBy(Row => Row.Field<int>("DisplayOrder")))
@@ -48,8 +53,11 @@ public abstract partial class TradeDataModule
 
                 DataRow Line = tblLines.NewRow();
                 CopyDocumentFields(SourceLine, Line,
-                    ["ProductId", "Description", "UnitOfMeasureId", "UnitRatio", "LineTypeId", "UnitPrice", "DiscountPercent"]);
+                    ["ProductId", "Product__Code", "Product__Name", "Description", "UnitOfMeasureId", "UnitOfMeasureName", "UnitRatio", "LineTypeId", "UnitPrice", "DiscountPercent"]);
                 Line["SourceTradeLineId"] = SourceLine["Id"];
+            Line["SourceTradeLine__ProductCode"] = SourceLine["ProductCode"];
+            Line["SourceTradeLine__ProductName"] = SourceLine["ProductName"];
+            Line["SourceTradeLine__UnitOfMeasureName"] = SourceLine["UnitOfMeasureName"];
                 Line["WarehouseId"] = SourceLine.IsNull("WarehouseId") ? Source.CurrentRow["WarehouseId"] : SourceLine["WarehouseId"];
                 Line["Quantity"] = Quantity;
                 tblLines.Rows.Add(Line);
@@ -70,7 +78,7 @@ public abstract partial class TradeDataModule
     }
 
     /// <summary>
-    /// Copies selected stored values without copying lifecycle or identity fields.
+    /// Copies selected field values without copying lifecycle or identity fields.
     /// </summary>
     static void CopyDocumentFields(DataRow Source, DataRow Target, IEnumerable<string> Fields)
     {

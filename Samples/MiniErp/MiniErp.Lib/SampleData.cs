@@ -55,8 +55,12 @@ public sealed partial class SampleData
         string Order = Add("Trade", ("DocumentTypeId", SalesOrderDataModule.DocumentTypeId), ("Code", "DRAFT-SO-SAMPLE-001"),
             ("TradeTypeId", SalesDataModule.SalesType), ("TradeStatusId", (int)TradeStatus.Draft),
             ("TradeDate", Date), ("PersonId", FindId("Person", "Code", "CUST-ACME")), ("CurrencyId", FindId("Currency", "Code", "EUR")),
-            ("BranchId", FindId("CompanyBranch", "Code", "MAIN")), ("ShippingCountryId", Country), ("ShippingCity", "Athens"),
-            ("ShippingAddressLine1", "10 Ermou Street"), ("TaxBusinessGroupId", BusinessGroup),
+            ("BranchId", FindId("CompanyBranch", "Code", "MAIN")),
+            ("BillingName", "Billing Address"), ("BillingAddressLine1", "10 Ermou Street"),
+            ("BillingCity", "Athens"), ("BillingPostalCode", "10563"), ("BillingCountryId", Country),
+            ("ShippingName", "Shipping Address"), ("ShippingAddressLine1", "20 Iera Odos"),
+            ("ShippingCity", "Athens"), ("ShippingPostalCode", "10435"), ("ShippingCountryId", Country),
+            ("TaxBusinessGroupId", BusinessGroup),
             ("OriginTaxJurisdictionId", Jurisdiction), ("DestinationTaxJurisdictionId", Jurisdiction),
             ("WarehouseId", FindId("Warehouse", "Code", "WH-000001")), ("PaymentTermId", FindId("PaymentTerm", "Code", "NET30")),
             ("LinesAmount", 294m), ("NetAmount", 294m), ("CreatedAt", DateTime.UtcNow), ("CreatedBy", UserId));
@@ -84,7 +88,12 @@ public sealed partial class SampleData
         Context.TaxProductGroupId = FindId("TaxProductGroup", "Code", ProductTaxGroup);
         Context.TaxableAmount = Amount;
         TaxResult Tax = new TaxResolver(fStore, fTransaction).Resolve(Context);
-        string Line = Add("TradeLine", ("TradeId", OrderId), ("DisplayOrder", Position), ("ProductId", FindId("Product", "Code", ProductCode)),
+        object ProductId = FindId("Product", "Code", ProductCode);
+        DataRow Unit = fStore.SelectResults(fTransaction, @"
+select U.Id, U.Name from Product P join UnitOfMeasure U on U.Id = P.PrimaryUnitOfMeasureId
+where P.Id = :Id", new SqlParams().Add("Id", ProductId));
+        string Line = Add("TradeLine", ("TradeId", OrderId), ("DisplayOrder", Position), ("ProductId", ProductId),
+            ("UnitOfMeasureId", Unit["Id"]), ("UnitOfMeasureName", Unit["Name"]), ("PrimaryUnitQuantity", Quantity),
             ("ProductCode", ProductCode), ("ProductName", ProductName), ("Quantity", Quantity), ("UnitPrice", Price),
             ("TaxProductGroupId", Context.TaxProductGroupId), ("TaxPercent", Tax.TaxPercent), ("TaxAmount", Tax.TaxAmount),
             ("GrossAmount", Amount), ("NetAmount", Amount), ("NetUnitPrice", Price), ("TotalAmount", Amount + Tax.TaxAmount));

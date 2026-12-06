@@ -152,7 +152,14 @@ where {ItemTable.KeyField} = :Id and DocumentTypeId = :DocumentTypeId and {Statu
             {
                 throw new InvalidOperationException("The document type is unavailable.");
             }
-            Code = GetNextCodeLocked(Transaction, DataRegistry.CodeProviders.Get(ModuleDef.Name));
+            string SeriesCode = Convert.ToString(Store.SelectResult(Transaction,
+                $"select Code from {DbConfig.SysNumberSeriesTableName} where Id = :Id", null,
+                new SqlParams().Add("Id", DocumentType["NumberSeriesId"])));
+            if (string.IsNullOrWhiteSpace(SeriesCode))
+            {
+                throw new InvalidOperationException("The document type has no available number series.");
+            }
+            Code = GetNextCodeLocked(Transaction, new CodeProviderDef { Name = SeriesCode });
             MarkPosted(Transaction, DocumentId, Code);
             OnDocumentPosted(Transaction, Code, DocumentType);
         });

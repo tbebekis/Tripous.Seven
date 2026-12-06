@@ -8,15 +8,6 @@ public sealed class StockTradeForm : DocumentDataForm
     Button btnCreateCancellation;
 
     /// <summary>
-    /// Displays the operation names in the document list.
-    /// </summary>
-    protected override void BindListGrid(SelectDef SelectDef)
-    {
-        base.BindListGrid(SelectDef);
-        ShowListEnum<StockTradeOperation>("Operation");
-    }
-
-    /// <summary>
     /// Opens a cancellation draft from the current stock transaction.
     /// </summary>
     async Task ExecuteCreateCancellation()

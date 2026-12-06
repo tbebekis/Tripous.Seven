@@ -56,6 +56,7 @@ static public partial class Registry
             Version.RegisterModules();
         }
 
+        AppSettings.RegisterCommercialSettings();
         DataRegistry.Locators.UpdateReferences();
         DataRegistry.Modules.UpdateReferences();
     }

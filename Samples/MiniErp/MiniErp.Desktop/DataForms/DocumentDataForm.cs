@@ -101,26 +101,7 @@ public abstract class DocumentDataForm : AppDataForm
     /// </summary>
     protected void ShowListEnum<T>(string ColumnName) where T : struct, Enum
     {
-        GroupGridColumn Column = fListGrid.Columns.FirstOrDefault(Item => Item.Name == ColumnName);
-        if (Column == null)
-        {
-            return;
-        }
-
-        GroupGridLookupColumn Status = new()
-        {
-            Name = Column.Name,
-            Header = Column.Header,
-            ValueType = Column.ValueType,
-            IsReadOnly = true,
-            LookupItemsSource = Enum.GetValues<T>().Select(Value => new { Id = Convert.ToInt32(Value), Name = Value.ToString() }),
-            ValueMember = "Id",
-            DisplayMember = "Name",
-        };
-        int Index = fListGrid.Columns.IndexOf(Column);
-        fListGrid.Columns.RemoveAt(Index);
-        fListGrid.Columns.Insert(Index, Status);
-        fListGrid.BestFitColumns();
+        ListGridColumns.ShowEnum<T>(fListGrid, ColumnName);
     }
 
     /// <summary>
@@ -157,7 +138,7 @@ public abstract class DocumentDataForm : AppDataForm
         ItemPage?.SetReadOnly(IsReadOnlyForm || IsDocumentLocked());
     }
     /// <summary>
-    /// Completes any active line cell editor before saving the draft.
+    /// Completes any active editor and displays the generated code after the first save.
     /// </summary>
     protected override async Task ExecuteSave()
     {
@@ -177,7 +158,27 @@ public abstract class DocumentDataForm : AppDataForm
             }
         }
 
-        await base.ExecuteSave();
+        // A shortcut can save while the date editor still has focus. Commit its text before saving.
+        btnSave.Focus();
+        bool WasInsert = FormState == DataFormState.Insert;
+        try
+        {
+            await base.ExecuteSave();
+            if (WasInsert && ItemPage != null && Module != null)
+            {
+                foreach (ItemBinder Binder in ItemPage.Binders.Where(Binder => ReferenceEquals(Binder.RowProvider, Module.ItemTable)))
+                {
+                    foreach (ControlBinding Binding in Binder.Bindings.Where(Binding => Binding.FieldName == "Code"))
+                    {
+                        ControlBindingHelper.Refresh(Binder.RowProvider, Binding);
+                    }
+                }
+            }
+        }
+        catch (TripousBusinessException Error)
+        {
+            await MessageBox.Error(Error.Message, this);
+        }
     }
 
     /// <summary>

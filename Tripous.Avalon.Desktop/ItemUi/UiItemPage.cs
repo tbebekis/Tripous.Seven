@@ -326,10 +326,18 @@ static public class UiItemPage
     /// </summary>
     static public TabItem CreateTopTableTabItem(UiItemContext context)
     {
-        TabItem Result = new()
+        return new TabItem
         {
-            Header = context.ModuleDef.Table.Title
+            Header = Texts.L("Main"),
+            Content = CreateTopTableContent(context)
         };
+    }
+
+    /// <summary>
+    /// Creates the top table and its details independently of the outer tab header.
+    /// </summary>
+    static Control CreateTopTableContent(UiItemContext context)
+    {
         Grid Root = new()
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -350,8 +358,7 @@ static public class UiItemPage
             Avalonia.Controls.Grid.SetRow(DetailControl, 1);
             Root.Children.Add(DetailControl);
         }
-        Result.Content = Root;
-        return Result;
+        return Root;
     }
     
     // ● ui creation - entry point
@@ -364,13 +371,30 @@ static public class UiItemPage
         UiItemDetails.CreateOneToOneDetails(context, context.ParentControl, context.TopTableUiInfo.TableDef);
     }
     /// <summary>
-    /// Creates a tabbed layout for the top table and all multi-row detail tables.
+    /// Creates the top table and its detail layout without a redundant outer tab.
     /// </summary>
     static public void CreateTabbedTopLayout(UiItemContext context)
     {
-        TabControl RootTabControl = UiFactory.CreateTabControl();
-        TabItem TopTab = CreateTopTableTabItem(context);
-        RootTabControl.Items.Add(TopTab);
-        UiFactory.AddChild(context.ParentControl, RootTabControl);
+        CreateTabbedTopLayout(context, []);
+    }
+
+    /// <summary>
+    /// Creates an outer tab strip only when the item page has additional top-level tabs.
+    /// </summary>
+    static public void CreateTabbedTopLayout(UiItemContext context, IReadOnlyList<TabItem> AdditionalTabs)
+    {
+        if (AdditionalTabs.Count == 0)
+        {
+            UiFactory.AddChild(context.ParentControl, CreateTopTableContent(context));
+            return;
+        }
+
+        TabControl Tabs = UiFactory.CreateTabControl();
+        Tabs.Items.Add(CreateTopTableTabItem(context));
+        foreach (TabItem Tab in AdditionalTabs)
+        {
+            Tabs.Items.Add(Tab);
+        }
+        UiFactory.AddChild(context.ParentControl, Tabs);
     }
 }

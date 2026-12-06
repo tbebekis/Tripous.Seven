@@ -23,6 +23,25 @@ public partial class RegistryVersion1
     {
         RegisterTableLookup("Country");
         RegisterTableLookup("Currency");
+        RegisterTableLookup("ProductDimension");
+        RegisterTableLookup("TaxClause");
+        RegisterTableLookup("TaxRate");
+        RegisterTableLookup("TaxRule");
+        TypeStore.Register(typeof(TradeType));
+        DataRegistry.AddLookup(nameof(TradeType)).EnumTypeName = typeof(TradeType).FullName;
+        TypeStore.Register(typeof(TaxType));
+        DataRegistry.AddLookup(nameof(TaxType)).EnumTypeName = typeof(TaxType).FullName;
+        TypeStore.Register(typeof(TaxCalculationType));
+        DataRegistry.AddLookup(nameof(TaxCalculationType)).EnumTypeName = typeof(TaxCalculationType).FullName;
+        RegisterTableLookup("Carrier");
+        RegisterTableLookup("DiscountCategory");
+        RegisterTableLookup("ExpenseCategory");
+        RegisterTableLookup("ProductBrand");
+        RegisterTableLookup("SalesPerson");
+        RegisterTableLookup("SupplierCategory");
+        RegisterTableLookup("AssetCategory");
+        RegisterTableLookup("AssetLocation");
+        RegisterTableLookup("AssetDepreciationMethod");
         RegisterTableLookup("CustomerCategory");
         RegisterTableLookup("TaxProductGroup");
         RegisterTableLookup("Category");

@@ -6,17 +6,6 @@ namespace MiniErp.Lib;
 public abstract class PurchaseDataModule : TradeDataModule
 {
     /// <summary>
-    /// Chooses the active main warehouse on new purchase documents.
-    /// </summary>
-    protected override void SetDefaultValues()
-    {
-        base.SetDefaultValues();
-        CurrentRow["WarehouseId"] = Store.SelectResult(@"
-select Id from Warehouse where CompanyId = :CompanyId and WarehouseTypeId = :Kind and IsActive = 1 order by Code",
-            DBNull.Value, new SqlParams().Add("CompanyId", SystemSchema.DefaultCompanyId).Add("Kind", (int)WarehouseType.Main));
-    }
-
-    /// <summary>
     /// Loads purchase prices on supplier and product changes while preserving transformed prices.
     /// </summary>
     protected override void ColumnChanged(MemTable Table, DataColumnChangeEventArgs Args)

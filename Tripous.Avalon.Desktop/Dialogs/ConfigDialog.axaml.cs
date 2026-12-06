@@ -89,6 +89,8 @@ public partial class ConfigDialog : Window
     {
         TextBlock Result = new();
         Result.Text = GetTitle(Def);
+        Result.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
+        Result.Margin = new Thickness(0, 0, 8, 0);
         Result.VerticalAlignment = VerticalAlignment.Center;
         ToolTip.SetTip(Result, Def.Name);
         return Result;

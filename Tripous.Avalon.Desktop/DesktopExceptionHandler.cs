@@ -53,16 +53,10 @@ static public class DesktopExceptionHandler
                 {
 #if DEBUG
                     Message = $@"An unexpected error occurred.
-Exception: {Ex.GetType().FullName}
 Source: {ErrorSource}
-Message: {Ex.Message}
 
-";
+{Ex}";
                     await MessageBox.Error(Message);
-                    Message += $@"Stack:
-{Ex.StackTrace}
-";
-                 
 #else
                     Message = $"An unexpected error occurred: {Ex.Message}";
                     await MessageBox.Error(Message);

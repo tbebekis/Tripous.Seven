@@ -416,7 +416,6 @@ from
         tblBillOfMaterial.KeyField = "Id";
         tblBillOfMaterial.AddId("Id").SetNullable(false);
         tblBillOfMaterial.AddString("ProductId", MaxLength: 40, Flags: FieldFlags.Required).SetNullable(false);
-        tblBillOfMaterial.AddString("Code", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyEdit).SetNullable(false);
         tblBillOfMaterial.AddString("Name", MaxLength: 96, Flags: FieldFlags.Required).SetNullable(false);
         tblBillOfMaterial.AddDecimal("Quantity", Decimals: 4, Flags: FieldFlags.Required).SetNullable(false);
         tblBillOfMaterial.AddBoolean("IsDefault", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("false");
@@ -801,7 +800,6 @@ from
         tblPersonAddress.AddId("Id").SetNullable(false);
         tblPersonAddress.AddString("PersonId", MaxLength: 40, Flags: FieldFlags.Required).SetNullable(false);
         tblPersonAddress.AddInteger("AddressTypeId", Flags: FieldFlags.Required).SetNullable(false).LookupSource = nameof(AddressType);
-        tblPersonAddress.AddString("Code", MaxLength: 40, Flags: FieldFlags.ReadOnlyEdit).SetNullable(true);
         tblPersonAddress.AddString("Name", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true);
         tblPersonAddress.AddString("CountryId", MaxLength: 40, Flags: FieldFlags.None).SetNullable(true).LookupSource = "Country";
         tblPersonAddress.AddString("Region", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true);
@@ -1152,7 +1150,6 @@ from
         tblWarehouseLocation.KeyField = "Id";
         tblWarehouseLocation.AddId("Id").SetNullable(false);
         tblWarehouseLocation.AddString("WarehouseId", MaxLength: 40, Flags: FieldFlags.Required).SetNullable(false);
-        tblWarehouseLocation.AddString("Code", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyEdit).SetNullable(false);
         tblWarehouseLocation.AddString("Name", MaxLength: 96, Flags: FieldFlags.Required).SetNullable(false);
         tblWarehouseLocation.AddString("Zone", MaxLength: 40, Flags: FieldFlags.None).SetNullable(true);
         tblWarehouseLocation.AddString("Aisle", MaxLength: 40, Flags: FieldFlags.None).SetNullable(true);
@@ -1607,6 +1604,24 @@ from
     /// </summary>
     public override void RegisterModules()
     {
+        RegisterReference("AssetCategory", "Asset Categories", HasActive: true);
+        RegisterReference("AssetLocation", "Asset Locations", HasActive: true);
+        RegisterReference("AssetDepreciationMethod", "Asset Depreciation Methods", HasActive: true);
+        RegisterFixedAsset();
+        RegisterReference("Carrier", "Carriers", HasCode: true, HasActive: true);
+        RegisterReference("DiscountCategory", "Discount Categories");
+        RegisterReference("ExpenseCategory", "Expense Categories", HasCode: true);
+        RegisterReference("ProductBrand", "Product Brands");
+        RegisterReference("SalesPerson", "Salespeople", HasCode: true, HasActive: true, Numbered: true);
+        RegisterReference("SupplierCategory", "Supplier Categories");
+        RegisterStockReason();
+        RegisterCashAccount();
+        RegisterFiscalYear();
+        RegisterPriceList();
+        RegisterProductDimension();
+        RegisterTaxClause();
+        RegisterTaxRate();
+        RegisterTaxRule();
         RegisterModule_Country();
         RegisterModule_Currency();
         RegisterModule_CustomerCategory();

@@ -44,5 +44,8 @@ public partial class RegistryVersion2
         DataRegistry.AddOrUpdateCodeProvider("StockTrade");
         DataRegistry.AddOrUpdateCodeProvider("DRAFT-StockCount");
         DataRegistry.AddOrUpdateCodeProvider("StockCount");
+        DataRegistry.AddOrUpdateCodeProvider("DRAFT-JournalEntry");
+        DataRegistry.AddOrUpdateCodeProvider("JournalEntry");
+        DataRegistry.AddOrUpdateCodeProvider("Asset");
     }
 }

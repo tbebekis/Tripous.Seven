@@ -20,6 +20,8 @@ public abstract partial class TradeDataModule
         }
         TradeDataModule Cancellation = CreateTransformedDocument(TargetModule, "CreditedQuantity");
         Cancellation.CurrentRow["CancelsTradeId"] = Id;
+        Cancellation.CurrentRow["CancelsTrade__Code"] = CurrentRow["Code"];
+        Cancellation.CurrentRow["ChargesAmount"] = CurrentRow["ChargesAmount"];
         return Cancellation;
     }
 
@@ -46,7 +48,7 @@ public abstract partial class TradeDataModule
             ["PersonId", "CurrencyId", "TaxBusinessGroupId", "OriginTaxJurisdictionId", "DestinationTaxJurisdictionId",
                 "BillingName", "BillingAddressLine1", "BillingAddressLine2", "BillingCity", "BillingRegion", "BillingPostalCode", "BillingCountryId",
                 "ShippingName", "ShippingAddressLine1", "ShippingAddressLine2", "ShippingCity", "ShippingRegion", "ShippingPostalCode", "ShippingCountryId"],
-            ["ExchangeRate", "LinesAmount", "DiscountPercent", "DiscountAmount", "NetAmount", "TaxAmount", "TotalAmount"]);
+            ["ExchangeRate", "LinesAmount", "DiscountPercent", "DiscountAmount", "ChargesAmount", "NetAmount", "TaxAmount", "TotalAmount"]);
 
         ReleaseInvoicedQuantities(Transaction, SourceId);
         Store.ExecSql(Transaction, @"

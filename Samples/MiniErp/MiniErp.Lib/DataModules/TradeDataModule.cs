@@ -103,10 +103,12 @@ public abstract partial class TradeDataModule : DocumentDataModule
             decimal Discount = CalculateDiscount(CurrentRow, Subtotal, UseHeaderAmount);
             AllocateDocumentDiscount(Lines, Discount);
             SetAmount(CurrentRow, "LinesAmount", Subtotal);
-            SetAmount(CurrentRow, "NetAmount", Subtotal - Discount);
+            decimal Charges = CurrentRow.Field<decimal?>("ChargesAmount") ?? 0m;
+            decimal NetAmount = RoundAmount(Subtotal - Discount + Charges);
+            SetAmount(CurrentRow, "NetAmount", NetAmount);
             decimal Tax = CalculateTaxes(Lines, SaveTaxes);
             SetAmount(CurrentRow, "TaxAmount", Tax);
-            SetAmount(CurrentRow, "TotalAmount", Subtotal - Discount + Tax);
+            SetAmount(CurrentRow, "TotalAmount", RoundAmount(NetAmount + Tax));
         }
         finally
         {
@@ -160,14 +162,26 @@ public abstract partial class TradeDataModule : DocumentDataModule
         }
 
         string Field = Args.Column.ColumnName;
+        bool AddressChanged = Table == ItemTable && (Field.StartsWith("Billing", StringComparison.Ordinal)
+            || Field.StartsWith("Shipping", StringComparison.Ordinal));
         if (Table == ItemTable && Field == "PersonId")
         {
             SetPartner(Args.Row);
+            Args.Row["DestinationTaxJurisdictionId"] = DBNull.Value;
         }
-        bool LineChanged = Table.TableName == "TradeLine" && Field is "ProductId" or "Quantity" or "UnitPrice" or "DiscountPercent" or "DiscountAmount";
-        bool HeaderChanged = Table == ItemTable && Field is "DiscountPercent" or "DiscountAmount" or "TradeDate" or "BranchId"
-            or "TaxBusinessGroupId" or "BillingCountryId" or "BillingRegion" or "BillingPostalCode"
-            or "ShippingCountryId" or "ShippingRegion" or "ShippingPostalCode";
+        else if (Table == ItemTable && Field == "BranchId")
+        {
+            Args.Row["OriginTaxJurisdictionId"] = DBNull.Value;
+        }
+        else if (AddressChanged)
+        {
+            Args.Row["DestinationTaxJurisdictionId"] = DBNull.Value;
+        }
+        bool LineChanged = Table.TableName == "TradeLine" && Field is "ProductId" or "Quantity" or "UnitPrice"
+            or "DiscountPercent" or "DiscountAmount" or "TaxProductGroupId";
+        bool HeaderChanged = AddressChanged || Table == ItemTable && Field is "DiscountPercent" or "DiscountAmount"
+            or "ChargesAmount" or "TradeDate" or "BranchId" or "PersonId" or "TaxBusinessGroupId"
+            or "OriginTaxJurisdictionId" or "DestinationTaxJurisdictionId";
         if (LineChanged || HeaderChanged)
         {
             if (LineChanged && Field == "ProductId")
@@ -178,6 +192,22 @@ public abstract partial class TradeDataModule : DocumentDataModule
             RecalculateAmounts(Args.Row, Field);
         }
     }
+    /// <summary>
+    /// Defaults the quantity before the caller populates a new commercial line.
+    /// </summary>
+    protected override void NewRowAdding(MemTable Table, DataTableNewRowEventArgs Args)
+    {
+        base.NewRowAdding(Table, Args);
+        if (Table.TableName == "TradeLine" && State is DataMode.Insert or DataMode.Edit)
+        {
+            string Value = Config.GetValue($"{CommercialSettingsGroup}.DefaultQuantity", UserContext, Store);
+            if (decimal.TryParse(Value, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal Quantity) && Quantity > 0m)
+            {
+                Args.Row["Quantity"] = Quantity;
+            }
+        }
+    }
+
     /// <summary>
     /// Includes a newly added line in the calculated totals.
     /// </summary>
@@ -202,16 +232,14 @@ public abstract partial class TradeDataModule : DocumentDataModule
         base.SetDefaultValues();
         CurrentRow["TradeTypeId"] = TradeType;
         CurrentRow["TradeDate"] = DateTime.Today;
-        SetPartnerDefaults();
+        AppSettings.ApplyCommercialDefaults(CommercialSettingsGroup, CurrentRow, UserContext, Store);
     }
     /// <summary>
-    /// Validates, numbers and recalculates the draft lines before saving.
+    /// Rejects zero-priced lines unless the active trade family permits them.
     /// </summary>
-    protected override void Committing(bool Reselect)
+    void ValidateZeroUnitPrices()
     {
-        CheckPartner();
-        base.Committing(Reselect);
-        int DisplayOrder = 0;
+        int LineNumber = 0;
         foreach (DataRow Line in GetTable("TradeLine").Rows)
         {
             if (Line.RowState == DataRowState.Deleted)
@@ -219,11 +247,37 @@ public abstract partial class TradeDataModule : DocumentDataModule
                 continue;
             }
 
-            decimal Quantity = Convert.ToDecimal(Line["Quantity"]);
-            decimal Price = Convert.ToDecimal(Line["UnitPrice"]);
-            if (Quantity <= 0 || Price < 0)
+            LineNumber++;
+            if (Line.Field<decimal?>("UnitPrice") != 0m)
             {
-                throw new InvalidOperationException("Order lines need a positive quantity and a nonnegative unit price.");
+                continue;
+            }
+
+            string Setting = TradeType == (int)MiniErp.Common.TradeType.Purchases
+                ? AppSettings.AllowZeroPurchaseUnitPrice
+                : AppSettings.AllowZeroSalesUnitPrice;
+            if (!bool.TryParse(Config.GetValue(Setting, UserContext, Store), out bool Allowed) || !Allowed)
+            {
+                throw new InvalidOperationException($"Line {LineNumber}: Unit price must be greater than zero.");
+            }
+            return;
+        }
+    }
+
+    /// <summary>
+    /// Validates, numbers and recalculates the draft lines before saving.
+    /// </summary>
+    protected override void Committing(bool Reselect)
+    {
+        CheckPartner();
+        base.Committing(Reselect);
+        PrepareCommercialLines(Saving: true);
+        int DisplayOrder = 0;
+        foreach (DataRow Line in GetTable("TradeLine").Rows)
+        {
+            if (Line.RowState == DataRowState.Deleted)
+            {
+                continue;
             }
 
             if (Line.RowState == DataRowState.Added ||
@@ -248,28 +302,60 @@ public abstract partial class TradeDataModule : DocumentDataModule
         GetTable("TradeLine").RowDeleted += TradeLine_RowDeleted;
     }
     /// <summary>
-    /// Verifies the document's commercial family before saving.
+    /// Verifies the document family, addresses and zero-price rules before saving.
     /// </summary>
     public override void CheckCanCommit(bool Reselect)
     {
         base.CheckCanCommit(Reselect);
+        if (CurrentRow.IsNull("TradeDate"))
+        {
+            throw new TripousBusinessException("Enter a document date before saving.");
+        }
+
         if (Convert.ToInt32(CurrentRow["TradeTypeId"]) != TradeType)
         {
             throw new InvalidOperationException("The document has the wrong trade type.");
         }
+        ValidateDocumentAddresses();
+        ValidateTaxBusinessGroup();
+        ValidateCurrency();
+        ValidateZeroUnitPrices();
     }
 
     /// <summary>
-    /// Requires at least one commercial line before posting.
+    /// Requires complete addresses and at least one commercial line before posting.
     /// </summary>
     protected override void CheckCanPost()
     {
         base.CheckCanPost();
+        PrepareCommercialLines(Saving: false);
+        ValidateDocumentAddresses();
+        ValidateTaxBusinessGroup();
+        ValidateCurrency();
+        ValidateZeroUnitPrices();
         if (GetTable("TradeLine").Rows.Count == 0)
         {
             throw new InvalidOperationException("Add at least one line before posting.");
         }
     }
+
+    /// <summary>
+    /// Requires a valid currency for the commercial document.
+    /// </summary>
+    void ValidateCurrency()
+    {
+        object Currency = Store.SelectResult("select Id from Currency where Id = :Id", null,
+            new SqlParams().Add("Id", CurrentRow["CurrencyId"]));
+        if (Sys.IsNull(Currency))
+        {
+            throw new InvalidOperationException("Select a valid currency for the document.");
+        }
+    }
+
+    /// <summary>
+    /// Gets the settings group shared by the document's trade family.
+    /// </summary>
+    string CommercialSettingsGroup => TradeType == (int)MiniErp.Common.TradeType.Purchases ? "Purchases" : "Sales";
 
     // ● properties
     /// <summary>
