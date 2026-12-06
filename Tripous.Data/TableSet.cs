@@ -378,7 +378,7 @@ public class TableSet
             fListTable.EventsDisabled = true;
             try
             {
-                int Count = fStore.SelectTo(fListTable, Text, Params);
+                int Count = fStore.SelectListTo(fListTable, Text, Params);
                 return new TableSetResult(TableSetResultStatus.Success, null, null, Count);
             }
             finally

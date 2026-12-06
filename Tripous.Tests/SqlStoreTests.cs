@@ -15,6 +15,64 @@ public class SqlStoreTests
 {
     // ● public
     /// <summary>
+    /// SQLite lists learn expression types from data and preserve them when a search returns no rows.
+    /// </summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void ListSelectHandlesEmptySqliteExpressionResults(bool EmptyFirst, bool NullFirst)
+    {
+        string FilePath = Path.Combine(Path.GetTempPath(), $"tripous-{Guid.NewGuid():N}.db");
+        try
+        {
+            SqlStore Store = new(new DbConnectionInfo { ConnectionString = $"Data Source={FilePath};Pooling=False" });
+            Store.ExecSql(new[] { "CREATE TABLE ListData (Id INTEGER PRIMARY KEY, Payload BLOB)",
+                "INSERT INTO ListData (Id, Payload) VALUES (1, X'01'), (2, X'02')" });
+
+            using (MemTable tblList = new("List"))
+            using (MemTable tblItem = new("Item"))
+            {
+                TableSet Set = new(Store, tblList, tblItem);
+                const string Query = @"
+select Id, case when :NullFirst = 0 or Id = 2 then 'Posted' end as State, Payload
+from ListData
+where :IncludeRows = 1
+order by Id";
+                if (EmptyFirst)
+                {
+                    Assert.Equal(0, Set.ListSelect(Query, new SqlParams().Add("IncludeRows", 0).Add("NullFirst", NullFirst ? 1 : 0)).RowCount);
+                    Assert.Equal(typeof(object), tblList.Columns["State"].DataType);
+                    Assert.Equal(typeof(byte[]), tblList.Columns["Payload"].DataType);
+                }
+
+                for (int Pass = 0; Pass < 2; Pass++)
+                {
+                    TableSetResult Loaded = Set.ListSelect(Query, new SqlParams().Add("IncludeRows", 1).Add("NullFirst", NullFirst ? 1 : 0));
+                    Assert.Null(Loaded.Exception);
+                    Assert.Equal(2, Loaded.RowCount);
+                    Assert.Equal(typeof(string), tblList.Columns["State"].DataType);
+                    Assert.Equal(NullFirst ? DBNull.Value : (object)"Posted", tblList.Rows[0]["State"]);
+                    Assert.Equal("Posted", tblList.Rows[1]["State"]);
+                    Assert.IsType<byte[]>(tblList.Rows[1]["Payload"]);
+
+                    TableSetResult Empty = Set.ListSelect(Query, new SqlParams().Add("IncludeRows", 0).Add("NullFirst", NullFirst ? 1 : 0));
+                    Assert.Null(Empty.Exception);
+                    Assert.Equal(0, Empty.RowCount);
+                    Assert.Empty(tblList.Rows);
+                    Assert.Equal(typeof(string), tblList.Columns["State"].DataType);
+                    Assert.Equal(typeof(byte[]), tblList.Columns["Payload"].DataType);
+                }
+            }
+        }
+        finally
+        {
+            File.Delete(FilePath);
+        }
+    }
+
+    /// <summary>
     /// SQL lists commit together and callback failures roll back earlier statements.
     /// </summary>
     [Fact]

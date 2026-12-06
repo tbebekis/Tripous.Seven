@@ -13,7 +13,7 @@ namespace Tripous.Data;
 /// <summary>
 /// Executes SQL statements using the supplied database connection settings.
 /// </summary>
-public class SqlStore
+public partial class SqlStore
 {
     // ● private fields
     static readonly AsyncLocal<Action<string>> fSqlStatementSink = new();
@@ -309,6 +309,20 @@ public class SqlStore
             throw;
         }
     }
+
+    /// <summary>
+    /// Loads a list through the provider's list loading path.
+    /// </summary>
+    internal int SelectListTo(DataTable Table, string SqlText, SqlParams Params)
+    {
+        if (fProvider.ServerType == DbServerType.Sqlite)
+        {
+            return SelectListTo_Sqlite(Table, SqlText, Params);
+        }
+
+        return SelectTo(Table, SqlText, Params);
+    }
+
     /// <summary>
     /// Loads an existing table with the results of a SELECT.
     /// </summary>
