@@ -325,8 +325,6 @@ static public partial class AppHost
             AppHost.SideBarHandler = SideBarHandler;
             AppHost.ContentHandler = ContentHandler;
             ShowSideBarPages();
-            if (Convert.ToBoolean(Config.GetValue(AppSettings.AutoOpenCustomers, fCommandContext), CultureInfo.InvariantCulture))
-                ShowForm(fCommands.Get("Customer"), fCommandContext);
         }
     }
 }

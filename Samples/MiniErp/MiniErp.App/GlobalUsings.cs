@@ -4,7 +4,6 @@ global using Avalonia.Controls.ApplicationLifetimes;
 global using Avalonia.Controls.Shapes;
 global using Avalonia.Interactivity;
 global using Avalonia.Markup.Xaml;
-global using Avalonia.Media.Imaging;
 global using Avalonia.Threading;
 global using Avalonia.VisualTree;
 global using System;

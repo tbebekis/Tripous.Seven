@@ -76,13 +76,9 @@ app.InitializeWorkspace = async function () {
         app.InitializeThemeSelector(ToolBar, Status);
 
         const TreeCommands = Packet.Commands.filter(Command => Command.PlaceIn & tp.CommandPlace.TreeView);
-        const RunTreeCommand = app.BuildWorkspaceCommands(TreeCommands, ExecuteCommand, IconsUrl);
+        app.BuildWorkspaceCommands(TreeCommands, ExecuteCommand, IconsUrl);
         Status.Message = "Ready.";
         tp.LogBox.AppendLine("Ready.");
-        const Customers = TreeCommands.find(Command => Command.Name === "Customers");
-        if (Workspace.dataset.autoOpenCustomers === "true" && Customers) {
-            await RunTreeCommand(Customers);
-        }
     } catch (Error) {
         Status.Message = "Could not load commands.";
         console.error(Error);

@@ -1,9 +1,9 @@
 namespace MiniErp.Lib;
 
 /// <summary>
-/// Maintains commercial draft lines, product snapshots and pre-tax amounts.
+/// Maintains commercial draft lines, product snapshots and document amounts.
 /// </summary>
-public abstract class TradeDataModule : DocumentDataModule
+public abstract partial class TradeDataModule : DocumentDataModule
 {
     // ● private fields
     bool fCalculatingAmounts;
@@ -14,7 +14,7 @@ public abstract class TradeDataModule : DocumentDataModule
     /// </summary>
     void SetProductSnapshot(DataRow Line)
     {
-        DataRow Product = Store.SelectResults("select Code, Name from Product where Id = :Id and IsActive = 1",
+        DataRow Product = Store.SelectResults("select Code, Name, TaxProductGroupId from Product where Id = :Id and IsActive = 1",
             new SqlParams().Add("Id", Line["ProductId"]));
         if (Product == null)
         {
@@ -23,11 +23,12 @@ public abstract class TradeDataModule : DocumentDataModule
 
         Line["ProductCode"] = Product["Code"];
         Line["ProductName"] = Product["Name"];
+        Line["TaxProductGroupId"] = Product["TaxProductGroupId"];
     }
     /// <summary>
     /// Rounds commercial amounts to the document precision.
     /// </summary>
-    static decimal RoundAmount(decimal Value)
+    protected static decimal RoundAmount(decimal Value)
     {
         return Math.Round(Value, 4, MidpointRounding.AwayFromZero);
     }
@@ -66,9 +67,9 @@ public abstract class TradeDataModule : DocumentDataModule
         return Discount;
     }
     /// <summary>
-    /// Recalculates line discounts, the document discount, and totals before tax.
+    /// Recalculates line discounts, the document discount, and taxes.
     /// </summary>
-    void RecalculateAmounts(DataRow ChangedRow = null, string ChangedField = null)
+    internal void RecalculateAmounts(DataRow ChangedRow = null, string ChangedField = null, bool SaveTaxes = false)
     {
         if (fCalculatingAmounts || CurrentRow == null)
         {
@@ -103,7 +104,9 @@ public abstract class TradeDataModule : DocumentDataModule
             AllocateDocumentDiscount(Lines, Discount);
             SetAmount(CurrentRow, "LinesAmount", Subtotal);
             SetAmount(CurrentRow, "NetAmount", Subtotal - Discount);
-            SetAmount(CurrentRow, "TotalAmount", Subtotal - Discount);
+            decimal Tax = CalculateTaxes(Lines, SaveTaxes);
+            SetAmount(CurrentRow, "TaxAmount", Tax);
+            SetAmount(CurrentRow, "TotalAmount", Subtotal - Discount + Tax);
         }
         finally
         {
@@ -130,7 +133,6 @@ public abstract class TradeDataModule : DocumentDataModule
             }
 
             SetAmount(Line, "DocumentDiscountAmount", Share);
-            SetAmount(Line, "TotalAmount", Net - Share);
         }
     }
     /// <summary>
@@ -158,10 +160,21 @@ public abstract class TradeDataModule : DocumentDataModule
         }
 
         string Field = Args.Column.ColumnName;
-        bool LineChanged = Table.TableName == "TradeLine" && Field is "Quantity" or "UnitPrice" or "DiscountPercent" or "DiscountAmount";
-        bool HeaderChanged = Table == ItemTable && Field is "DiscountPercent" or "DiscountAmount";
+        if (Table == ItemTable && Field == "PersonId")
+        {
+            SetPartner(Args.Row);
+        }
+        bool LineChanged = Table.TableName == "TradeLine" && Field is "ProductId" or "Quantity" or "UnitPrice" or "DiscountPercent" or "DiscountAmount";
+        bool HeaderChanged = Table == ItemTable && Field is "DiscountPercent" or "DiscountAmount" or "TradeDate" or "BranchId"
+            or "TaxBusinessGroupId" or "BillingCountryId" or "BillingRegion" or "BillingPostalCode"
+            or "ShippingCountryId" or "ShippingRegion" or "ShippingPostalCode";
         if (LineChanged || HeaderChanged)
         {
+            if (LineChanged && Field == "ProductId")
+            {
+                Args.Row["TaxProductGroupId"] = Store.SelectResult("select TaxProductGroupId from Product where Id = :Id", DBNull.Value,
+                    new SqlParams().Add("Id", Args.Row["ProductId"])) ?? DBNull.Value;
+            }
             RecalculateAmounts(Args.Row, Field);
         }
     }
@@ -173,6 +186,11 @@ public abstract class TradeDataModule : DocumentDataModule
         base.NewRowAdded(Table, Args);
         if (State is DataMode.Insert or DataMode.Edit && Table.TableName == "TradeLine" && CurrentRow != null)
         {
+            if (!Args.Row.IsNull("ProductId"))
+            {
+                Args.Row["TaxProductGroupId"] = Store.SelectResult("select TaxProductGroupId from Product where Id = :Id", DBNull.Value,
+                    new SqlParams().Add("Id", Args.Row["ProductId"])) ?? DBNull.Value;
+            }
             RecalculateAmounts();
         }
     }
@@ -184,12 +202,14 @@ public abstract class TradeDataModule : DocumentDataModule
         base.SetDefaultValues();
         CurrentRow["TradeTypeId"] = TradeType;
         CurrentRow["TradeDate"] = DateTime.Today;
+        SetPartnerDefaults();
     }
     /// <summary>
     /// Validates, numbers and recalculates the draft lines before saving.
     /// </summary>
     protected override void Committing(bool Reselect)
     {
+        CheckPartner();
         base.Committing(Reselect);
         int DisplayOrder = 0;
         foreach (DataRow Line in GetTable("TradeLine").Rows)
@@ -215,7 +235,7 @@ public abstract class TradeDataModule : DocumentDataModule
             Line["DisplayOrder"] = ++DisplayOrder;
         }
 
-        RecalculateAmounts();
+        RecalculateAmounts(SaveTaxes: true);
     }
 
     // ● public
@@ -236,6 +256,18 @@ public abstract class TradeDataModule : DocumentDataModule
         if (Convert.ToInt32(CurrentRow["TradeTypeId"]) != TradeType)
         {
             throw new InvalidOperationException("The document has the wrong trade type.");
+        }
+    }
+
+    /// <summary>
+    /// Requires at least one commercial line before posting.
+    /// </summary>
+    protected override void CheckCanPost()
+    {
+        base.CheckCanPost();
+        if (GetTable("TradeLine").Rows.Count == 0)
+        {
+            throw new InvalidOperationException("Add at least one line before posting.");
         }
     }
 

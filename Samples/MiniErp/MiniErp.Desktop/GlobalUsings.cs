@@ -1,0 +1,10 @@
+global using Avalonia;
+global using Avalonia.Controls;
+global using Avalonia.Media.Imaging;
+global using Avalonia.VisualTree;
+global using System.Data;
+global using Tripous;
+global using Tripous.Data;
+global using Tripous.Avalon.Desktop;
+global using MiniErp.Common;
+global using MiniErp.Lib;

@@ -5,7 +5,6 @@ namespace MiniCrm.RemApp;
 /// </summary>
 static internal class AppHost
 {
-    const string AutoOpenCustomersSetting = "MiniCrm.AutoOpenCustomerList";
 
     // ● private fields
     static HttpClient fHttp;
@@ -13,7 +12,6 @@ static internal class AppHost
     static AppFormPagerHandler fContentHandler;
     static readonly HashSet<string> fOpeningForms = new(StringComparer.OrdinalIgnoreCase);
     static string fTheme;
-    static bool fAutoOpenCustomers;
     static bool fSavingTheme;
     static DefList<CommandDef> fCommandDefs;
 
@@ -456,10 +454,6 @@ static internal class AppHost
             {
                 fContentHandler = Content;
                 Sidebar.ShowAppForm(CommandTreeViewForm.CreateFormContext(SidebarGroups, Commands.CanExecute, Commands.ExecuteAsync));
-                if (fAutoOpenCustomers && fRegistryFinder.FindForm("Customer") != null)
-                {
-                    _ = OpenFormAsync("Customer", Main);
-                }
             });
     }
 
@@ -689,7 +683,6 @@ static internal class AppHost
         ConfigDialogEntry[] Settings = Packet.Scopes[ConfigScope.User];
         string Theme = Settings.First(Entry => Entry.Definition.Name == Ui.STheme).Value;
         fTheme = Ui.StandardThemes.FirstOrDefault(Item => Item.IsSameText(Theme)) ?? Ui.SDarkTheme;
-        fAutoOpenCustomers = bool.Parse(Settings.First(Entry => Entry.Definition.Name == AutoOpenCustomersSetting).Value);
         Ui.SupportedThemes = Ui.StandardThemes;
         Ui.ApplyTheme(fTheme);
     }

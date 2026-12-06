@@ -4,3 +4,4 @@ global using MiniErp.Lib;
 global using Tripous;
 global using Tripous.Data;
 global using Xunit;
+global using MiniErp.Common;

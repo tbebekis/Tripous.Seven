@@ -10,10 +10,6 @@ static public class AppSettings
     /// The name of the desktop theme setting.
     /// </summary>
     public const string Theme = "Ui.Theme";
-    /// <summary>
-    /// The name of the desktop startup preference.
-    /// </summary>
-    public const string AutoOpenCountries = "MiniErp.AutoOpenCountryList";
 #if DEBUG
     /// <summary>
     /// The system setting that controls whether development startup prompts for credentials.
@@ -60,13 +56,6 @@ static public class AppSettings
         Definition.Kind = ConfigValueKind.String;
         Definition.Scopes = ConfigScopeFlags.System | ConfigScopeFlags.User;
         Definition.DefaultValue = "Dark";
-
-        Definition = DataRegistry.AddConfigProperty(AutoOpenCountries);
-        Definition.TitleKey = "Auto Open Country List";
-        Definition.GroupName = "Mini ERP";
-        Definition.Kind = ConfigValueKind.Boolean;
-        Definition.Scopes = ConfigScopeFlags.System | ConfigScopeFlags.User;
-        Definition.DefaultValue = "true";
 #if DEBUG
         Definition = DataRegistry.AddConfigProperty(UseUsers);
         Definition.TitleKey = "Use Users";
@@ -187,6 +176,6 @@ static public class AppSettings
             return Scope == ConfigScope.System;
         }
 #endif
-        return Definition.Name is Theme or AutoOpenCountries;
+        return Definition.Name is Theme;
     }
 }

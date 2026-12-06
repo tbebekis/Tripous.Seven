@@ -177,26 +177,38 @@ static public partial class AppHost
         return Wait;
     }
     /// <summary>
-    /// Offers to install pending sample data before opening the initial form.
+    /// Offers the pending sample data versions and closes the application after installation.
     /// </summary>
     static async Task OfferSampleData(DbConnectionInfo Connection, AppUser User)
     {
         try
         {
-            if (!await Task.Run(() => SampleData.IsPending(Connection)) || !MainWindow.IsVisible)
+            int[] Pending = await Task.Run(() => SampleData.GetPendingVersions(Connection));
+            if (Pending.Length == 0 || !MainWindow.IsVisible)
             {
                 return;
             }
 
-            if (!await MessageBox.YesNo("Do you want to add the Mini ERP sample data to this database?", MainWindow))
+            string Versions = string.Join(Environment.NewLine, Pending);
+            string Missing = Texts.L("MissingSampleDataVersions", "The following versions of sample data are not added to the database yet.");
+            string Confirm = Texts.L("ConfirmAddSampleDataVersions", "Do you want to add those versions of sample data to the database?");
+            string Prompt = $@"{Missing}
+
+{Versions}
+
+{Confirm}";
+            if (!await MessageBox.YesNo(Prompt, MainWindow))
             {
                 return;
             }
 
-            PleaseWaitDialog Wait = new("Adding sample data…");
+            string Progress = Texts.L("AddingSampleDataPleaseWait", "Adding sample data. Please wait...");
+            LogBox.AppendLine(Progress);
+            PleaseWaitDialog Wait = new(Progress);
             Task WaitClosed = Wait.ShowDialog(MainWindow);
             try
             {
+                await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
                 await Task.Run(() => SampleData.Load(Connection, User.Id));
             }
             finally
@@ -204,10 +216,18 @@ static public partial class AppHost
                 Wait.CloseDialog();
                 await WaitClosed;
             }
-            LogBox.AppendLine("Sample data added.");
+            string Done = Texts.L("Done", "DONE");
+            string Restart = Texts.L("ApplicationWillTerminateRestart", "The application will now terminate. Please restart the application.");
+            string Message = $@"{Done}.
+
+{Restart}";
+            LogBox.AppendLine(Message);
+            await MessageBox.Info(Message, MainWindow);
+            MainWindow.Close();
         }
         catch (Exception Error)
         {
+            LogBox.AppendLine(Error.ToString());
             if (MainWindow.IsVisible)
             {
                 await MessageBox.Error(Error.Message, MainWindow);
@@ -312,7 +332,7 @@ static public partial class AppHost
             TypeStore.RegisterLoadedAssemblies();
             Registry.RegisterDescriptors();
             RegisterDesktopSettings();
-            RegisterForms();
+            MiniErp.Desktop.DesktopFormRegistry.RegisterForms();
 
             if (!await SignIn(Startup))
             {
@@ -348,11 +368,6 @@ static public partial class AppHost
         Startup.Close();
         await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
         await OfferSampleData(Connection, User);
-        if (MainWindow.IsVisible && ContentHandler != null &&
-            Convert.ToBoolean(Config.GetValue(AppSettings.AutoOpenCountries, fCommandContext), CultureInfo.InvariantCulture))
-        {
-            ShowForm(fCommands.Get("Country"), fCommandContext);
-        }
     }
     /// <summary>
     /// Initializes application UI handlers.

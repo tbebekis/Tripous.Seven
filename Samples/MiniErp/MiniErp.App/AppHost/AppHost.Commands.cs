@@ -105,7 +105,13 @@ static public partial class AppHost
         CommandDef[] Available = Definitions.Where(Definition => fCommands.CanAccess(Definition.Name, fCommandContext.CurrentUser)).ToArray();
         fMenuCommands = Available.Where(Definition => Definition.PlaceIn.HasFlag(CommandPlace.TreeView))
             .GroupBy(Definition => Definition.Group, StringComparer.OrdinalIgnoreCase)
-            .OrderBy(Group => !string.Equals(Group.Key, "General", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(Group => Group.Key?.ToUpperInvariant() switch
+            {
+                "GENERAL" => 0,
+                "SYSTEM" => 1,
+                "SETUP" => 2,
+                _ => 3,
+            })
             .ThenBy(Group => Group.Key, StringComparer.OrdinalIgnoreCase)
             .Select(Group => fCommands.CreateGroup(Group.Key, Group.Key, CommandPlace.TreeView, fCommandContext, Group.ToArray()))
             .ToArray();

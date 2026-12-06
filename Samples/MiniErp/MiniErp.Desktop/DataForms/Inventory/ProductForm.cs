@@ -1,9 +1,9 @@
-namespace MiniErp.App;
+namespace MiniErp.Desktop;
 
 /// <summary>
 /// Adds image actions to the standard product form.
 /// </summary>
-public sealed class ProductForm : DataForm
+public sealed class ProductForm : AppDataForm
 {
     const int MaxImageBytes = 8 * 1024 * 1024;
     MenuItem mnuAddImage;

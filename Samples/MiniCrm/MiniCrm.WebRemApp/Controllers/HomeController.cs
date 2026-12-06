@@ -276,7 +276,6 @@ public sealed class HomeController : Controller
         ViewData["Theme"] = Session.Theme;
         ViewData["ApplicationVersion"] = "1.0";
         ViewData["ConnectionDisplay"] = "Web API";
-        ViewData["AutoOpenCustomers"] = false;
         ViewData["LogSql"] = false;
         return View(Session.User);
     }

@@ -1148,72 +1148,684 @@ CREATE TABLE {TableName} (
         Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
     }
 
+    /// <summary>
+    /// Registers the TaxRate table adapted from TinyERP.
+    /// </summary>
+    static void RegisterTable_TaxRate(SchemaVersion Version)
+    {
+        string TableName = "TaxRate";
+        string SqlText = $@"
+CREATE TABLE {TableName} (
+    Id @NVARCHAR(40) @NOT_NULL primary key,              -- -- Primary identifier
+
+    Code @NVARCHAR(40) @NOT_NULL,                        -- -- Stable business code
+    Name @NVARCHAR(96) @NOT_NULL,                        -- -- Display title
+    TaxTypeId int default 1 @NOT_NULL,                   -- Enum TaxType -- VAT, SalesTax, GST, or another indirect tax family
+    Percent @DECIMAL_(9,4) @NOT_NULL,                    -- -- Tax percentage applied to the taxable amount
+
+    IsActive @BOOL default 1 @NOT_NULL,                  -- -- Indicates whether the rate may be used by new rules
+
+    Remarks @NBLOB_TEXT @NULL,                           -- LargeMemo; -- Internal notes
+
+    CONSTRAINT UQ_{TableName}_Name UNIQUE (Name),
+    CONSTRAINT UQ_{TableName}_Code UNIQUE (Code)
+    )
+";
+        Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
+    }
+
+    /// <summary>
+    /// Registers the TaxClause table adapted from TinyERP.
+    /// </summary>
+    static void RegisterTable_TaxClause(SchemaVersion Version)
+    {
+        string TableName = "TaxClause";
+        string SqlText = $@"
+CREATE TABLE {TableName} (
+    Id @NVARCHAR(40) @NOT_NULL primary key,              -- -- Primary identifier
+
+    Code @NVARCHAR(40) @NOT_NULL,                        -- -- Stable business code
+    Name @NVARCHAR(96) @NOT_NULL,                        -- -- Display title
+    ClauseText @NVARCHAR(512) @NOT_NULL,                 -- -- Legal or printed explanation
+
+    IsActive @BOOL default 1 @NOT_NULL,                  -- -- Indicates whether the clause may be used by new rules
+
+    Remarks @NBLOB_TEXT @NULL,                           -- LargeMemo; -- Internal notes
+
+    CONSTRAINT UQ_{TableName}_Code UNIQUE (Code),
+    CONSTRAINT UQ_{TableName}_Name UNIQUE (Name)
+    )
+";
+        Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
+    }
+
+    /// <summary>
+    /// Registers the TaxRule table adapted from TinyERP.
+    /// </summary>
+    static void RegisterTable_TaxRule(SchemaVersion Version)
+    {
+        string TableName = "TaxRule";
+        string SqlText = $@"
+CREATE TABLE {TableName} (
+    Id @NVARCHAR(40) @NOT_NULL primary key,              -- -- Primary identifier
+
+    Code @NVARCHAR(40) @NOT_NULL,                        -- -- Stable business code
+    Name @NVARCHAR(96) @NOT_NULL,                        -- -- Display title
+
+    TaxBusinessGroupId @NVARCHAR(40) @NOT_NULL,          -- Lookup -- Business party tax classification
+    TaxProductGroupId @NVARCHAR(40) @NOT_NULL,           -- Lookup -- Product or service tax classification
+    OriginTaxJurisdictionId @NVARCHAR(40) @NULL,         -- Lookup -- Origin jurisdiction; null means any origin
+    DestinationTaxJurisdictionId @NVARCHAR(40) @NULL,   -- Lookup -- Destination jurisdiction; null means any destination
+    TaxRateId @NVARCHAR(40) @NOT_NULL,                   -- Lookup -- Percentage applied by the rule
+    TaxClauseId @NVARCHAR(40) @NULL,                     -- Lookup -- Legal explanation for special tax treatment
+
+    TradeTypeId int default 0 @NOT_NULL,                 -- Enum TradeType -- None means both Sales and Purchases
+    TaxCalculationTypeId int default 1 @NOT_NULL,        -- Enum TaxCalculationType -- Percentage, TaxOnTax
+    Priority int default 0 @NOT_NULL,                    -- -- Evaluation order when multiple rules match
+
+    IsExempt @BOOL default 0 @NOT_NULL,                  -- -- Indicates that the matched transaction is tax exempt
+    IsReverseCharge @BOOL default 0 @NOT_NULL,           -- -- Indicates that the tax liability shifts to the recipient
+
+    ValidFrom @DATE @NULL,                               -- -- First transaction date on which the rule is valid
+    ValidTo @DATE @NULL,                                 -- -- Last transaction date on which the rule is valid
+    IsActive @BOOL default 1 @NOT_NULL,                  -- -- Indicates whether the rule participates in tax resolution
+
+    Remarks @NBLOB_TEXT @NULL,                           -- LargeMemo; -- Internal notes
+
+    CONSTRAINT UQ_{TableName}_Code UNIQUE (Code),
+    CONSTRAINT UQ_{TableName}_Name UNIQUE (Name),
+
+    FOREIGN KEY (TaxBusinessGroupId) REFERENCES TaxBusinessGroup(Id),
+    FOREIGN KEY (TaxProductGroupId) REFERENCES TaxProductGroup(Id),
+    FOREIGN KEY (OriginTaxJurisdictionId) REFERENCES TaxJurisdiction(Id),
+    FOREIGN KEY (DestinationTaxJurisdictionId) REFERENCES TaxJurisdiction(Id),
+    FOREIGN KEY (TaxRateId) REFERENCES TaxRate(Id),
+    FOREIGN KEY (TaxClauseId) REFERENCES TaxClause(Id)
+    )
+";
+        Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
+    }
+
+    /// <summary>
+    /// Registers the SupplierCategory table adapted from TinyERP.
+    /// </summary>
+    static void RegisterTable_SupplierCategory(SchemaVersion Version)
+    {
+        string TableName = "SupplierCategory";
+        string SqlText = $@"
+CREATE TABLE {TableName} (
+    Id  @NVARCHAR(40)  @NOT_NULL primary key,
+    Name @NVARCHAR(96) @NOT_NULL,
+    CONSTRAINT UQ_{TableName}_Name UNIQUE (Name)
+    )
+";
+        Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
+    }
+
+    /// <summary>
+    /// Registers the ProductBrand table adapted from TinyERP.
+    /// </summary>
+    static void RegisterTable_ProductBrand(SchemaVersion Version)
+    {
+        string TableName = "ProductBrand";
+        string SqlText = $@"
+CREATE TABLE {TableName} (
+    Id  @NVARCHAR(40)  @NOT_NULL primary key,
+    Name @NVARCHAR(96) @NOT_NULL,
+    CONSTRAINT UQ_{TableName}_Name UNIQUE (Name)
+    )
+";
+        Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
+    }
+
+    /// <summary>
+    /// Registers the DiscountCategory table adapted from TinyERP.
+    /// </summary>
+    static void RegisterTable_DiscountCategory(SchemaVersion Version)
+    {
+        string TableName = "DiscountCategory";
+        string SqlText = $@"
+CREATE TABLE {TableName} (
+    Id  @NVARCHAR(40)  @NOT_NULL primary key,
+    Name @NVARCHAR(96) @NOT_NULL,
+    CONSTRAINT UQ_{TableName}_Name UNIQUE (Name)
+    )
+";
+        Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
+    }
+
+    /// <summary>
+    /// Registers the ExpenseCategory table adapted from TinyERP.
+    /// </summary>
+    static void RegisterTable_ExpenseCategory(SchemaVersion Version)
+    {
+        string TableName = "ExpenseCategory";
+        string SqlText = $@"
+CREATE TABLE {TableName} (
+    Id  @NVARCHAR(40)  @NOT_NULL primary key,
+    Code @NVARCHAR(40) @NOT_NULL,
+    Name @NVARCHAR(96) @NOT_NULL,
+    CONSTRAINT UQ_{TableName}_Name UNIQUE (Name),
+    CONSTRAINT UQ_{TableName}_Code UNIQUE (Code)
+    )
+";
+        Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
+    }
+
+    /// <summary>
+    /// Registers the SalesPerson table adapted from TinyERP.
+    /// </summary>
+    static void RegisterTable_SalesPerson(SchemaVersion Version)
+    {
+        string TableName = "SalesPerson";
+        string SqlText = $@"
+CREATE TABLE {TableName} (
+    Id  @NVARCHAR(40)  @NOT_NULL primary key,
+    Code @NVARCHAR(40) @NOT_NULL,                -- Code XXXX
+    Name @NVARCHAR(96) @NOT_NULL,
+    IsActive @BOOL default 1 @NOT_NULL,
+    CONSTRAINT UQ_{TableName}_Name UNIQUE (Name),
+    CONSTRAINT UQ_{TableName}_Code UNIQUE (Code)
+    )
+";
+        Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
+    }
+
+    /// <summary>
+    /// Registers the Carrier table adapted from TinyERP.
+    /// </summary>
+    static void RegisterTable_Carrier(SchemaVersion Version)
+    {
+        string TableName = "Carrier";
+        string SqlText = $@"
+CREATE TABLE {TableName} (
+    Id  @NVARCHAR(40)  @NOT_NULL primary key,
+    Code @NVARCHAR(40) @NOT_NULL,
+    Name @NVARCHAR(96) @NOT_NULL,
+    IsActive @BOOL default 1 @NOT_NULL,
+    CONSTRAINT UQ_{TableName}_Name UNIQUE (Name),
+    CONSTRAINT UQ_{TableName}_Code UNIQUE (Code)
+    )
+";
+        Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
+    }
+
+    /// <summary>
+    /// Registers the FiscalYear table adapted from TinyERP.
+    /// </summary>
+    static void RegisterTable_FiscalYear(SchemaVersion Version)
+    {
+        string TableName = "FiscalYear";
+        string SqlText = $@"
+CREATE TABLE {TableName} (
+    Id @NVARCHAR(40) @NOT_NULL primary key,
+
+    Code @NVARCHAR(40) @NOT_NULL,    -- business code
+    Name @NVARCHAR(96) @NOT_NULL,    -- display title
+
+    StartDate @DATE @NOT_NULL,       -- fiscal year start
+    EndDate @DATE @NOT_NULL,         -- fiscal year end
+
+    IsActive @BOOL default 1 @NOT_NULL,
+    IsClosed @BOOL default 0 @NOT_NULL, -- no more postings allowed
+
+    Remarks @NBLOB_TEXT @NULL,
+
+    CONSTRAINT UQ_{TableName}_Code UNIQUE (Code),
+    CONSTRAINT UQ_{TableName}_Name UNIQUE (Name)
+    )
+";
+        Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
+    }
+
+    /// <summary>
+    /// Registers the StockReason table adapted from TinyERP.
+    /// </summary>
+    static void RegisterTable_StockReason(SchemaVersion Version)
+    {
+        string TableName = "StockReason";
+        string SqlText = $@"
+CREATE TABLE {TableName} (
+    Id @NVARCHAR(40) @NOT_NULL primary key,
+
+    Code @NVARCHAR(40) @NOT_NULL,                   -- business code
+    Name @NVARCHAR(96) @NOT_NULL,                   -- display title
+
+    StockDirection integer default 0 @NOT_NULL,     -- 1=in, -1=out, 0=no stock effect
+
+    AffectsCost @BOOL default 0 @NOT_NULL,          -- affects inventory valuation
+    RequiresRemarks @BOOL default 0 @NOT_NULL,      -- user must enter explanation
+
+    IsSystem @BOOL default 0 @NOT_NULL,             -- protected/system-defined reason
+    IsActive @BOOL default 1 @NOT_NULL,
+
+    Color @NVARCHAR(32) @NULL,                      -- ui display color
+    IconName @NVARCHAR(96) @NULL,                   -- ui icon
+
+    Remarks @NBLOB_TEXT @NULL,
+
+    CONSTRAINT UQ_{TableName}_Code UNIQUE (Code),
+    CONSTRAINT UQ_{TableName}_Name UNIQUE (Name)
+    )
+";
+        Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
+    }
+
+    /// <summary>
+    /// Registers the AssetCategory table adapted from TinyERP.
+    /// </summary>
+    static void RegisterTable_AssetCategory(SchemaVersion Version)
+    {
+        string TableName = "AssetCategory";
+        string SqlText = $@"
+CREATE TABLE {TableName}
+(
+    Id                  @NVARCHAR(40) @NOT_NULL primary key,
+    Name                @NVARCHAR(96) @NOT_NULL,
+    IsActive            @BOOL default 1 @NOT_NULL
+)
+";
+        Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
+    }
+
+    /// <summary>
+    /// Registers the AssetLocation table adapted from TinyERP.
+    /// </summary>
+    static void RegisterTable_AssetLocation(SchemaVersion Version)
+    {
+        string TableName = "AssetLocation";
+        string SqlText = $@"
+CREATE TABLE {TableName}
+(
+    Id                  @NVARCHAR(40) @NOT_NULL primary key,
+    Name                @NVARCHAR(96) @NOT_NULL,
+    IsActive            @BOOL default 1 @NOT_NULL
+)
+";
+        Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
+    }
+
+    /// <summary>
+    /// Registers the AssetDepreciationMethod table adapted from TinyERP.
+    /// </summary>
+    static void RegisterTable_AssetDepreciationMethod(SchemaVersion Version)
+    {
+        string TableName = "AssetDepreciationMethod";
+        string SqlText = $@"
+CREATE TABLE {TableName}
+(
+    Id                  @NVARCHAR(40) @NOT_NULL primary key,
+    Name                @NVARCHAR(96) @NOT_NULL,
+    IsActive            @BOOL default 1 @NOT_NULL
+)
+";
+        Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
+    }
+
+    /// <summary>
+    /// Registers the ProductDimension table adapted from TinyERP.
+    /// </summary>
+    static void RegisterTable_ProductDimension(SchemaVersion Version)
+    {
+        string TableName = "ProductDimension";
+        string SqlText = $@"
+CREATE TABLE {TableName} (
+    Id @NVARCHAR(40) @NOT_NULL primary key,
+
+    Name @NVARCHAR(96) @NOT_NULL,
+
+    IsActive @BOOL default 1 @NOT_NULL
+    )
+";
+        Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
+    }
+
+    /// <summary>
+    /// Registers the FiscalPeriod table adapted from TinyERP.
+    /// </summary>
+    static void RegisterTable_FiscalPeriod(SchemaVersion Version)
+    {
+        string TableName = "FiscalPeriod";
+        string SqlText = $@"
+CREATE TABLE {TableName} (
+    Id @NVARCHAR(40) @NOT_NULL primary key,
+
+    YearId  @NVARCHAR(40) @NOT_NULL,            -- Master
+
+    Code @NVARCHAR(40) @NOT_NULL,               -- business code
+    Name @NVARCHAR(96) @NOT_NULL,               -- display title
+
+    PeriodNo integer @NOT_NULL,                 -- 1..12 or custom sequence
+
+    StartDate @DATE @NOT_NULL,
+    EndDate @DATE @NOT_NULL,
+
+    IsClosed @BOOL default 0 @NOT_NULL,         -- no postings allowed
+
+    Remarks @NBLOB_TEXT @NULL,
+
+    CONSTRAINT UQ_{TableName}_Code UNIQUE (Code),
+    CONSTRAINT UQ_{TableName}_FiscalYear_PeriodNo UNIQUE (YearId, PeriodNo),
+
+    FOREIGN KEY (YearId) REFERENCES FiscalYear(Id)
+    )
+";
+        Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
+    }
+
+    /// <summary>
+    /// Registers the FixedAsset table adapted from TinyERP.
+    /// </summary>
+    static void RegisterTable_FixedAsset(SchemaVersion Version)
+    {
+        string TableName = "FixedAsset";
+        string SqlText = $@"
+CREATE TABLE {TableName}
+(
+    Id                  @NVARCHAR(40) @NOT_NULL primary key,
+
+    Code                @NVARCHAR(40) @NOT_NULL, -- Code AST-XXXXXX
+    Name                @NVARCHAR(96) @NOT_NULL,
+
+    AssetCategoryId     @NVARCHAR(40) @NOT_NULL, -- Lookup
+    AssetLocationId     @NVARCHAR(40) @NOT_NULL, -- Lookup
+    AssetDepreciationMethodId   @NVARCHAR(40) @NULL,         -- Lookup
+
+    PurchaseDate           @DATE @NULL,
+    PurchaseValue          @DECIMAL_(18, 4) @NULL,
+
+    UsefulLifeMonths       int @NULL,
+    DepreciationRate       @DECIMAL_(18, 4) @NULL,
+
+    SerialNumber        @NVARCHAR(96) @NULL,
+    Manufacturer        @NVARCHAR(96) @NULL,
+    Model               @NVARCHAR(96) @NULL,
+
+    IsActive            @BOOL default 1 @NOT_NULL,
+    Notes               @NBLOB_TEXT @NULL,       -- LargeMemo
+
+
+    FOREIGN KEY (AssetCategoryId) REFERENCES AssetCategory(Id),
+    FOREIGN KEY (AssetLocationId) REFERENCES AssetLocation(Id),
+    FOREIGN KEY (AssetDepreciationMethodId) REFERENCES AssetDepreciationMethod(Id)
+)
+";
+        Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
+    }
+
+    /// <summary>
+    /// Registers the ProductDimensionValue table adapted from TinyERP.
+    /// </summary>
+    static void RegisterTable_ProductDimensionValue(SchemaVersion Version)
+    {
+        string TableName = "ProductDimensionValue";
+        string SqlText = $@"
+CREATE TABLE {TableName} (
+    Id @NVARCHAR(40) @NOT_NULL primary key,
+
+    ProductDimensionId @NVARCHAR(40) @NOT_NULL,   -- Master
+
+    Name @NVARCHAR(96) @NOT_NULL,
+
+    IsActive @BOOL default 1 @NOT_NULL,
+
+    FOREIGN KEY (ProductDimensionId) REFERENCES ProductDimension(Id)
+    )
+";
+        Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
+    }
+
+    /// <summary>
+    /// Registers the AssetAssignment table adapted from TinyERP.
+    /// </summary>
+    static void RegisterTable_AssetAssignment(SchemaVersion Version)
+    {
+        string TableName = "AssetAssignment";
+        string SqlText = $@"
+CREATE TABLE {TableName}
+(
+    Id                  @NVARCHAR(40) @NOT_NULL primary key,
+    FixedAssetId        @NVARCHAR(40) @NOT_NULL,                -- Master
+
+    PersonId            @NVARCHAR(40) @NULL,                    -- Locator Employee
+
+    AssignmentDate      @DATE @NULL,
+    ReturnDate          @DATE @NULL,
+
+    Notes               @NBLOB_TEXT @NULL,                      -- LargeMemo
+
+
+    FOREIGN KEY (FixedAssetId) REFERENCES FixedAsset(Id),
+    FOREIGN KEY (PersonId) REFERENCES Person(Id)
+)
+";
+        Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
+    }
+
+    /// <summary>
+    /// Registers the AssetMaintenance table adapted from TinyERP.
+    /// </summary>
+    static void RegisterTable_AssetMaintenance(SchemaVersion Version)
+    {
+        string TableName = "AssetMaintenance";
+        string SqlText = $@"
+CREATE TABLE {TableName}
+(
+    Id                  @NVARCHAR(40) @NOT_NULL primary key,
+    FixedAssetId        @NVARCHAR(40) @NOT_NULL, -- Master
+
+    Date                @DATE @NOT_NULL,
+    Description         @NVARCHAR(255) @NOT_NULL,
+
+    Cost                @DECIMAL_(18, 4) @NULL,
+
+    Notes               @NBLOB_TEXT @NULL,       -- LargeMemo
+
+    FOREIGN KEY (FixedAssetId) REFERENCES FixedAsset(Id)
+)
+";
+        Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
+    }
+
+    /// <summary>
+    /// Registers the AssetDocument table adapted from TinyERP.
+    /// </summary>
+    static void RegisterTable_AssetDocument(SchemaVersion Version)
+    {
+        string TableName = "AssetDocument";
+        string SqlText = $@"
+CREATE TABLE {TableName}
+(
+    Id                  @NVARCHAR(40) @NOT_NULL primary key,
+    FixedAssetId        @NVARCHAR(40) @NOT_NULL, -- Master
+
+    Name                @NVARCHAR(96) @NOT_NULL,
+    FileName            @NVARCHAR(255) @NULL,
+    Description         @NVARCHAR(255) @NULL,
+
+    BlobText            @NBLOB_TEXT @NULL,       -- LargeMemo
+
+    FOREIGN KEY (FixedAssetId) REFERENCES FixedAsset(Id)
+)
+";
+        Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
+    }
+
+    /// <summary>
+    /// Registers the AssetInsurance table adapted from TinyERP.
+    /// </summary>
+    static void RegisterTable_AssetInsurance(SchemaVersion Version)
+    {
+        string TableName = "AssetInsurance";
+        string SqlText = $@"
+CREATE TABLE {TableName} (
+    Id @NVARCHAR(40) @NOT_NULL primary key,
+
+    FixedAssetId @NVARCHAR(40) @NOT_NULL,         -- Master
+
+    PolicyNumber @NVARCHAR(96) @NULL,
+
+    StartDate @DATE @NULL,
+    EndDate @DATE @NULL,
+
+    Amount @DECIMAL_(18, 4) @NULL,
+
+    IsActive @BOOL default 1 @NOT_NULL,
+
+    Notes @NBLOB_TEXT @NULL,
+
+    FOREIGN KEY (FixedAssetId) REFERENCES FixedAsset(Id)
+    )
+";
+        Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
+    }
+
+    /// <summary>
+    /// Registers the PriceList table adapted from TinyERP.
+    /// </summary>
+    static void RegisterTable_PriceList(SchemaVersion Version)
+    {
+        string TableName = "PriceList";
+        string SqlText = $@"
+CREATE TABLE {TableName} (
+   Id @NVARCHAR(40) @NOT_NULL primary key,
+
+    PriceListTypeId @NVARCHAR(40) @NOT_NULL,        -- Lookup
+
+    DiscountCategoryId @NVARCHAR(40) @NULL,         -- Lookup
+    CustomerId @NVARCHAR(40) @NULL,                 -- Locator Customer
+
+    ProductId @NVARCHAR(40) @NOT_NULL,              -- Locator Product
+    UnitOfMeasureId @NVARCHAR(40) @NOT_NULL,        -- Lookup
+
+    MinQuantity @DECIMAL_(18, 4) default 0 @NOT_NULL,
+
+    UnitPrice @DECIMAL_(18, 4) @NOT_NULL,
+
+    ValidFrom @DATE @NULL,
+    ValidTo @DATE @NULL,
+
+    IsActive @BOOL default 1 @NOT_NULL,
+
+    Remarks @NBLOB_TEXT @NULL,
+
+    FOREIGN KEY (PriceListTypeId) REFERENCES PriceListType(Id),
+    FOREIGN KEY (DiscountCategoryId) REFERENCES DiscountCategory(Id),
+    FOREIGN KEY (CustomerId) REFERENCES Person(Id),
+    FOREIGN KEY (ProductId) REFERENCES Product(Id),
+    FOREIGN KEY (UnitOfMeasureId) REFERENCES UnitOfMeasure(Id)
+    )
+";
+        Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
+    }
+
+    /// <summary>
+    /// Registers the CashAccount table adapted from TinyERP.
+    /// </summary>
+    static void RegisterTable_CashAccount(SchemaVersion Version)
+    {
+        string TableName = "CashAccount";
+        string SqlText = $@"
+CREATE TABLE {TableName}
+(
+    Id                  @NVARCHAR(40) @NOT_NULL primary key,
+
+    Code                @NVARCHAR(40) @NOT_NULL, -- Code CASH-XXXXXX
+    Name                @NVARCHAR(96) @NOT_NULL,
+
+    CurrencyId          @NVARCHAR(40) @NOT_NULL, -- Lookup
+    CompanyBranchId     @NVARCHAR(40) @NULL,     -- Lookup
+
+    Balance             @DECIMAL_(18, 4) @NULL,
+
+    IsActive            @BOOL default 1 @NOT_NULL,
+    Notes               @NBLOB_TEXT @NULL,       -- LargeMemo
+
+
+    FOREIGN KEY (CurrencyId) REFERENCES Currency(Id),
+    FOREIGN KEY (CompanyBranchId) REFERENCES CompanyBranch(Id)
+)
+";
+        Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
+    }
+
     // ● protected
     /// <summary>
     /// Registers tables in dependency order and adds the initial reference data.
     /// </summary>
     protected override void RegisterInternal(SchemaVersion Version)
     {
+        RegisterTable_CustomerCategory(Version);
+        RegisterTable_SupplierCategory(Version);
+        RegisterTable_ProductBrand(Version);
+        RegisterTable_DiscountCategory(Version);
+        RegisterTable_UnitOfMeasure(Version);
+        RegisterTable_TaxOffice(Version);
+        RegisterTable_Bank(Version);
+        RegisterTable_ExpenseCategory(Version);
+        RegisterTable_PaymentMethod(Version);
+        RegisterTable_SalesPerson(Version);
+        RegisterTable_Carrier(Version);
         RegisterTable_Country(Version);
         RegisterTable_Currency(Version);
-        RegisterTable_CustomerCategory(Version);
+        RegisterTable_TaxRate(Version);
+        RegisterTable_PaymentTerm(Version);
+        RegisterTable_ProductGroup(Version);
+        RegisterTable_TaxBusinessGroup(Version);
         RegisterTable_TaxProductGroup(Version);
+        RegisterTable_TaxClause(Version);
+        RegisterTable_FiscalYear(Version);
+        RegisterTable_PersonRoleType(Version);
+        RegisterTable_StockReason(Version);
+        RegisterTable_ContactType(Version);
+        RegisterTable_AssetCategory(Version);
+        RegisterTable_AssetLocation(Version);
+        RegisterTable_AssetDepreciationMethod(Version);
+        RegisterTable_ProductDimension(Version);
+        RegisterTable_ProductAttributeGroup(Version);
+        RegisterTable_PriceListType(Version);
+        RegisterTable_Company(Version);
+        RegisterTable_TaxJurisdiction(Version);
+        RegisterTable_FiscalPeriod(Version);
+        RegisterTable_Person(Version);
         RegisterTable_Category(Version);
-        RegisterTable_UnitOfMeasure(Version);
+        RegisterTable_FixedAsset(Version);
+        RegisterTable_ProductDimensionValue(Version);
+        RegisterTable_CompanyBranch(Version);
+        RegisterTable_CompanyBankAccount(Version);
+        RegisterTable_TaxRule(Version);
+        RegisterTable_PersonRole(Version);
+        RegisterTable_CostCenter(Version);
         RegisterTable_Product(Version);
+        RegisterTable_PersonAddress(Version);
+        RegisterTable_PersonContact(Version);
+        RegisterTable_PersonBankAccount(Version);
+        RegisterTable_AssetAssignment(Version);
+        RegisterTable_AssetMaintenance(Version);
+        RegisterTable_AssetDocument(Version);
+        RegisterTable_AssetInsurance(Version);
+        RegisterTable_PriceList(Version);
+        RegisterTable_ProductGroups(Version);
+        RegisterTable_Warehouse(Version);
+        RegisterTable_Project(Version);
         RegisterTable_ProductCategory(Version);
         RegisterTable_ProductUnitOfMeasure(Version);
         RegisterTable_ProductBarcode(Version);
-
-        string NumberSeriesTable = DbConfig.SysNumberSeriesTableName;
-        DataTableDef.ValidateIdentifier(NumberSeriesTable);
-        Version.StatementsAfter.Add($@"
-insert into {NumberSeriesTable} (Id, Code, Name, Pattern, ResetPeriodId, NextNumber, LastResetValue, IsActive)
-values ('MINIERP-PRODUCT', 'Product', 'Product', '{{XXXXXX}}', 0, 1, null, 1)");
-        Version.StatementsAfter.Add($@"
-insert into {NumberSeriesTable} (Id, Code, Name, Pattern, ResetPeriodId, NextNumber, LastResetValue, IsActive)
-values ('MINIERP-PROJECT', 'Project', 'Project', '{{YYYY}}-{{XXXX}}', 0, 1, null, 1)");
-        Version.StatementsAfter.Add($@"
-insert into {NumberSeriesTable} (Id, Code, Name, Pattern, ResetPeriodId, NextNumber, LastResetValue, IsActive)
-values ('MINIERP-WAREHOUSE', 'Warehouse', 'Warehouse', 'WH-{{XXXXXX}}', 0, 1, null, 1)");
-        Version.StatementsAfter.Add($@"
-insert into {NumberSeriesTable} (Id, Code, Name, Pattern, ResetPeriodId, NextNumber, LastResetValue, IsActive)
-values ('MINIERP-COMPANY', 'Company', 'Company', '{{XXXXXX}}', 0, 2, null, 1)");
-        DataTableDef.ValidateIdentifier(DbConfig.SysLangTableName);
-        RegisterTable_TaxOffice(Version);
-        RegisterTable_TaxBusinessGroup(Version);
-        RegisterTable_PersonRoleType(Version);
-        RegisterTable_ContactType(Version);
-        RegisterTable_Person(Version);
-        RegisterTable_PersonRole(Version);
-        RegisterTable_PersonContact(Version);
-        RegisterInitialTypes(Version);
-        RegisterTable_Bank(Version);
-        RegisterTable_PersonAddress(Version);
-        RegisterTable_PersonBankAccount(Version);
-        RegisterTable_ProductGroup(Version);
-        RegisterTable_ProductGroups(Version);
         RegisterTable_ProductSupplier(Version);
-        RegisterTable_Company(Version);
+        RegisterTable_BillOfMaterial(Version);
+        RegisterTable_CashAccount(Version);
+        RegisterTable_ProductImage(Version);
+        RegisterTable_ProductAttribute(Version);
+        RegisterTable_ProductWarehouse(Version);
+        RegisterTable_WarehouseLocation(Version);
+        RegisterTable_BillOfMaterialLine(Version);
+
+        RegisterNumberSeries(Version);
+        DataTableDef.ValidateIdentifier(DbConfig.SysLangTableName);
+        RegisterInitialTypes(Version);
         Version.StatementsAfter.Add($@"
 insert into Company (Id, Code, Name, Title, TaxNumber)
 values ('{SystemSchema.DefaultCompanyId}', '000001', 'Tripous Demo SA', 'Tripous Demo Company', '0123456789')");
-        RegisterTable_CompanyBranch(Version);
-        RegisterTable_CompanyBankAccount(Version);
-        RegisterTable_Warehouse(Version);
-        RegisterTable_WarehouseLocation(Version);
-        RegisterTable_ProductWarehouse(Version);
-        RegisterTable_ProductAttributeGroup(Version);
-        RegisterTable_ProductAttribute(Version);
-        RegisterTable_BillOfMaterial(Version);
-        RegisterTable_BillOfMaterialLine(Version);
-        RegisterTable_ProductImage(Version);
-        RegisterTable_PaymentTerm(Version);
-        RegisterTable_PaymentMethod(Version);
-        RegisterTable_CostCenter(Version);
-        RegisterTable_Project(Version);
-        RegisterTable_PriceListType(Version);
-        RegisterTable_TaxJurisdiction(Version);
     }
 
     // ● properties

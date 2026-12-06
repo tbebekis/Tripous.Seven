@@ -11,10 +11,6 @@ static public class AppSettings
     /// </summary>
     public const string Theme = "Ui.Theme";
     /// <summary>
-    /// The name of the desktop startup preference.
-    /// </summary>
-    public const string AutoOpenCustomers = "MiniCrm.AutoOpenCustomerList";
-    /// <summary>
     /// The name of the default activity type setting.
     /// </summary>
     public const string DefaultActivityType = "MiniCrm.DefaultActivityTypeId";
@@ -58,13 +54,6 @@ static public class AppSettings
         Definition.Kind = ConfigValueKind.String;
         Definition.Scopes = ConfigScopeFlags.System | ConfigScopeFlags.User;
         Definition.DefaultValue = "Dark";
-
-        Definition = DataRegistry.AddConfigProperty(AutoOpenCustomers);
-        Definition.TitleKey = "Auto Open Customer List";
-        Definition.GroupName = "Mini CRM";
-        Definition.Kind = ConfigValueKind.Boolean;
-        Definition.Scopes = ConfigScopeFlags.System | ConfigScopeFlags.User;
-        Definition.DefaultValue = "true";
     }
     /// <summary>
     /// Exports the configuration dialog data for the current user.
@@ -171,7 +160,7 @@ static public class AppSettings
             return false;
         }
 
-        return Definition.Name is Theme or AutoOpenCustomers or DefaultActivityType
+        return Definition.Name is Theme or DefaultActivityType
             || (IncludeLocalSettings && Definition.Name == "UseUsers");
     }
 }

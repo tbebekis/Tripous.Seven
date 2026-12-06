@@ -69,6 +69,8 @@
     <Project Path="Samples/MiniCrm/MiniCrm.RemClient/MiniCrm.RemClient.csproj" />
   </Folder>
   <Folder Name="/Samples/MiniErp/">
+    <Project Path="Samples/MiniErp/MiniErp.Common/MiniErp.Common.csproj" />
+    <Project Path="Samples/MiniErp/MiniErp.Desktop/MiniErp.Desktop.csproj" />
     <Project Path="Samples/MiniErp/MiniErp.Lib/MiniErp.Lib.csproj" />
     <Project Path="Samples/MiniErp/MiniErp.App/MiniErp.App.csproj" />
     <Project Path="Samples/MiniErp/MiniErp.Tests/MiniErp.Tests.csproj" />

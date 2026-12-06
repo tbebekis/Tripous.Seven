@@ -16,7 +16,7 @@ Choose **Yes** to set up a database and select a provider in **Database Connecti
 
 The host applies the system and CRM schemas and adds example customers, contacts, activities and activity types. A new account table prompts for credentials for the first account, which has the God role. On subsequent Release runs the login dialog is shown. In Debug, the sole active account can be selected automatically. Set `TRIPOUS_MINI_CRM_DEBUG_USER` to select a particular development account, or turn on **Use Users** in Config to exercise the login dialog.
 
-Open **Customers**, select a sample customer and inspect its **Contact** and **Activity** detail grids. Open **Activities** to try the locator fields and the **Activity Type** lookup. Use **Application Settings** to change the default activity type or whether the customer list opens at startup.
+Open **Customers**, select a sample customer and inspect its **Contact** and **Activity** detail grids. Open **Activities** to try the locator fields and the **Activity Type** lookup. Use **Application Settings** to change the default activity type.
 
 ## Projects
 
@@ -47,7 +47,7 @@ In [RegistryVersion1.cs](../MiniCrm.Lib/Registry/RegistryVersion1.cs), compare t
 
 The sidebar groups commands under General, System, Setup and CRM. The form pager hosts the data forms. The main window is shared with the RemApp through [MiniCrm.Desktop](../MiniCrm.Desktop/ReadMe.md). After login, the host loads the form definitions into a session registry from local PascalCase JSON.
 
-**Application Settings** opens the shared `ConfigDialog`. The auto-open option applies after login, and the default activity type applies to new activities. To share account preferences with the RemApp in Rider, select **MiniCrm.App (Shared Database)**.
+**Application Settings** opens the shared `ConfigDialog`. The default activity type applies to new activities. To share account preferences with the RemApp in Rider, select **MiniCrm.App (Shared Database)**.
 
 Admins and God users can create an active standard account from **System → Application Users → Home → Create User**.
 

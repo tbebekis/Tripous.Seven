@@ -7,5 +7,6 @@
   <ItemGroup>
     <ProjectReference Include="../../../Tripous.Avalon.Desktop/Tripous.Avalon.Desktop.csproj" />
     <ProjectReference Include="../MiniErp.Lib/MiniErp.Lib.csproj" />
+    <ProjectReference Include="../MiniErp.Desktop/MiniErp.Desktop.csproj" />
   </ItemGroup>
 </Project>
