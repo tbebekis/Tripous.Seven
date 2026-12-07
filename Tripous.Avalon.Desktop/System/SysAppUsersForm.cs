@@ -116,28 +116,6 @@ public class SysAppUsersForm : DataForm
         Accounts.ResetPassword(Context, UserId, Password);
     }
     /// <summary>
-    /// Displays the user level in the list using the same lookup as the item editor.
-    /// </summary>
-    protected override void BindListGrid(SelectDef SelectDef)
-    {
-        base.BindListGrid(SelectDef);
-
-        GroupGridColumn Column = gridList.Columns.FirstOrDefault(Column => Column.Name.IsSameText("UserLevel"));
-        if (Column == null)
-            return;
-
-        FieldDef Field = ModuleDef.Table.Fields.Get("UserLevelId");
-        GroupGridColumn LookupColumn = DataFormContext.DataSource is IDetailReferenceSource Source
-            ? GroupGridBinder.CreateLookupColumnFromSource(Field, Source.GetLookup(Field))
-            : GroupGridBinder.CreateLookupColumn(Field, DataFormContext.RegistryFinder.FindLookup(Field.LookupSource));
-        LookupColumn.Name = Column.Name;
-        LookupColumn.IsReadOnly = true;
-        int Index = gridList.Columns.IndexOf(Column);
-        gridList.Columns.RemoveAt(Index);
-        gridList.Columns.Insert(Index, LookupColumn);
-        gridList.BestFitColumns();
-    }
-    /// <summary>
     /// Adds the password action to the standard Home menu for account administrators.
     /// </summary>
     protected override ContextMenu CreateHomeMenu()

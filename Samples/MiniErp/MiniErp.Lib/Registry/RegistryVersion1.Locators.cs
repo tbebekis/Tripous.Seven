@@ -35,16 +35,16 @@ where P.IsActive = 1
         RegisterPersonLocator("Employee", "EMP");
         RegisterPersonLocator("Customer", "CUS");
         RegisterPersonLocator("Manager", "MGR");
+        RegisterPersonLocator("Carrier", "CAR");
 
         LocatorDef Product = DataRegistry.AddLocator("Product");
-        Product.Source = "select Id, Code, Name, Barcode, IconName from Product where IsActive = 1";
+        Product.Source = "select Id, Code, Name, Barcode from Product where IsActive = 1";
         Product.KeyField = "Id";
         Product.Form = "Product";
         Product.Add("Id", DataFieldType.String);
         Product.Add("Code", DataFieldType.String);
         Product.Add("Name", DataFieldType.String);
         Product.Add("Barcode", DataFieldType.String);
-        Product.Add("IconName", DataFieldType.String);
         Product.AddResultFields("Id", "Code", "Name", "Barcode");
         Product.AddSearchFields("Code", "Name", "Barcode");
     }

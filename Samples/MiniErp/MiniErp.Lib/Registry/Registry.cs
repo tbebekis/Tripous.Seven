@@ -40,6 +40,7 @@ static public partial class Registry
         Schema Schema = Schemas.FindOrAdd(SchemaDomain, ConnectionName);
         foreach (SchemaVersionDef Version in fSchemaVersionList)
             Version.Register(Schema);
+        new SchemaVersion3(Db.GetConnectionInfo(ConnectionName).GetSqlProvider()).Register(Schema);
         return Schema;
     }
     /// <summary>
@@ -47,6 +48,7 @@ static public partial class Registry
     /// </summary>
     static public void RegisterDescriptors()
     {
+        TypeStore.Register(typeof(ProductDataModule));
         foreach (RegistryVersion Version in fRegistryVersionList)
         {
             Version.RegisterCodeProviders();
@@ -56,6 +58,10 @@ static public partial class Registry
             Version.RegisterModules();
         }
 
+        SystemDefs.RegisterAppUsersModule();
+        SystemDefs.RegisterLanguagesModule();
+        SystemDefs.RegisterSysLogModule();
+        SystemDefs.RegisterNumberSeriesModule();
         AppSettings.RegisterCommercialSettings();
         DataRegistry.Locators.UpdateReferences();
         DataRegistry.Modules.UpdateReferences();

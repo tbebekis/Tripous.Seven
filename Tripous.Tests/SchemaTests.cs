@@ -93,11 +93,13 @@ public class SchemaTests
             Assert.Throws<SqliteException>(() => Store.ExecSql("INSERT INTO SYS_CONFIG (Id, ScopeId, OwnerKey, Name, ModifiedBy) VALUES ('C3', 0, 'SYSTEM', 'Other', 'Missing')"));
             Assert.Equal(1, new DbIni(Info).ReadInteger($"Database.Version.{Name}.System", -1));
             CheckLocalizedResources(Store);
+            CheckLanguageDescriptor(Name);
             Store.ExecSql("INSERT INTO SYS_NUMBER_SERIES (Id, Code, Name, Pattern) VALUES ('1', 'A', 'Alpha', '{XXXX}')");
             DataRow Row = Store.Select("SELECT ResetPeriodId, NextNumber, IsActive FROM SYS_NUMBER_SERIES").Rows[0];
             Assert.Equal(0L, Convert.ToInt64(Row[0]));
             Assert.Equal(1L, Convert.ToInt64(Row[1]));
             Assert.Equal(1L, Convert.ToInt64(Row[2]));
+            CheckNumberSeriesResetPeriod(Name, Store);
             Assert.Throws<SqliteException>(() => Store.ExecSql("INSERT INTO SYS_NUMBER_SERIES (Id, Code, Name, Pattern) VALUES ('2', 'A', 'Other', '{XXXX}')"));
         }
         finally
@@ -166,6 +168,12 @@ public class SchemaTests
         try
         {
             DataModule GodModule = Users.Create(new UserContext(God));
+            JsonSelectFilters GodFilter = [new() { Name = "UserLevel", Value = nameof(UserLevel.God) }];
+            JsonDataTable GodList = GodModule.JsonSelectList("Default", GodFilter, out _);
+            Assert.Contains(nameof(UserLevel.God), Assert.Single(GodList.Rows).Data);
+            Assert.False(GodModule.ListTable.Columns.Contains("UserLevelId"));
+            Assert.False(GodModule.ListTable.Columns.Contains("Password"));
+            Assert.False(GodModule.ListTable.Columns.Contains("Salt"));
             Assert.True(GodModule.Edit(God.Id));
             GodModule.CurrentRow["IsActive"] = 0;
             Assert.Throws<UnauthorizedAccessException>(() => GodModule.Commit(true));
@@ -188,8 +196,9 @@ public class SchemaTests
             GodModule.Commit(true);
             Assert.Null(Accounts.Authenticate(Admin.UserName, Password));
             GodModule.CurrentRow["IsActive"] = 1;
+            GodModule.CurrentRow["CultureCode"] = "el-GR";
             GodModule.Commit(true);
-            Assert.NotNull(Accounts.Authenticate(Admin.UserName, Password));
+            Assert.Equal("el-GR", Accounts.Authenticate(Admin.UserName, Password)?.CultureCode);
         }
         finally
         {
@@ -209,6 +218,16 @@ public class SchemaTests
             Users = SystemDefs.RegisterAppUsersModule(Name);
             Assert.Same(Log, DataRegistry.Modules.Get("SysLog"));
             Assert.Same(Users, DataRegistry.Modules.Get("SysAppUsers"));
+            Store.ExecSql(@"
+INSERT INTO SYS_LANG (Id, Code, Name, CultureName, IsActive)
+VALUES ('lookup-el', 'EL', 'Greek', 'el-GR', 1),
+       ('lookup-de', 'DE', 'German', 'de-DE', 0)");
+            FieldDef CultureField = Users.Table.Fields.Get("CultureCode");
+            LookupSource Cultures = DataRegistry.Lookups.Get(CultureField.LookupSource).Create();
+            Assert.Equal("Greek", Cultures.FindItem("el-GR").ToString());
+            Assert.Null(Cultures.FindItem("de-DE"));
+            Assert.True(Cultures.FindItem(null).IsNullItem);
+            Store.ExecSql("DELETE FROM SYS_LANG WHERE Id IN ('lookup-el', 'lookup-de')");
             using (DataTable Credentials = Store.Select("SELECT Password, Salt FROM SYS_APP_USER WHERE 1 = 0"))
             {
                 Assert.True(Credentials.Columns.Contains("Password"));
@@ -241,7 +260,9 @@ public class SchemaTests
 
             SysLogDataModule LogModule = Assert.IsType<SysLogDataModule>(Log.Create(Admin));
             JsonSelectFilters Filters = [new() { Name = "LogTime", Value = Entry.TimeStampText, Value2 = Entry.TimeStampText },
-                new() { Name = "Level", Value = "Error" }];
+                new() { Name = "Level", Value = "Error" }, new() { Name = "Scope", Value = Entry.ScopeId },
+                new() { Name = "Year", Value = Entry.TimeStamp.Year }, new() { Name = "Month", Value = Entry.TimeStamp.Month },
+                new() { Name = "DayOfMonth", Value = Entry.TimeStamp.Day }];
             JsonDataTable Result = LogModule.JsonSelectList("Default", Filters, out _);
             Assert.Equal(Entry.Id, Assert.Single(Result.Rows).Data[0]);
             Assert.True(LogModule.Edit(Entry.Id));
@@ -257,6 +278,76 @@ public class SchemaTests
             if (Users != null)
                 DataRegistry.Modules.Remove(Users);
             DataRegistry.Modules.Remove(Log);
+        }
+    }
+
+    /// <summary>
+    /// Checks the named editor and the local and remote reset-period filters.
+    /// </summary>
+    static void CheckNumberSeriesResetPeriod(string Name, SqlStore Store)
+    {
+        Store.ExecSql(@"
+INSERT INTO SYS_NUMBER_SERIES (Id, Code, Name, Pattern, ResetPeriodId)
+VALUES ('2', 'M', 'Monthly', '{YYYY}-{MM}-{XXXX}', 4)");
+        ModuleDef Definition = SystemDefs.RegisterNumberSeriesModule(Name);
+        try
+        {
+            FieldDef Field = Definition.Table.Fields.Get("ResetPeriodId");
+            LookupSource Lookup = DataRegistry.Lookups.Get(Field.LookupSource).Create();
+            Assert.Equal(nameof(ResetPeriod.Month), Lookup.FindItem((int)ResetPeriod.Month).ToString());
+
+            UserContext Admin = new(new AppUser { UserLevel = UserLevel.Admin });
+            DataModule Series = Definition.Create(Admin);
+            SelectDef Select = Definition.SelectList[0];
+            SqlFilterDefs Filters = new();
+            SqlFilterDef Period = Filters.Add("ResetPeriod", FilterDataType: DataFieldType.String);
+            Period.Value = nameof(ResetPeriod.Week);
+            Assert.Equal(0, Series.ListSelect(Select, Filters));
+            Period.Value = nameof(ResetPeriod.Month);
+            Assert.Equal(1, Series.ListSelect(Select, Filters));
+            Assert.Equal("Month", Series.ListTable.Rows[0]["ResetPeriod"]);
+            Assert.False(Series.ListTable.Columns.Contains("ResetPeriodId"));
+
+            JsonSelectFilters RemoteFilters = [new() { Name = "ResetPeriod", Value = nameof(ResetPeriod.Month) }];
+            JsonDataTable Result = Series.JsonSelectList("Default", RemoteFilters, out _);
+            Assert.Contains("Month", Assert.Single(Result.Rows).Data);
+        }
+        finally
+        {
+            DataRegistry.Modules.Remove(Definition);
+        }
+    }
+
+    /// <summary>
+    /// Verifies the shared language editor flags and list filters sent to clients.
+    /// </summary>
+    static void CheckLanguageDescriptor(string Name)
+    {
+        ModuleDef Definition = SystemDefs.RegisterLanguagesModule(Name);
+        try
+        {
+            DataModule Languages = Definition.Create(new UserContext(new AppUser { UserLevel = UserLevel.Admin }));
+            Languages.Insert();
+            Languages.CurrentRow["Code"] = "FR";
+            Languages.CurrentRow["Name"] = "French";
+            Languages.CurrentRow["CultureName"] = "fr-FR";
+            Languages.Commit(true);
+
+            JsonDataModule Item = Languages.JsonEdit(Convert.ToString(Languages.Id));
+            JsonDataColumn Code = Assert.Single(Assert.Single(Item.Tables).Columns, Column => Column.Name == "Code");
+            Assert.True(((FieldFlags)Code.Flags).HasFlag(FieldFlags.ReadOnlyEdit));
+            Assert.False(((FieldFlags)Code.Flags).HasFlag(FieldFlags.ReadOnlyUI));
+            Assert.Equal(new[] { "Name", "Code", "CultureName", "IsActive", "IsDefault" },
+                Definition.SelectList[0].FilterDefs.Select(Filter => Filter.Name));
+
+            JsonSelectFilters Filters = [new() { Name = "CultureName", Value = "fr-FR" },
+                new() { Name = "IsActive", Value = true }];
+            JsonDataTable Result = Languages.JsonSelectList("Default", Filters, out _);
+            Assert.Contains("FR", Assert.Single(Result.Rows).Data);
+        }
+        finally
+        {
+            DataRegistry.Modules.Remove(Definition);
         }
     }
 

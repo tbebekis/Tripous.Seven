@@ -5,14 +5,23 @@ public partial class RegistryVersion2
     /// <summary>Registers asset values and their depreciation history.</summary>
     static void RegisterAsset()
     {
-        string SqlText = @"
+        string SqlText = $@"
 select
    Asset.Id,
    Asset.Code,
    Asset.Name,
    Asset.AssetCategoryId,
    Asset.AssetLocationId,
-   Asset.StatusId as AssetStatus,
+   Asset.StatusId,
+   case
+      when Asset.StatusId = 0 then 'None'
+      when Asset.StatusId = 1 then 'Draft'
+      when Asset.StatusId = 2 then 'Active'
+      when Asset.StatusId = 3 then 'Disposed'
+      when Asset.StatusId = 4 then 'Sold'
+      when Asset.StatusId = 5 then 'Scrapped'
+      else ''
+   end as AssetStatus,
    Asset.AcquisitionDate,
    Asset.InServiceDate,
    Asset.AcquisitionCost,
@@ -24,9 +33,9 @@ select
    Asset.SerialNumber,
    Asset.SupplierId,
    Asset.CreatedAt,
-   Asset.CreatedBy,
+   Creator.UserName as CreatedBy,
    Asset.ModifiedAt,
-   Asset.ModifiedBy,
+   Modifier.UserName as ModifiedBy,
    AssetCategory.Name as AssetCategory__Name,
    AssetLocation.Name as AssetLocation__Name,
    DepreciationMethod.Name as DepreciationMethod__Name
@@ -35,6 +44,8 @@ from
     left join AssetCategory AssetCategory on AssetCategory.Id = Asset.AssetCategoryId
     left join AssetLocation AssetLocation on AssetLocation.Id = Asset.AssetLocationId
     left join AssetDepreciationMethod DepreciationMethod on DepreciationMethod.Id = Asset.DepreciationMethodId
+    left join {DbConfig.SysAppUserTableName} Creator on Creator.Id = Asset.CreatedBy
+    left join {DbConfig.SysAppUserTableName} Modifier on Modifier.Id = Asset.ModifiedBy
 ";
         ModuleDef Module = DataRegistry.AddModule("Asset", TitleKey: "Assets",
             ClassName: typeof(AssetDataModule).FullName, ListSelectSql: SqlText);
@@ -61,9 +72,11 @@ from
         tblTop.AddString("SupplierId", MaxLength: 40, TitleKey: "Product Supplier").SetGroup("Supplier").LookupSource = "AssetProductSupplier";
         tblTop.AddTextBlob("Remarks", Flags: FieldFlags.None).SetNullable(true).SetLargeMemo().SetGroup("Notes");
         tblTop.AddDateTime("CreatedAt", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetGroup("Audit");
-        tblTop.AddString("CreatedBy", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetGroup("Audit");
+        tblTop.AddString("CreatedBy", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI)
+            .SetNullable(false).SetGroup("Audit").LookupSource = DbConfig.SysAppUserTableName;
         tblTop.AddDateTime("ModifiedAt", Flags: FieldFlags.ReadOnlyUI).SetNullable(true).SetGroup("Audit");
-        tblTop.AddString("ModifiedBy", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).SetGroup("Audit");
+        tblTop.AddString("ModifiedBy", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI)
+            .SetNullable(true).SetGroup("Audit").LookupSource = DbConfig.SysAppUserTableName;
         TableDef tblSupplier = tblTop.AddJoin("SupplierId", "ProductSupplier", "Supplier", "Id");
         tblSupplier.AddId("Id").SetNullable(false);
         tblSupplier.AddString("SupplierCode", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true).SetTitleKey("Supplier Product Code");
@@ -74,7 +87,7 @@ from
         Select.AddFilter("AcquisitionDate", FieldName: "AcquisitionDate", FilterDataType: DataFieldType.Date);
         Select.AddFilter("AssetCategory__Name", FieldName: "AssetCategory__Name", FilterDataType: DataFieldType.String);
         Select.AddFilter("AssetLocation__Name", FieldName: "AssetLocation__Name", FilterDataType: DataFieldType.String);
-        Select.AddFilter("AssetStatus", FieldName: "AssetStatus", FilterDataType: DataFieldType.Integer);
+        Select.AddFilter("AssetStatus", FieldName: "AssetStatus", FilterDataType: DataFieldType.String);
         Select.AddFilter("BookValue", FieldName: "BookValue", FilterDataType: DataFieldType.Decimal);
         Select.AddFilter("Code", FieldName: "Code", FilterDataType: DataFieldType.String);
         Select.AddFilter("CreatedAt", FieldName: "CreatedAt", FilterDataType: DataFieldType.DateTime);
@@ -91,7 +104,8 @@ from
         Select.ColumnTypes["Name"] = DataColumnType.Text;
         Select.ColumnTypes["AssetCategoryId"] = DataColumnType.Text;
         Select.ColumnTypes["AssetLocationId"] = DataColumnType.Text;
-        Select.ColumnTypes["AssetStatus"] = DataColumnType.Integer;
+        Select.ColumnTypes["StatusId"] = DataColumnType.Integer;
+        Select.ColumnTypes["AssetStatus"] = DataColumnType.Text;
         Select.ColumnTypes["AcquisitionDate"] = DataColumnType.Date;
         Select.ColumnTypes["InServiceDate"] = DataColumnType.Date;
         Select.ColumnTypes["AcquisitionCost"] = DataColumnType.Decimal;
@@ -120,6 +134,7 @@ from
         tblAssetDepreciationLine.AddString("JournalEntryId", MaxLength: 40, Flags: FieldFlags.None).SetNullable(true).LookupSource = "JournalEntry";
         tblAssetDepreciationLine.AddString("Remarks", MaxLength: 512, Flags: FieldFlags.None).SetNullable(true);
         tblAssetDepreciationLine.AddDateTime("CreatedAt", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
-        tblAssetDepreciationLine.AddString("CreatedBy", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
+        tblAssetDepreciationLine.AddString("CreatedBy", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI)
+            .SetNullable(false).LookupSource = DbConfig.SysAppUserTableName;
     }
 }

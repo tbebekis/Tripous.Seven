@@ -122,11 +122,11 @@ from
         TableDef Product = Lines.AddJoin("ProductId", "Product", "Product", "Id");
         Product.AddString("Code", MaxLength: 40);
         Product.AddString("Name", MaxLength: 96);
-        Lines.AddString("ProductCode", MaxLength: 40, Flags: FieldFlags.Hidden);
-        Lines.AddString("ProductName", MaxLength: 128, Flags: FieldFlags.Hidden);
+        Lines.AddString("ProductCode", MaxLength: 40, Flags: FieldFlags.None).SetSnapshotOf("Product.Code");
+        Lines.AddString("ProductName", MaxLength: 128, Flags: FieldFlags.None).SetSnapshotOf("Product.Name");
         Lines.AddString("WarehouseId", MaxLength: 40).LookupSource = "Warehouse";
         Lines.AddString("UnitOfMeasureId", MaxLength: 40, TitleKey: "Unit of Measure").LookupSource = "UnitOfMeasure";
-        Lines.AddString("UnitOfMeasureName", MaxLength: 40, Flags: FieldFlags.Hidden);
+        Lines.AddString("UnitOfMeasureName", MaxLength: 40, Flags: FieldFlags.Hidden).SetSnapshotOf("UnitOfMeasure.Name");
         Lines.AddDecimal("UnitRatio", Decimals: 4, Flags: FieldFlags.ReadOnlyUI).SetDefaultValue("1");
         Lines.AddDecimal("Quantity", Decimals: 4).SetDefaultValue("1");
         Lines.AddDecimal("PrimaryQuantity", Decimals: 4, Flags: FieldFlags.ReadOnlyUI).SetDefaultValue("0");

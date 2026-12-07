@@ -187,6 +187,10 @@ public class DataFormContext: FormContext
     /// </summary>
     public DataFormAction StartAction { get; set; } = DataFormAction.List;
     /// <summary>
+    /// Opens this instance of the form for viewing only.
+    /// </summary>
+    public bool ForceReadOnly { get; set; }
+    /// <summary>
     /// Form actions the form is not allowed to execute.
     /// </summary>
     public DataFormAction InvalidActions { get; set; } = DataFormAction.None;

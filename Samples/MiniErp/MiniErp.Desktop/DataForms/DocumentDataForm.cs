@@ -8,6 +8,7 @@ public abstract class DocumentDataForm : AppDataForm
     // ● private fields
     readonly GroupGrid fListGrid;
     protected Button btnPost;
+    Button btnEditProductName;
 
     // ● private
     /// <summary>
@@ -58,6 +59,40 @@ public abstract class DocumentDataForm : AppDataForm
         }
     }
 
+    /// <summary>
+    /// Edits the product name stored on the current commercial document line.
+    /// </summary>
+    async Task ExecuteEditProductName()
+    {
+        if (!IsEditableForm || IsDocumentLocked() || FormState is not (DataFormState.Insert or DataFormState.Edit))
+        {
+            return;
+        }
+
+        DataRow Row = ItemPage?.GetVisualDescendants().OfType<GroupGrid>()
+            .Select(GroupGridBinder.GetCurrentRowView)
+            .FirstOrDefault(View => View?.Row.Table.TableName == "TradeLine")?.Row;
+        if (Row == null || Row.RowState is DataRowState.Deleted or DataRowState.Detached || Row.IsNull("ProductId"))
+        {
+            await MessageBox.Info("Select a line with a product first.", this);
+            return;
+        }
+
+        InputBoxData Input = await InputBox.ShowModal("Product Name", Row.Field<string>("ProductName") ?? "", this);
+        if (!Input.Result)
+        {
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(Input.Value) || Input.Value.Length > Row.Table.Columns["ProductName"].MaxLength)
+        {
+            await MessageBox.Error("Enter a product name between 1 and 128 characters.", this);
+            return;
+        }
+
+        Row["ProductName"] = Input.Value;
+        UpdateUi();
+    }
+
     // ● protected
     /// <summary>
     /// Confirms a transformation, opens the new draft, and refreshes the source.
@@ -88,23 +123,6 @@ public abstract class DocumentDataForm : AppDataForm
     protected abstract string PostCommandTitle { get; }
 
     /// <summary>
-    /// Displays status names while retaining the stored status values.
-    /// </summary>
-    protected override void BindListGrid(SelectDef SelectDef)
-    {
-        base.BindListGrid(SelectDef);
-        ShowListEnum<TradeStatus>("Status");
-    }
-
-    /// <summary>
-    /// Displays stored enum values by name in a document list column.
-    /// </summary>
-    protected void ShowListEnum<T>(string ColumnName) where T : struct, Enum
-    {
-        ListGridColumns.ShowEnum<T>(fListGrid, ColumnName);
-    }
-
-    /// <summary>
     /// Places the posting command after Save on the document toolbar.
     /// </summary>
     protected override bool CreateToolBar()
@@ -115,6 +133,11 @@ public abstract class DocumentDataForm : AppDataForm
         }
         btnPost = ToolBar.AddButton("document_mark_as_final.png", PostCommandTitle, ExecutePost);
         ToolBar.PlaceControlAfter(btnSave, btnPost);
+        if (Module is TradeDataModule)
+        {
+            btnEditProductName = ToolBar.AddButton("table_edit.png", "Edit Product Name", ExecuteEditProductName);
+            ToolBar.PlaceControlAfter(btnPost, btnEditProductName);
+        }
         return true;
     }
 
@@ -126,7 +149,14 @@ public abstract class DocumentDataForm : AppDataForm
         base.EnableCommands();
         btnSave.IsEnabled = btnSave.IsEnabled && !IsDocumentLocked();
         btnPost.IsEnabled = CanPost();
-        btnDelete.IsEnabled = btnDelete.IsEnabled && Convert.ToInt32(ListCurrentRow?["Status"]) == (int)TradeStatus.Draft;
+        if (btnEditProductName != null)
+        {
+            btnEditProductName.IsEnabled = IsEditableForm && !IsDocumentLocked() &&
+                FormState is DataFormState.Insert or DataFormState.Edit;
+        }
+        btnDelete.IsEnabled = btnDelete.IsEnabled &&
+            ListCurrentRow is DataRow Row && Row.Table.Columns.Contains("TradeStatus") &&
+            Equals(Row["TradeStatus"], nameof(TradeStatus.Draft));
     }
 
     /// <summary>

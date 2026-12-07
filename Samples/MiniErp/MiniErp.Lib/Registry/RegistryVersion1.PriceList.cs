@@ -58,14 +58,12 @@ from
         tblCustomer.AddString("Code", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyEdit).SetNullable(false);
         tblCustomer.AddString("Name", MaxLength: 96, Flags: FieldFlags.Required).SetNullable(false);
         tblCustomer.AddString("PostalCode", MaxLength: 16, Flags: FieldFlags.None).SetNullable(true).SetGroup("Address");
-        tblCustomer.AddString("IconName", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true).SetGroup("Appearance");
         TableDef tblProduct = tblTop.AddJoin("ProductId", "Product", "Product", "Id");
         tblTop.Fields.Get("ProductId").Locator = "Product";
         tblProduct.AddId("Id").SetNullable(false);
         tblProduct.AddString("Code", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyEdit | FieldFlags.ReadOnlyUI).SetNullable(false);
         tblProduct.AddString("Name", MaxLength: 96, Flags: FieldFlags.Required).SetNullable(false);
         tblProduct.AddString("Barcode", MaxLength: 64, Flags: FieldFlags.None).SetNullable(true);
-        tblProduct.AddString("IconName", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true);
         SelectDef Select = Module.SelectList[0];
         Select.AddFilter("Customer__Code", FieldName: "Customer__Code", FilterDataType: DataFieldType.String);
         Select.AddFilter("Customer__Name", FieldName: "Customer__Name", FilterDataType: DataFieldType.String);

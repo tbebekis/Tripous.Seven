@@ -45,9 +45,6 @@ CREATE TABLE {TableName} (
 
     DisplayOrder int default 0 @NOT_NULL,
 
-    Color @NVARCHAR(32) @NULL,                         -- Group Appearance -- ui display color
-    IconName @NVARCHAR(96) @NULL,                      -- Group Appearance -- ui icon
-
     Remarks @NBLOB_TEXT @NULL,                         -- LargeMemo; Group Notes
 
     CONSTRAINT UQ_{TableName}_Code UNIQUE (Code),

@@ -27,7 +27,7 @@ select Id from Warehouse where CompanyId = :CompanyId and WarehouseTypeId = :Kin
         base.Initialize(Definition);
         GetTable("StockCountLine").RowChanged += (_, Args) =>
         {
-            if (Args.Action == DataRowAction.Add && Status == TradeStatus.Draft && Args.Row.IsNull("ProductCode"))
+            if (Args.Action == DataRowAction.Add && Status == TradeStatus.Draft)
             {
                 LoadStockSnapshot(Args.Row);
             }
@@ -164,9 +164,10 @@ where Id = :Id", new SqlParams().Add("Id", DocumentId).Add("Code", Code).Add("St
         {
             DataRow Balance = LockStockBalance(Transaction, Line["ProductId"], WarehouseId);
             decimal Quantity = Balance == null ? 0m : Convert.ToDecimal(Balance["PrimaryQuantity"]);
-            if (Quantity != Line.Field<decimal>("SystemQuantity"))
+            decimal SystemQuantity = Line.Field<decimal>("SystemQuantity");
+            if (Quantity != SystemQuantity)
             {
-                throw new InvalidOperationException($"Stock changed after the count was recorded for {Line["ProductName"]}.");
+                throw new InvalidOperationException($"{Line["ProductName"]}: Stock changed after the count was entered. Expected {SystemQuantity}, current {Quantity}.");
             }
 
             decimal Difference = RoundStockAmount(Line.Field<decimal>("CountedQuantity") - Quantity);

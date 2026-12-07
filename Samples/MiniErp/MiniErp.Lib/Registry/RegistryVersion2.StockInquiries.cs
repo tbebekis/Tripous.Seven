@@ -37,14 +37,13 @@ from
         tblTop.AddDecimal("TotalCostAmount", Decimals: 4, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetDefaultValue("0");
         tblTop.AddDecimal("AverageUnitCost", Decimals: 4, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetDefaultValue("0");
         tblTop.AddDate("LastMovementDate", Flags: FieldFlags.ReadOnlyUI).SetNullable(true);
-        tblTop.AddString("LastMovementId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true);
+        tblTop.AddString("LastMovementId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).Locator = "StockMovement";
         TableDef tblProduct = tblTop.AddJoin("ProductId", "Product", "Product", "Id");
         tblTop.Fields.Get("ProductId").Locator = "Product";
         tblProduct.AddId("Id").SetNullable(false);
         tblProduct.AddString("Code", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyEdit | FieldFlags.ReadOnlyUI).SetNullable(false);
         tblProduct.AddString("Name", MaxLength: 96, Flags: FieldFlags.Required).SetNullable(false);
         tblProduct.AddString("Barcode", MaxLength: 64, Flags: FieldFlags.None).SetNullable(true);
-        tblProduct.AddString("IconName", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true);
         TableDef tblLastMovement = tblTop.AddJoin("LastMovementId", "StockMovement", "LastMovement", "Id");
         tblLastMovement.AddId("Id").SetNullable(false);
         tblLastMovement.AddString("UnitOfMeasureName", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
@@ -75,10 +74,19 @@ from
     /// <summary>Registers the stock movements inquiry.</summary>
     static void RegisterStockMovement()
     {
-        string SqlText = @"
+        string SqlText = $@"
 select
    StockMovement.Id,
-   StockMovement.TradeTypeId as TradeType,
+   StockMovement.TradeTypeId,
+   case
+      when StockMovement.TradeTypeId = 0 then 'None'
+      when StockMovement.TradeTypeId = 1 then 'Sales'
+      when StockMovement.TradeTypeId = 2 then 'Purchases'
+      when StockMovement.TradeTypeId = 3 then 'Warehouse'
+      when StockMovement.TradeTypeId = 4 then 'Financial'
+      when StockMovement.TradeTypeId = 5 then 'Accounting'
+      else ''
+   end as TradeType,
    StockMovement.ProductId,
    StockMovement.WarehouseId,
    StockMovement.MovementDate,
@@ -97,7 +105,7 @@ select
    StockMovement.DocumentCode,
    StockMovement.DocumentDate,
    StockMovement.CreatedAt,
-   StockMovement.CreatedBy,
+   Creator.UserName as CreatedBy,
    Product.Code as Product__Code,
    Product.Name as Product__Name,
    Warehouse.Code as Warehouse__Code,
@@ -112,7 +120,7 @@ from
     left join Warehouse Warehouse on Warehouse.Id = StockMovement.WarehouseId
     left join UnitOfMeasure UnitOfMeasure on UnitOfMeasure.Id = StockMovement.UnitOfMeasureId
     left join DocumentType DocumentType on DocumentType.Id = StockMovement.DocumentTypeId
-    left join SYS_APP_USER CreatedBy on CreatedBy.Id = StockMovement.CreatedBy
+    left join {DbConfig.SysAppUserTableName} Creator on Creator.Id = StockMovement.CreatedBy
 ";
         ModuleDef Module = DataRegistry.AddModule("StockMovement", TitleKey: "Stock Movements", ListSelectSql: SqlText);
         TableDef tblTop = Module.Table;
@@ -120,7 +128,8 @@ from
         tblTop.KeyField = "Id";
         tblTop.IsUiVisible = false;
         tblTop.AddId("Id").SetNullable(false);
-        tblTop.AddInteger("TradeTypeId", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetDefaultValue("0");
+        tblTop.AddInteger("TradeTypeId", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI)
+            .SetNullable(false).SetDefaultValue("0").LookupSource = nameof(TradeType);
         tblTop.AddString("ProductId", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
         tblTop.AddString("WarehouseId", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).LookupSource = "Warehouse";
         tblTop.AddDate("MovementDate", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
@@ -128,25 +137,26 @@ from
         tblTop.AddDecimal("Quantity", Decimals: 4, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetDefaultValue("0");
         tblTop.AddDecimal("PrimaryQuantity", Decimals: 4, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetDefaultValue("0");
         tblTop.AddString("UnitOfMeasureId", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).LookupSource = "UnitOfMeasure";
-        tblTop.AddString("UnitOfMeasureName", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
+        tblTop.AddString("UnitOfMeasureName", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetSnapshotOf("UnitOfMeasure.Name");
         tblTop.AddDecimal("UnitRatio", Decimals: 4, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetDefaultValue("1");
         tblTop.AddDecimal("UnitCost", Decimals: 4, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetDefaultValue("0");
         tblTop.AddDecimal("CostAmount", Decimals: 4, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetDefaultValue("0");
         tblTop.AddString("SourceModule", MaxLength: 64, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
         tblTop.AddString("SourceTable", MaxLength: 64, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
         tblTop.AddString("SourceId", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
-        tblTop.AddString("DocumentTypeId", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
+        tblTop.AddString("DocumentTypeId", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI)
+            .SetNullable(false).LookupSource = "DocumentType";
         tblTop.AddString("DocumentCode", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
         tblTop.AddDate("DocumentDate", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
         tblTop.AddDateTime("CreatedAt", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
-        tblTop.AddString("CreatedBy", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
+        tblTop.AddString("CreatedBy", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI)
+            .SetNullable(false).LookupSource = DbConfig.SysAppUserTableName;
         TableDef tblProduct = tblTop.AddJoin("ProductId", "Product", "Product", "Id");
         tblTop.Fields.Get("ProductId").Locator = "Product";
         tblProduct.AddId("Id").SetNullable(false);
         tblProduct.AddString("Code", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyEdit | FieldFlags.ReadOnlyUI).SetNullable(false);
         tblProduct.AddString("Name", MaxLength: 96, Flags: FieldFlags.Required).SetNullable(false);
         tblProduct.AddString("Barcode", MaxLength: 64, Flags: FieldFlags.None).SetNullable(true);
-        tblProduct.AddString("IconName", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true);
         SelectDef Select = Module.SelectList[0];
         Select.AddFilter("CostAmount", FieldName: "CostAmount", FilterDataType: DataFieldType.Decimal);
         Select.AddFilter("CreatedAt", FieldName: "CreatedAt", FilterDataType: DataFieldType.DateTime);
@@ -163,7 +173,7 @@ from
         Select.AddFilter("Quantity", FieldName: "Quantity", FilterDataType: DataFieldType.Decimal);
         Select.AddFilter("SourceModule", FieldName: "SourceModule", FilterDataType: DataFieldType.String);
         Select.AddFilter("SourceTable", FieldName: "SourceTable", FilterDataType: DataFieldType.String);
-        Select.AddFilter("TradeType", FieldName: "TradeType", FilterDataType: DataFieldType.Integer);
+        Select.AddFilter("TradeType", FieldName: "TradeType", FilterDataType: DataFieldType.String);
         Select.AddFilter("UnitCost", FieldName: "UnitCost", FilterDataType: DataFieldType.Decimal);
         Select.AddFilter("UnitOfMeasure__Code", FieldName: "UnitOfMeasure__Code", FilterDataType: DataFieldType.String);
         Select.AddFilter("UnitOfMeasure__Name", FieldName: "UnitOfMeasure__Name", FilterDataType: DataFieldType.String);
@@ -172,7 +182,8 @@ from
         Select.AddFilter("Warehouse__Code", FieldName: "Warehouse__Code", FilterDataType: DataFieldType.String);
         Select.AddFilter("Warehouse__Name", FieldName: "Warehouse__Name", FilterDataType: DataFieldType.String);
         Select.ColumnTypes["Id"] = DataColumnType.Text;
-        Select.ColumnTypes["TradeType"] = DataColumnType.Integer;
+        Select.ColumnTypes["TradeTypeId"] = DataColumnType.Integer;
+        Select.ColumnTypes["TradeType"] = DataColumnType.Text;
         Select.ColumnTypes["ProductId"] = DataColumnType.Text;
         Select.ColumnTypes["WarehouseId"] = DataColumnType.Text;
         Select.ColumnTypes["MovementDate"] = DataColumnType.Date;
@@ -247,7 +258,6 @@ from
         tblProduct.AddString("Code", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyEdit | FieldFlags.ReadOnlyUI).SetNullable(false);
         tblProduct.AddString("Name", MaxLength: 96, Flags: FieldFlags.Required).SetNullable(false);
         tblProduct.AddString("Barcode", MaxLength: 64, Flags: FieldFlags.None).SetNullable(true);
-        tblProduct.AddString("IconName", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true);
         SelectDef Select = Module.SelectList[0];
         Select.AddFilter("CreatedAt", FieldName: "CreatedAt", FilterDataType: DataFieldType.DateTime);
         Select.AddFilter("ExecutedQuantity", FieldName: "ExecutedQuantity", FilterDataType: DataFieldType.Decimal);

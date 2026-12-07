@@ -3,6 +3,14 @@ namespace MiniErp.Lib;
 public abstract partial class TradeDataModule
 {
     /// <summary>
+    /// Creates the configured tax resolver for the current sales or purchase family.
+    /// </summary>
+    ITaxResolver CreateTaxResolver()
+    {
+        return AppSettings.CreateResolver<ITaxResolver>($"{CommercialSettingsGroup}.TaxResolverClassName", UserContext, Store);
+    }
+
+    /// <summary>
     /// Uses the document jurisdictions when set, with the branch and destination address as fallbacks.
     /// </summary>
     TaxResolveArgs CreateTaxContext()
@@ -51,7 +59,7 @@ public abstract partial class TradeDataModule
         Context.ProductId = Line.Field<string>("ProductId");
         Context.TaxProductGroupId = Line.Field<string>("TaxProductGroupId");
         Context.TaxableAmount = UnitPrice;
-        decimal TaxPercent = new TaxResolver(Store).Resolve(Context).TaxPercent;
+        decimal TaxPercent = CreateTaxResolver().Resolve(Context).TaxPercent;
         return TaxPercent == 0m ? UnitPrice : RoundAmount(UnitPrice / (1m + TaxPercent / 100m));
     }
 
@@ -61,7 +69,7 @@ public abstract partial class TradeDataModule
     decimal CalculateTaxes(DataRow[] Lines, bool SaveTaxes)
     {
         TaxResolveArgs Context = CreateTaxContext();
-        ITaxResolver Resolver = new TaxResolver(Store);
+        ITaxResolver Resolver = CreateTaxResolver();
         List<(DataRow Line, TaxResult Tax)> Results = new();
         decimal Tax = 0;
         foreach (DataRow Line in Lines)

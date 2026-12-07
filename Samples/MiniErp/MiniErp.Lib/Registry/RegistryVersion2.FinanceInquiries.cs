@@ -8,7 +8,16 @@ public partial class RegistryVersion2
         string SqlText = @"
 select
    FinanceBalance.Id,
-   FinanceBalance.TradeTypeId as TradeType,
+   FinanceBalance.TradeTypeId,
+   case
+      when FinanceBalance.TradeTypeId = 0 then 'None'
+      when FinanceBalance.TradeTypeId = 1 then 'Sales'
+      when FinanceBalance.TradeTypeId = 2 then 'Purchases'
+      when FinanceBalance.TradeTypeId = 3 then 'Warehouse'
+      when FinanceBalance.TradeTypeId = 4 then 'Financial'
+      when FinanceBalance.TradeTypeId = 5 then 'Accounting'
+      else ''
+   end as TradeType,
    FinanceBalance.CurrencyId,
    FinanceBalance.PersonId,
    FinanceBalance.CashAccountId,
@@ -39,14 +48,15 @@ from
         tblTop.KeyField = "Id";
         tblTop.IsUiVisible = false;
         tblTop.AddId("Id").SetNullable(false);
-        tblTop.AddInteger("TradeTypeId", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetDefaultValue("0");
+        tblTop.AddInteger("TradeTypeId", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI)
+            .SetNullable(false).SetDefaultValue("0").LookupSource = nameof(TradeType);
         tblTop.AddString("CurrencyId", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).LookupSource = "Currency";
-        tblTop.AddString("PersonId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true);
+        tblTop.AddString("PersonId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).LookupSource = "Person";
         tblTop.AddString("CashAccountId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).LookupSource = "CashAccount";
         tblTop.AddString("CompanyBankAccountId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).LookupSource = "CompanyBankAccount";
         tblTop.AddDecimal("Balance", Decimals: 4, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetDefaultValue("0");
         tblTop.AddDate("LastMovementDate", Flags: FieldFlags.ReadOnlyUI).SetNullable(true);
-        tblTop.AddString("LastMovementId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true);
+        tblTop.AddString("LastMovementId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).Locator = "FinanceMovement";
         TableDef tblLastMovement = tblTop.AddJoin("LastMovementId", "FinanceMovement", "LastMovement", "Id");
         tblLastMovement.AddId("Id").SetNullable(false);
         tblLastMovement.AddString("DocumentCode", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
@@ -62,9 +72,10 @@ from
         Select.AddFilter("Person__Code", FieldName: "Person__Code", FilterDataType: DataFieldType.String);
         Select.AddFilter("Person__Name", FieldName: "Person__Name", FilterDataType: DataFieldType.String);
         Select.AddFilter("Person__Title", FieldName: "Person__Title", FilterDataType: DataFieldType.String);
-        Select.AddFilter("TradeType", FieldName: "TradeType", FilterDataType: DataFieldType.Integer);
+        Select.AddFilter("TradeType", FieldName: "TradeType", FilterDataType: DataFieldType.String);
         Select.ColumnTypes["Id"] = DataColumnType.Text;
-        Select.ColumnTypes["TradeType"] = DataColumnType.Integer;
+        Select.ColumnTypes["TradeTypeId"] = DataColumnType.Integer;
+        Select.ColumnTypes["TradeType"] = DataColumnType.Text;
         Select.ColumnTypes["CurrencyId"] = DataColumnType.Text;
         Select.ColumnTypes["PersonId"] = DataColumnType.Text;
         Select.ColumnTypes["CashAccountId"] = DataColumnType.Text;
@@ -86,10 +97,19 @@ from
     /// <summary>Registers the finance movements inquiry.</summary>
     static void RegisterFinanceMovement()
     {
-        string SqlText = @"
+        string SqlText = $@"
 select
    FinanceMovement.Id,
-   FinanceMovement.TradeTypeId as TradeType,
+   FinanceMovement.TradeTypeId,
+   case
+      when FinanceMovement.TradeTypeId = 0 then 'None'
+      when FinanceMovement.TradeTypeId = 1 then 'Sales'
+      when FinanceMovement.TradeTypeId = 2 then 'Purchases'
+      when FinanceMovement.TradeTypeId = 3 then 'Warehouse'
+      when FinanceMovement.TradeTypeId = 4 then 'Financial'
+      when FinanceMovement.TradeTypeId = 5 then 'Accounting'
+      else ''
+   end as TradeType,
    FinanceMovement.DocumentTypeId,
    FinanceMovement.DocumentCode,
    FinanceMovement.PersonId,
@@ -108,7 +128,7 @@ select
    FinanceMovement.CancellationMovementId,
    FinanceMovement.Remarks,
    FinanceMovement.CreatedAt,
-   FinanceMovement.CreatedBy,
+   Creator.UserName as CreatedBy,
    Person.Code as Person__Code,
    Person.Name as Person__Name,
    Person.Title as Person__Title,
@@ -127,7 +147,7 @@ from
     left join CompanyBankAccount CompanyBankAccount on CompanyBankAccount.Id = FinanceMovement.CompanyBankAccountId
     left join Currency Currency on Currency.Id = FinanceMovement.CurrencyId
     left join DocumentType DocumentType on DocumentType.Id = FinanceMovement.DocumentTypeId
-    left join SYS_APP_USER CreatedBy on CreatedBy.Id = FinanceMovement.CreatedBy
+    left join {DbConfig.SysAppUserTableName} Creator on Creator.Id = FinanceMovement.CreatedBy
 ";
         ModuleDef Module = DataRegistry.AddModule("FinanceMovement", TitleKey: "Finance Movements", ListSelectSql: SqlText);
         TableDef tblTop = Module.Table;
@@ -135,10 +155,12 @@ from
         tblTop.KeyField = "Id";
         tblTop.IsUiVisible = false;
         tblTop.AddId("Id").SetNullable(false);
-        tblTop.AddInteger("TradeTypeId", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetDefaultValue("0");
-        tblTop.AddString("DocumentTypeId", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
+        tblTop.AddInteger("TradeTypeId", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI)
+            .SetNullable(false).SetDefaultValue("0").LookupSource = nameof(TradeType);
+        tblTop.AddString("DocumentTypeId", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI)
+            .SetNullable(false).LookupSource = "DocumentType";
         tblTop.AddString("DocumentCode", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
-        tblTop.AddString("PersonId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true);
+        tblTop.AddString("PersonId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).LookupSource = "Person";
         tblTop.AddString("CashAccountId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).LookupSource = "CashAccount";
         tblTop.AddString("CompanyBankAccountId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).LookupSource = "CompanyBankAccount";
         tblTop.AddString("CurrencyId", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).LookupSource = "Currency";
@@ -150,11 +172,12 @@ from
         tblTop.AddString("SourceModule", MaxLength: 64, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
         tblTop.AddString("SourceTable", MaxLength: 64, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
         tblTop.AddString("SourceId", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
-        tblTop.AddString("CancelledMovementId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true);
-        tblTop.AddString("CancellationMovementId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true);
+        tblTop.AddString("CancelledMovementId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).Locator = "FinanceMovement";
+        tblTop.AddString("CancellationMovementId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).Locator = "FinanceMovement";
         tblTop.AddString("Remarks", MaxLength: 512, Flags: FieldFlags.ReadOnlyUI).SetNullable(true);
         tblTop.AddDateTime("CreatedAt", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
-        tblTop.AddString("CreatedBy", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
+        tblTop.AddString("CreatedBy", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI)
+            .SetNullable(false).LookupSource = DbConfig.SysAppUserTableName;
         TableDef tblCancelledMovement = tblTop.AddJoin("CancelledMovementId", "FinanceMovement", "CancelledMovement", "Id");
         tblCancelledMovement.AddId("Id").SetNullable(false);
         tblCancelledMovement.AddString("DocumentCode", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
@@ -184,9 +207,10 @@ from
         Select.AddFilter("Remarks", FieldName: "Remarks", FilterDataType: DataFieldType.String);
         Select.AddFilter("SourceModule", FieldName: "SourceModule", FilterDataType: DataFieldType.String);
         Select.AddFilter("SourceTable", FieldName: "SourceTable", FilterDataType: DataFieldType.String);
-        Select.AddFilter("TradeType", FieldName: "TradeType", FilterDataType: DataFieldType.Integer);
+        Select.AddFilter("TradeType", FieldName: "TradeType", FilterDataType: DataFieldType.String);
         Select.ColumnTypes["Id"] = DataColumnType.Text;
-        Select.ColumnTypes["TradeType"] = DataColumnType.Integer;
+        Select.ColumnTypes["TradeTypeId"] = DataColumnType.Integer;
+        Select.ColumnTypes["TradeType"] = DataColumnType.Text;
         Select.ColumnTypes["DocumentTypeId"] = DataColumnType.Text;
         Select.ColumnTypes["DocumentCode"] = DataColumnType.Text;
         Select.ColumnTypes["PersonId"] = DataColumnType.Text;

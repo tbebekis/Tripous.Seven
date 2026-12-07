@@ -11,6 +11,30 @@ public sealed class ProductForm : AppDataForm
 
     // ● private
     /// <summary>
+    /// Limits a default-unit editor to units available in the current product edit.
+    /// </summary>
+    void RefreshUnitChoices(ControlBinding Binding, ComboBox Box, ProductDataModule Product)
+    {
+        HashSet<string> Units = Product.GetApplicableUnitIds();
+        List<LookupItem> Choices = Binding.LookupSource.GetList()
+            .Where(Item => !Item.IsNullItem && Item.Value is string Id && Units.Contains(Id))
+            .ToList();
+        Choices.Insert(0, new LookupItem(null, "Use Base Unit", IsNullItem: true));
+
+        string Selected = Product.CurrentRow?.Field<string>(Binding.FieldName);
+        Binding.IsRefreshing = true;
+        try
+        {
+            Box.ItemsSource = Choices;
+            Box.SelectedItem = Choices.FirstOrDefault(Item => Equals(Item.Value, Selected));
+        }
+        finally
+        {
+            Binding.IsRefreshing = false;
+        }
+    }
+
+    /// <summary>
     /// Returns whether the current product can accept an image.
     /// </summary>
     bool CanAddImage()
@@ -118,6 +142,34 @@ public sealed class ProductForm : AppDataForm
     }
 
     // ● protected
+    /// <summary>
+    /// Refreshes the commercial unit selectors when opening the item or their dropdowns.
+    /// </summary>
+    protected override void FormStateChanged()
+    {
+        base.FormStateChanged();
+        if (FormState == DataFormState.List || ItemPage == null || Module is not ProductDataModule Product)
+        {
+            return;
+        }
+
+        foreach (ControlBinding Binding in ItemPage.Binders.SelectMany(Binder => Binder.Bindings))
+        {
+            if (Binding.FieldName is not ("SalesUnitOfMeasureId" or "PurchaseUnitOfMeasureId")
+                || Binding.Control is not ComboBox Box)
+            {
+                continue;
+            }
+
+            if (Box.Tag is not ControlBinding)
+            {
+                Box.Tag = Binding;
+                Box.DropDownOpened += (_, _) => RefreshUnitChoices(Binding, Box, Product);
+            }
+            RefreshUnitChoices(Binding, Box, Product);
+        }
+    }
+
     /// <summary>
     /// Adds product image actions to the Home menu.
     /// </summary>

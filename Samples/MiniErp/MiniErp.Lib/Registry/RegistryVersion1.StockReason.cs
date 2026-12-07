@@ -14,9 +14,7 @@ select
    StockReason.AffectsCost,
    StockReason.RequiresRemarks,
    StockReason.IsSystem,
-   StockReason.IsActive,
-   StockReason.Color,
-   StockReason.IconName
+   StockReason.IsActive
 from
   StockReason
 ";
@@ -32,15 +30,11 @@ from
         tblTop.AddBoolean("RequiresRemarks", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("false");
         tblTop.AddBoolean("IsSystem", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("false");
         tblTop.AddBoolean("IsActive", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("true");
-        tblTop.AddString("Color", MaxLength: 32, Flags: FieldFlags.None).SetNullable(true);
-        tblTop.AddString("IconName", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true);
         tblTop.AddTextBlob("Remarks", Flags: FieldFlags.None).SetNullable(true);
         SelectDef Select = Module.SelectList[0];
         Select.AddFilter("Name", FieldName: "Name", FilterDataType: DataFieldType.String);
         Select.AddFilter("AffectsCost", FieldName: "AffectsCost", FilterDataType: DataFieldType.Boolean);
         Select.AddFilter("Code", FieldName: "Code", FilterDataType: DataFieldType.String);
-        Select.AddFilter("Color", FieldName: "Color", FilterDataType: DataFieldType.String);
-        Select.AddFilter("IconName", FieldName: "IconName", FilterDataType: DataFieldType.String);
         Select.AddFilter("IsActive", FieldName: "IsActive", FilterDataType: DataFieldType.Boolean);
         Select.AddFilter("IsSystem", FieldName: "IsSystem", FilterDataType: DataFieldType.Boolean);
         Select.AddFilter("RequiresRemarks", FieldName: "RequiresRemarks", FilterDataType: DataFieldType.Boolean);
@@ -53,7 +47,5 @@ from
         Select.ColumnTypes["RequiresRemarks"] = DataColumnType.Boolean;
         Select.ColumnTypes["IsSystem"] = DataColumnType.Boolean;
         Select.ColumnTypes["IsActive"] = DataColumnType.Boolean;
-        Select.ColumnTypes["Color"] = DataColumnType.Text;
-        Select.ColumnTypes["IconName"] = DataColumnType.Text;
     }
 }

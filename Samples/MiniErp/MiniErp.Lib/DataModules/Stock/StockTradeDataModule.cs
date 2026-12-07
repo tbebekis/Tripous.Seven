@@ -9,7 +9,7 @@ public sealed partial class StockTradeDataModule : DocumentDataModule
     bool fUpdatingLine;
 
     /// <summary>
-    /// Defaults a draft to a transfer from the primary warehouse.
+    /// Defaults a draft to a transfer from an active warehouse of the selected company.
     /// </summary>
     protected override void SetDefaultValues()
     {
@@ -17,9 +17,18 @@ public sealed partial class StockTradeDataModule : DocumentDataModule
         CurrentRow["TradeTypeId"] = (int)TradeType.Warehouse;
         CurrentRow["OperationTypeId"] = (int)StockTradeOperation.Transfer;
         CurrentRow["DocumentDate"] = DateTime.Today;
+        string CompanyId = UserContext?.CompanyId;
+        if (string.IsNullOrWhiteSpace(CompanyId))
+        {
+            CompanyId = SystemSchema.DefaultCompanyId;
+        }
+
         CurrentRow["WarehouseId"] = Store.SelectResult(@"
-select Id from Warehouse where CompanyId = :CompanyId and WarehouseTypeId = :Kind and IsActive = 1 order by Code",
-            DBNull.Value, new SqlParams().Add("CompanyId", SystemSchema.DefaultCompanyId).Add("Kind", (int)WarehouseType.Main));
+select Id
+from Warehouse
+where CompanyId = :CompanyId and IsActive = 1
+order by case when WarehouseTypeId = :MainType then 0 else 1 end, Code, Id",
+            DBNull.Value, new SqlParams().Add("CompanyId", CompanyId).Add("MainType", (int)WarehouseType.Main));
     }
 
     /// <summary>

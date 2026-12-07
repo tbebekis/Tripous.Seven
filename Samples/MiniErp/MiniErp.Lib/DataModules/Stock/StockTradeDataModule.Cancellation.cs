@@ -38,7 +38,7 @@ public sealed partial class StockTradeDataModule
         Draft.CurrentRow["ToWarehouseId"] = Transfer ? Source.CurrentRow["WarehouseId"] : DBNull.Value;
         Draft.CurrentRow["Remarks"] = $"Cancellation of {Source.CurrentRow["Code"]}";
         MemTable tblLines = Draft.GetTable("StockTradeLine");
-        string[] Fields = ["ProductId", "ProductCode", "ProductName", "Product__Code", "Product__Name",
+        string[] Fields = ["ProductId", "ProductCode", "ProductName",
             "UnitOfMeasureId", "UnitOfMeasureName",
             "UnitRatio", "Quantity", "PrimaryQuantity", "UnitCost", "CostAmount", "Remarks"];
         foreach (DataRow SourceLine in Source.ActiveLines().OrderBy(Line => Line.Field<int>("DisplayOrder")))

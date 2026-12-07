@@ -18,6 +18,8 @@ public partial class ResourceTranslationsForm : AppForm
     SqlStore fStore;
     ResourceTranslationSource fSource;
     Button btnDeleteResource;
+    Button btnEdit;
+    ComboBox cboLanguage;
 
     // ● private
     /// <summary>
@@ -32,11 +34,202 @@ public partial class ResourceTranslationsForm : AppForm
     /// </summary>
     void BindTranslations(DataTable Table)
     {
+        string LanguageId = (cboLanguage.SelectedItem as DataColumn)?.ExtendedProperties["LanguageId"] as string;
+        cboLanguage.ItemsSource = null;
         GroupGridBinder.UnBindGrid(GridTranslations);
         fTranslations?.Dispose();
         fTranslations = Table;
         GroupGridBinder.BindGrid(GridTranslations, fTranslations.DefaultView, GoToFirst: true);
+        DataColumn[] Languages = Table.Columns.Cast<DataColumn>()
+            .Where(Column => !Column.ReadOnly && Column.ExtendedProperties["LanguageId"] is string)
+            .ToArray();
+        cboLanguage.ItemsSource = Languages;
+        cboLanguage.IsEnabled = Languages.Length > 0;
+        cboLanguage.SelectedItem = Languages.FirstOrDefault(Column => Equals(Column.ExtendedProperties["LanguageId"], LanguageId))
+            ?? Languages.FirstOrDefault();
+        ApplyLanguageSelection();
+    }
+    /// <summary>
+    /// Keeps the key, original and selected translation columns visible.
+    /// </summary>
+    void ApplyLanguageSelection()
+    {
+        if (fTranslations == null)
+        {
+            return;
+        }
+
+        foreach (GroupGridColumn GridColumn in GridTranslations.Columns)
+        {
+            DataColumn Column = fTranslations.FindColumn(GridColumn.Name);
+            if (Column == null)
+            {
+                continue;
+            }
+            bool IsVisible = Column.ReadOnly || ReferenceEquals(Column, cboLanguage.SelectedItem);
+            if (GridColumn.IsVisible != IsVisible)
+            {
+                GridTranslations.SetColumnVisible(GridColumn, IsVisible);
+            }
+        }
         GridTranslations.BestFitColumns();
+        UpdateToolBarState();
+    }
+    /// <summary>
+    /// Enables row commands when a suitable resource and language are selected.
+    /// </summary>
+    void UpdateToolBarState()
+    {
+        btnDeleteResource.IsEnabled = GridTranslations.CanDeleteCurrentRow();
+        btnEdit.IsEnabled = cboLanguage.SelectedItem is DataColumn && GridTranslations.CurrentRow is DataRowView;
+    }
+    /// <summary>
+    /// Opens a multiline editor for the current resource in the selected language.
+    /// </summary>
+    void EditTranslation()
+    {
+        if (GridTranslations.CurrentRow is DataRowView Row && cboLanguage.SelectedItem is DataColumn Column
+            && Column.ExtendedProperties["LanguageId"] is string LanguageId)
+        {
+            RunGridOperation(() => ShowTranslationEditor(Row.Row, Column, LanguageId));
+        }
+    }
+    /// <summary>
+    /// Edits and saves one translation while keeping the source text available for reference.
+    /// </summary>
+    async Task ShowTranslationEditor(DataRow Row, DataColumn Column, string LanguageId)
+    {
+        string Key = Row.Field<string>("ResKey");
+        string Original = fTranslations.Columns.Cast<DataColumn>()
+            .Where(Item => Item.ReadOnly && Item.ExtendedProperties["LanguageId"] is string)
+            .Select(Item => Row.Field<string>(Item))
+            .FirstOrDefault(Text => !string.IsNullOrEmpty(Text));
+        TextBox edtOriginal = new()
+        {
+            Text = Original,
+            IsReadOnly = true,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalContentAlignment = VerticalAlignment.Top,
+        };
+        TextBox edtTranslation = new()
+        {
+            Text = Row.Field<string>(Column),
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalContentAlignment = VerticalAlignment.Top,
+        };
+        ScrollViewer.SetVerticalScrollBarVisibility(edtOriginal, ScrollBarVisibility.Auto);
+        ScrollViewer.SetVerticalScrollBarVisibility(edtTranslation, ScrollBarVisibility.Auto);
+        Avalonia.Automation.AutomationProperties.SetName(edtOriginal, "English");
+        Avalonia.Automation.AutomationProperties.SetName(edtTranslation, Column.Caption);
+        Button btnSave = new() { Content = "Save", MinWidth = 80 };
+        Button btnCancel = new() { Content = "Cancel", MinWidth = 80, IsCancel = true };
+        TextBlock lblOriginal = new() { Text = "English" };
+        TextBlock lblTranslation = new()
+        {
+            Text = Column.Caption,
+            Padding = new Thickness(8, 0, 0, 0),
+        };
+        GridSplitter Splitter = new()
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            ResizeDirection = GridResizeDirection.Columns,
+            ResizeBehavior = GridResizeBehavior.PreviousAndNext,
+        };
+        Grid Editors = new()
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,8,*"),
+            RowDefinitions = new RowDefinitions("Auto,*"),
+            RowSpacing = 6,
+            Children = { lblOriginal, lblTranslation, edtOriginal, edtTranslation, Splitter },
+        };
+        Editors.ColumnDefinitions[0].MinWidth = 150;
+        Editors.ColumnDefinitions[2].MinWidth = 150;
+        Grid.SetColumn(lblTranslation, 2);
+        Grid.SetColumn(edtTranslation, 2);
+        Grid.SetRow(edtOriginal, 1);
+        Grid.SetRow(edtTranslation, 1);
+        Grid.SetColumn(Splitter, 1);
+        Grid.SetRowSpan(Splitter, 2);
+        Grid Content = new()
+        {
+            Margin = new Thickness(16),
+            RowDefinitions = new RowDefinitions("Auto,*,Auto"),
+            RowSpacing = 8,
+            Children =
+            {
+                new TextBlock { Text = Key, TextWrapping = TextWrapping.Wrap },
+                Editors,
+                new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    Spacing = 8,
+                    Children = { btnSave, btnCancel },
+                },
+            },
+        };
+        for (int Index = 1; Index < Content.Children.Count; Index++)
+        {
+            Grid.SetRow(Content.Children[Index], Index);
+        }
+        Window Dialog = new()
+        {
+            Title = "Edit Translation",
+            Width = 820,
+            Height = 520,
+            MinWidth = 420,
+            MinHeight = 360,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ShowInTaskbar = false,
+            Content = Content,
+        };
+        bool Saving = false;
+        Dialog.Closing += (_, Args) => Args.Cancel = Saving;
+        Dialog.Opened += (_, _) => edtTranslation.Focus();
+        btnCancel.Click += (_, _) => Dialog.Close();
+        btnSave.Click += async (_, _) =>
+        {
+            if (Saving)
+            {
+                return;
+            }
+            Saving = true;
+            btnSave.IsEnabled = false;
+            btnCancel.IsEnabled = false;
+            edtTranslation.IsReadOnly = true;
+            string Value = edtTranslation.Text;
+            try
+            {
+                if (fSource != null)
+                {
+                    await fSource.Save(LanguageId, Key, Value);
+                }
+                else
+                {
+                    ResourceTranslationService.Save(fStore, LanguageId, Key, Value);
+                }
+                Row[Column] = string.IsNullOrWhiteSpace(Value) ? DBNull.Value : Value;
+                Row.AcceptChanges();
+                Sys.UiLog($"Resource translation saved: {Key}");
+                Saving = false;
+                Dialog.Close();
+            }
+            catch (Exception Error)
+            {
+                await MessageBox.Error(Error, Dialog);
+            }
+            finally
+            {
+                Saving = false;
+                btnSave.IsEnabled = true;
+                btnCancel.IsEnabled = true;
+                edtTranslation.IsReadOnly = false;
+            }
+        };
+        await Dialog.ShowDialog(this.GetOwnerWindow());
     }
     /// <summary>
     /// Persists an edited translation through the configured source.
@@ -123,7 +316,7 @@ public partial class ResourceTranslationsForm : AppForm
         });
     }
     /// <summary>
-    /// Adds the Refresh and Delete Resource commands used by the translation editor.
+    /// Adds translation editing, language selection and resource commands.
     /// </summary>
     void InitializeToolBar()
     {
@@ -133,8 +326,19 @@ public partial class ResourceTranslationsForm : AppForm
         {
             GridTranslations.DeleteCurrentRow();
         });
-        btnDeleteResource.IsEnabled = GridTranslations.CanDeleteCurrentRow();
-        GridTranslations.CurrentRowChanged += (_, _) => btnDeleteResource.IsEnabled = GridTranslations.CanDeleteCurrentRow();
+        btnEdit = ToolBar.AddButton("table_edit.png", "Edit Translation", EditTranslation);
+        Avalonia.Automation.AutomationProperties.SetName(btnEdit, "Edit Translation");
+        cboLanguage = new ComboBox
+        {
+            MinWidth = 140,
+            PlaceholderText = "Language",
+            DisplayMemberBinding = new Avalonia.Data.Binding(nameof(DataColumn.Caption)),
+        };
+        Avalonia.Automation.AutomationProperties.SetName(cboLanguage, "Language");
+        cboLanguage.SelectionChanged += (_, _) => ApplyLanguageSelection();
+        pnlToolBar.Children.Add(cboLanguage);
+        GridTranslations.CurrentRowChanged += (_, _) => UpdateToolBarState();
+        UpdateToolBarState();
     }
     /// <summary>
     /// Waits until the current grid event ends, then performs one storage operation.
@@ -162,7 +366,7 @@ public partial class ResourceTranslationsForm : AppForm
             {
                 GridTranslations.IsEnabled = true;
                 pnlToolBar.IsEnabled = true;
-                btnDeleteResource.IsEnabled = GridTranslations.CanDeleteCurrentRow();
+                UpdateToolBarState();
             }
         });
     }

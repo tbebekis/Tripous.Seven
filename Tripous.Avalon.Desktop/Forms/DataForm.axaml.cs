@@ -173,7 +173,10 @@ public partial class DataForm : AppForm
     /// <param name="e">The tapped event arguments.</param>
     void gridList_OnDoubleTapped(object sender, TappedEventArgs e)
     { 
-        _ = Execute(DataFormAction.Edit);
+        if (btnEdit.IsVisible && btnEdit.IsEnabled)
+        {
+            _ = Execute(DataFormAction.Edit);
+        }
     }
  
     // ● shortcuts
@@ -1442,7 +1445,7 @@ public partial class DataForm : AppForm
     /// <summary>
     /// Returns true if this is a form where insert-edit-delete is NOT allowed 
     /// </summary>
-    public bool IsReadOnlyForm => FormDef.IsReadOnly;
+    public bool IsReadOnlyForm => FormDef.IsReadOnly || DataFormContext.ForceReadOnly;
     /// <summary>
     /// Returns true if this is a form where insert-edit-delete is allowed 
     /// </summary>

@@ -13,12 +13,7 @@ public static class DesktopFormRegistry
         TypeStore.Register(typeof(ProductForm));
         TypeStore.Register(typeof(StockTradeForm));
         TypeStore.Register(typeof(StockCountForm));
-        TypeStore.Register(typeof(TradeTypeDataForm));
         TypeStore.Register(typeof(JournalEntryForm));
-        TypeStore.Register(typeof(AccountForm));
-        TypeStore.Register(typeof(AssetForm));
-        TypeStore.Register(typeof(TaxRateForm));
-        TypeStore.Register(typeof(TaxRuleForm));
         TypeStore.Register(typeof(SalesOrderForm));
         TypeStore.Register(typeof(PurchaseOrderForm));
         TypeStore.Register(typeof(PurchaseDeliveryNoteForm));
@@ -36,10 +31,10 @@ public static class DesktopFormRegistry
         TypeStore.Register(typeof(SalesCancellationForm));
         TypeStore.Register(typeof(SalesReturnForm));
 
-        SystemFormDefs.RegisterAppUsers(SystemDefs.RegisterAppUsersModule()).Group = "Setup";
-        SystemFormDefs.RegisterLanguages(SystemDefs.RegisterLanguagesModule());
-        SystemFormDefs.RegisterSysLog(SystemDefs.RegisterSysLogModule());
-        SystemFormDefs.RegisterNumberSeries(SystemDefs.RegisterNumberSeriesModule());
+        SystemFormDefs.RegisterAppUsers(DataRegistry.Modules.Get("SysAppUsers")).Group = "Setup";
+        SystemFormDefs.RegisterLanguages(DataRegistry.Modules.Get("SysLang"));
+        SystemFormDefs.RegisterSysLog(DataRegistry.Modules.Get("SysLog"));
+        SystemFormDefs.RegisterNumberSeries(DataRegistry.Modules.Get("SysNumberSeries"));
         DesktopRegistry.AddForm("Country", TitleKey: "Countries", Module: "Country", Group: "Setup");
         DesktopRegistry.AddForm("Currency", TitleKey: "Currencies", Module: "Currency", Group: "Setup");
         DesktopRegistry.AddForm("CustomerCategory", TitleKey: "Customer Categories", Module: "CustomerCategory", Group: "Sales");
@@ -108,19 +103,15 @@ public static class DesktopFormRegistry
         FormDef StockCount = DesktopRegistry.AddForm("StockCount", TitleKey: "Stock Counts", Module: "StockCount", Group: "Inventory");
         StockCount.ClassName = typeof(StockCountForm).FullName;
         DesktopRegistry.AddForm("StockBalance", TitleKey: "Stock Balances", Module: "StockBalance", Group: "Inventory", IsReadOnly: true);
-        DesktopRegistry.AddForm("StockMovement", TitleKey: "Stock Movements", Module: "StockMovement",
-            ClassName: typeof(TradeTypeDataForm).FullName, Group: "Inventory", IsReadOnly: true);
+        DesktopRegistry.AddForm("StockMovement", TitleKey: "Stock Movements", Module: "StockMovement", Group: "Inventory", IsReadOnly: true);
         DesktopRegistry.AddForm("StockReservation", TitleKey: "Stock Reservations", Module: "StockReservation", Group: "Inventory", IsReadOnly: true);
-        DesktopRegistry.AddForm("FinanceBalance", TitleKey: "Finance Balances", Module: "FinanceBalance",
-            ClassName: typeof(TradeTypeDataForm).FullName, Group: "Finance", IsReadOnly: true);
-        DesktopRegistry.AddForm("FinanceMovement", TitleKey: "Finance Movements", Module: "FinanceMovement",
-            ClassName: typeof(TradeTypeDataForm).FullName, Group: "Finance", IsReadOnly: true);
+        DesktopRegistry.AddForm("FinanceBalance", TitleKey: "Finance Balances", Module: "FinanceBalance", Group: "Finance", IsReadOnly: true);
+        DesktopRegistry.AddForm("FinanceMovement", TitleKey: "Finance Movements", Module: "FinanceMovement", Group: "Finance", IsReadOnly: true);
         DesktopRegistry.AddForm("AssetCategory", TitleKey: "Asset Categories", Module: "AssetCategory", Group: "Assets");
         DesktopRegistry.AddForm("AssetLocation", TitleKey: "Asset Locations", Module: "AssetLocation", Group: "Assets");
         DesktopRegistry.AddForm("AssetDepreciationMethod", TitleKey: "Asset Depreciation Methods",
             Module: "AssetDepreciationMethod", Group: "Assets");
-        DesktopRegistry.AddForm("Asset", TitleKey: "Assets", Module: "Asset",
-            ClassName: typeof(AssetForm).FullName, Group: "Assets", IsReadOnly: false);
+        DesktopRegistry.AddForm("Asset", TitleKey: "Assets", Module: "Asset", Group: "Assets", IsReadOnly: false);
         DesktopRegistry.AddForm("FixedAsset", TitleKey: "Fixed Assets", Module: "FixedAsset", Group: "Assets");
         DesktopRegistry.AddForm("Carrier", TitleKey: "Carriers", Module: "Carrier", Group: "Purchases");
         DesktopRegistry.AddForm("DiscountCategory", TitleKey: "Discount Categories", Module: "DiscountCategory", Group: "Sales");
@@ -134,14 +125,10 @@ public static class DesktopFormRegistry
         DesktopRegistry.AddForm("PriceList", TitleKey: "Price Lists", Module: "PriceList", Group: "Sales");
         DesktopRegistry.AddForm("ProductDimension", TitleKey: "Product Dimensions", Module: "ProductDimension", Group: "Inventory");
         DesktopRegistry.AddForm("TaxClause", TitleKey: "Tax Clauses", Module: "TaxClause", Group: "Accounting");
-        DesktopRegistry.AddForm("TaxRate", TitleKey: "Tax Rates", Module: "TaxRate",
-            ClassName: typeof(TaxRateForm).FullName, Group: "Setup", IsReadOnly: false);
-        DesktopRegistry.AddForm("TaxRule", TitleKey: "Tax Rules", Module: "TaxRule",
-            ClassName: typeof(TaxRuleForm).FullName, Group: "Accounting", IsReadOnly: false);
-        DesktopRegistry.AddForm("DocumentType", TitleKey: "Document Types", Module: "DocumentType",
-            ClassName: typeof(TradeTypeDataForm).FullName, Group: "Documents", IsReadOnly: false);
-        DesktopRegistry.AddForm("Account", TitleKey: "Accounts", Module: "Account",
-            ClassName: typeof(AccountForm).FullName, Group: "Accounting", IsReadOnly: false);
+        DesktopRegistry.AddForm("TaxRate", TitleKey: "Tax Rates", Module: "TaxRate", Group: "Setup", IsReadOnly: false);
+        DesktopRegistry.AddForm("TaxRule", TitleKey: "Tax Rules", Module: "TaxRule", Group: "Accounting", IsReadOnly: false);
+        DesktopRegistry.AddForm("DocumentType", TitleKey: "Document Types", Module: "DocumentType", Group: "Documents", IsReadOnly: false);
+        DesktopRegistry.AddForm("Account", TitleKey: "Accounts", Module: "Account", Group: "Accounting", IsReadOnly: false);
         DesktopRegistry.AddForm("JournalEntry", TitleKey: "Journal Entries", Module: "JournalEntry",
             ClassName: typeof(JournalEntryForm).FullName, Group: "Accounting", IsReadOnly: false);
         DesktopRegistry.Forms.UpdateReferences();

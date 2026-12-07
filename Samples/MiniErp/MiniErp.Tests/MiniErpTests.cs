@@ -137,7 +137,7 @@ public sealed class MiniErpTests : IDisposable
 
     // ● public
     /// <summary>
-    /// Applies version 2 to an existing version 1 database and keeps earlier records.
+    /// Upgrades a version 1 database and migrates its commercial unit defaults.
     /// </summary>
     [Fact]
     public void UpgradesVersionOneWithoutReplacingExistingData()
@@ -148,12 +148,83 @@ public sealed class MiniErpTests : IDisposable
         Assert.False(fStore.TableExists("Trade"));
 
         fStore.ExecSql("insert into Country (Id, Code, Iso2, Name) values ('test-country', 'GR', 'GR', 'Greece')");
+        fStore.ExecSql("insert into UnitOfMeasure (Id, Code, Name) values ('base', 'BASE', 'Base')");
+        fStore.ExecSql("insert into UnitOfMeasure (Id, Code, Name) values ('case', 'CASE', 'Case')");
+        fStore.ExecSql(@"
+insert into Product (Id, Code, Name, ProductTypeId, PrimaryUnitOfMeasureId)
+values ('product', 'PRODUCT', 'Product', 1, 'base')");
+        fStore.ExecSql(@"
+insert into ProductUnitOfMeasure (Id, ProductId, UnitId, Ratio, IsSalesDefault, IsPurchaseDefault)
+values ('base-link', 'product', 'base', 1, 1, 0), ('case-link', 'product', 'case', 12, 0, 1)");
         Registry.RegisterSchemas(fConnection.Name).Execute();
         Schema.Execute();
 
         Assert.Equal("Greece", fStore.SelectResult("select Name from Country where Code = 'GR'"));
+        Assert.Equal("base", fStore.SelectResult("select SalesUnitOfMeasureId from Product where Id = 'product'"));
+        Assert.Equal("case", fStore.SelectResult("select PurchaseUnitOfMeasureId from Product where Id = 'product'"));
+        Assert.Equal(0, Convert.ToInt32(fStore.SelectResult(@"
+select count(*) from pragma_table_info('ProductUnitOfMeasure')
+where name in ('IsSalesDefault', 'IsPurchaseDefault')")));
         Assert.True(fStore.TableExists("TradeLine"));
         Assert.Equal(1, Convert.ToInt32(fStore.SelectResult("select count(*) from DocumentType where ModuleName = 'SalesOrder'")));
+    }
+    /// <summary>
+    /// Applies separate commercial unit defaults and preserves a manually supplied unit.
+    /// </summary>
+    [Fact]
+    public void DefaultsSalesAndPurchaseUnitsIndependently()
+    {
+        DataModule Sample = OpenSampleOrder();
+        object ProductId = fStore.SelectResult("select Id from Product where Name = 'Coffee Machine'");
+        SqlParams Product = new SqlParams().Add("Id", ProductId);
+        object BaseUnit = fStore.SelectResult("select PrimaryUnitOfMeasureId from Product where Id = :Id", null, Product);
+        object CaseUnit = fStore.SelectResult("select UnitId from ProductUnitOfMeasure where ProductId = :Id and Ratio = 12", null, Product);
+        ProductDataModule Item = Assert.IsType<ProductDataModule>(DataRegistry.CreateModule("Product", Sample.UserContext));
+        Assert.True(Item.Edit(ProductId));
+        Item.CurrentRow["SalesUnitOfMeasureId"] = BaseUnit;
+        Item.CurrentRow["PurchaseUnitOfMeasureId"] = CaseUnit;
+        Item.Commit(true);
+
+        DataModule Sales = DataRegistry.CreateModule("SalesOrder", Sample.UserContext);
+        Sales.Insert();
+        MemTable tblSales = Sales.GetTable("TradeLine");
+        DataRow Sale = tblSales.NewRow();
+        tblSales.Rows.Add(Sale);
+        Sale["ProductId"] = ProductId;
+        Assert.Equal(BaseUnit, Sale["UnitOfMeasureId"]);
+        Assert.Equal(1m, Sale.Field<decimal>("UnitRatio"));
+
+        DataModule Purchase = DataRegistry.CreateModule("PurchaseOrder", Sample.UserContext);
+        Purchase.Insert();
+        fStore.ExecSql("update ProductSupplier set LastCost = 2 where ProductId = :Id", Product);
+        MemTable tblPurchases = Purchase.GetTable("TradeLine");
+        DataRow Defaulted = tblPurchases.NewRow();
+        Defaulted["ProductId"] = ProductId;
+        tblPurchases.Rows.Add(Defaulted);
+        Assert.Equal(CaseUnit, Defaulted["UnitOfMeasureId"]);
+        Assert.Equal(12m, Defaulted.Field<decimal>("UnitRatio"));
+        Assert.Equal(24m, Defaulted.Field<decimal>("UnitPrice"));
+        Defaulted["UnitOfMeasureId"] = BaseUnit;
+        Assert.Equal(2m, Defaulted.Field<decimal>("UnitPrice"));
+        Defaulted["UnitPrice"] = 3m;
+        Defaulted["UnitOfMeasureId"] = CaseUnit;
+        Assert.Equal(3m, Defaulted.Field<decimal>("UnitPrice"));
+
+        DataRow Explicit = tblPurchases.NewRow();
+        Explicit["ProductId"] = ProductId;
+        Explicit["UnitOfMeasureId"] = BaseUnit;
+        tblPurchases.Rows.Add(Explicit);
+        Assert.Equal(BaseUnit, Explicit["UnitOfMeasureId"]);
+        Assert.Equal(2m, Explicit.Field<decimal>("UnitPrice"));
+
+        Item.CurrentRow["PurchaseUnitOfMeasureId"] = "unrelated-unit";
+        Assert.Throws<InvalidOperationException>(() => Item.Commit(true));
+
+        fStore.ExecSql("update ProductUnitOfMeasure set IsActive = 0 where ProductId = :Id and Ratio = 12", Product);
+        DataRow Fallback = tblPurchases.NewRow();
+        Fallback["ProductId"] = ProductId;
+        tblPurchases.Rows.Add(Fallback);
+        Assert.Equal(BaseUnit, Fallback["UnitOfMeasureId"]);
     }
     /// <summary>
     /// Checks the common item layout and read-only status across sales and purchase documents.
@@ -761,7 +832,13 @@ select PrimaryQuantity from StockMovement where SourceTable = 'TradeLine' and So
         Assert.Equal(PaymentMethodId, Delivery.CurrentRow["PaymentMethodId"]);
         Assert.Equal(10m, Delivery.CurrentRow.Field<decimal>("DiscountPercent"));
         DataRow Beans = Assert.Single(Delivery.GetTable("TradeLine").Rows.Cast<DataRow>(), Row => Row.Field<decimal>("Quantity") == 2m);
-        Assert.False(string.IsNullOrWhiteSpace(Beans.Field<string>("Product__Code")));
+        Assert.False(string.IsNullOrWhiteSpace(Beans.Field<string>("ProductCode")));
+        object BeansId = Beans["ProductId"];
+        string SourceName = Beans.Field<string>("ProductName");
+        const string EditedName = "Espresso beans for retail delivery";
+        fStore.ExecSql("update Product set Name = :Name where Id = :Id",
+            new SqlParams().Add("Name", "Renamed espresso beans").Add("Id", BeansId));
+        Beans["ProductName"] = EditedName;
         Beans["Quantity"] = 1m;
         DateTime Date = Delivery.CurrentRow.Field<DateTime>("TradeDate");
         Delivery.CurrentRow["TradeDate"] = DBNull.Value;
@@ -771,6 +848,12 @@ select PrimaryQuantity from StockMovement where SourceTable = 'TradeLine' and So
         object DeliveryId = Delivery.Id;
         Stale.Commit(true);
         object StaleId = Stale.Id;
+        Assert.Equal(EditedName, Delivery.GetTable("TradeLine").Rows.Cast<DataRow>()
+            .Single(Row => Equals(Row["ProductId"], BeansId)).Field<string>("ProductName"));
+        Assert.Equal(SourceName, Stale.GetTable("TradeLine").Rows.Cast<DataRow>()
+            .Single(Row => Equals(Row["ProductId"], BeansId)).Field<string>("ProductName"));
+        fStore.ExecSql("update Product set Name = :Name where Id = :Id",
+            new SqlParams().Add("Name", SourceName).Add("Id", BeansId));
         Assert.StartsWith("DRAFT-SDN-", Delivery.CurrentRow.Field<string>("Code"));
         Assert.Equal(0, fStore.IntegerResult("select count(*) from StockMovement where SourceModule = 'SalesDeliveryNote'", 0));
 
@@ -778,6 +861,14 @@ select PrimaryQuantity from StockMovement where SourceTable = 'TradeLine' and So
         Assert.EndsWith("-000001", FirstCode);
         Assert.True(Delivery.Edit(DeliveryId));
         Assert.True(Delivery.IsPosted);
+        fStore.ExecSql("update Product set Name = :Name where Id = :Id",
+            new SqlParams().Add("Name", "Renamed espresso beans again").Add("Id", BeansId));
+        SalesInvoiceDataModule SnapshotInvoice = Delivery.CreateInvoice();
+        SnapshotInvoice.Commit(true);
+        Assert.Equal(EditedName, SnapshotInvoice.GetTable("TradeLine").Rows.Cast<DataRow>()
+            .Single(Row => Equals(Row["ProductId"], BeansId)).Field<string>("ProductName"));
+        fStore.ExecSql("update Product set Name = :Name where Id = :Id",
+            new SqlParams().Add("Name", SourceName).Add("Id", BeansId));
         Assert.Throws<InvalidOperationException>(() => Stale.Post());
         Assert.True(Stale.Edit(StaleId));
         Assert.Equal(TradeStatus.Draft, Stale.Status);
@@ -1175,6 +1266,117 @@ where T.Code = 'RETAIL' and PL.ProductId = :Product and PL.CustomerId is null an
     }
 
     /// <summary>
+    /// Applies configured resolvers independently for sales and purchases.
+    /// </summary>
+    [Fact]
+    public void UsesConfiguredCommercialResolvers()
+    {
+        DataModule Sample = OpenSampleOrder();
+        UserContext Context = Sample.UserContext;
+        const string SalesPrice = "Sales.PriceResolverClassName";
+        const string PurchasePrice = "Purchases.PriceResolverClassName";
+        const string SalesTax = "Sales.TaxResolverClassName";
+        TypeStore.Register(typeof(QuantityPriceResolver));
+        TypeStore.Register(typeof(TrackingTaxResolver));
+        TrackingTaxResolver.Calls = 0;
+        string Settings = Json.Serialize(new ConfigDialogChanges(ConfigScope.System, new Dictionary<string, string>
+        {
+            [SalesPrice] = typeof(QuantityPriceResolver).FullName,
+            [SalesTax] = typeof(TrackingTaxResolver).FullName,
+        }));
+        AppSettings.SaveJson(Settings, Context);
+        Assert.Throws<ArgumentException>(() => AppSettings.SaveJson(Json.Serialize(new ConfigDialogChanges(ConfigScope.System,
+            new Dictionary<string, string> { [PurchasePrice] = typeof(TrackingTaxResolver).FullName })), Context));
+
+        DataRow Sale = Sample.GetTable("TradeLine").Rows[0];
+        Sale["Quantity"] = 3m;
+        Assert.Equal(30m, Sale.Field<decimal>("UnitPrice"));
+        Assert.True(TrackingTaxResolver.Calls > 0);
+
+        int SalesTaxCalls = TrackingTaxResolver.Calls;
+        DataModule Purchase = DataRegistry.CreateModule("PurchaseOrder", Context);
+        Purchase.Insert();
+        Purchase.CurrentRow["PersonId"] = fStore.SelectResult("select Id from Person where Code = 'SUP-HELIOS'");
+        MemTable tblLines = Purchase.GetTable("TradeLine");
+        DataRow Line = tblLines.NewRow();
+        Line["ProductId"] = fStore.SelectResult("select Id from Product where Name = 'Espresso Beans'");
+        Line["Quantity"] = 2m;
+        tblLines.Rows.Add(Line);
+        Assert.Equal(11.2m, Line.Field<decimal>("UnitPrice"));
+        Assert.Equal(SalesTaxCalls, TrackingTaxResolver.Calls);
+
+        AppSettings.SaveJson(Json.Serialize(new ConfigDialogChanges(ConfigScope.System, new Dictionary<string, string>
+        {
+            [PurchasePrice] = typeof(QuantityPriceResolver).FullName,
+            ["Purchases.TaxResolverClassName"] = typeof(TrackingTaxResolver).FullName,
+        })), Context);
+        DataRow NewLine = tblLines.NewRow();
+        NewLine["ProductId"] = Line["ProductId"];
+        NewLine["Quantity"] = 2m;
+        tblLines.Rows.Add(NewLine);
+        Assert.Equal(20m, NewLine.Field<decimal>("UnitPrice"));
+        NewLine["Quantity"] = 3m;
+        Assert.Equal(30m, NewLine.Field<decimal>("UnitPrice"));
+        Assert.True(TrackingTaxResolver.Calls > SalesTaxCalls);
+    }
+
+    /// <summary>
+    /// Supplies a quantity-based price for checking the configurable resolver contract.
+    /// </summary>
+    public sealed class QuantityPriceResolver : IPriceResolver
+    {
+        readonly SqlStore fStore;
+
+        /// <summary>
+        /// Receives the current document store.
+        /// </summary>
+        public QuantityPriceResolver(SqlStore Store)
+        {
+            fStore = Store;
+        }
+
+        /// <summary>
+        /// Prices valid products from the current database.
+        /// </summary>
+        public PriceResult Resolve(PriceResolveArgs Args)
+        {
+            object Product = fStore.SelectResult("select Id from Product where Id = :Id", null,
+                new SqlParams().Add("Id", Args.ProductId));
+            return new PriceResult { IsFound = !Sys.IsNull(Product), UnitPrice = Args.Quantity * 10m };
+        }
+    }
+
+    /// <summary>
+    /// Records use of a custom tax resolver and delegates actual tax rules.
+    /// </summary>
+    public sealed class TrackingTaxResolver : ITaxResolver
+    {
+        readonly TaxResolver fResolver;
+
+        /// <summary>
+        /// Receives the current document store.
+        /// </summary>
+        public TrackingTaxResolver(SqlStore Store)
+        {
+            fResolver = new TaxResolver(Store);
+        }
+
+        /// <summary>
+        /// Records a calculation and returns the resolved tax.
+        /// </summary>
+        public TaxResult Resolve(TaxResolveArgs Args)
+        {
+            Calls++;
+            return fResolver.Resolve(Args);
+        }
+
+        /// <summary>
+        /// Gets or sets the number of calculations observed by the test.
+        /// </summary>
+        static public int Calls { get; set; }
+    }
+
+    /// <summary>
     /// Saves a quantity-tier price and lists its product and price list type.
     /// </summary>
     [Fact]
@@ -1359,11 +1561,24 @@ where T.Code = 'RETAIL' and PL.ProductId = :Product and PL.CustomerId is null an
         Assert.Equal(User.Id, SavedLine["CreatedBy"]);
         Assert.False(SavedLine.IsNull("CreatedAt"));
         Assert.Equal(1150m, SavedLine.Field<decimal>("BookValueAfter"));
+        Assert.Equal(DbConfig.SysAppUserTableName, Assets.ModuleDef.Table.Fields.Get("CreatedBy").LookupSource);
+        Assert.Equal(DbConfig.SysAppUserTableName, Assets.ModuleDef.Table.Fields.Get("ModifiedBy").LookupSource);
+        Assert.Equal(DbConfig.SysAppUserTableName,
+            Assert.Single(Assets.ModuleDef.Table.Details).Fields.Get("CreatedBy").LookupSource);
+        Assets.CurrentRow["Name"] = "Workshop Machine Updated";
+        Assets.Commit(true);
 
         SelectDef List = Assets.ModuleDef.SelectList[0];
         Assert.Equal(3, Assets.ListSelect(List));
         DataRow Asset = Assert.Single(Assets.ListTable.Rows.Cast<DataRow>(), Row => Equals(Row["Id"], Id));
-        Assert.Equal((int)AssetStatus.Draft, Convert.ToInt32(Asset["AssetStatus"]));
+        Assert.Equal(nameof(AssetStatus.Draft), Asset.Field<string>("AssetStatus"));
+        Assert.Equal(User.UserName, Asset.Field<string>("CreatedBy"));
+        Assert.Equal(User.UserName, Asset.Field<string>("ModifiedBy"));
+        SqlFilterDefs Filters = new();
+        Filters.Add("CreatedBy").Value = User.UserName;
+        Filters.Add("ModifiedBy").Value = User.UserName;
+        Assert.True(Assets.ListSelect(List, Filters) > 0);
+        Assert.Contains(Assets.ListTable.Rows.Cast<DataRow>(), Row => Equals(Row["Id"], Id));
         Assert.Equal(0, Assets.ListSelect("select * from (" + List.SqlText + ") Assets where 1 = 0"));
     }
 
@@ -1474,8 +1689,15 @@ where T.Code = 'RETAIL' and PL.ProductId = :Product and PL.CustomerId is null an
         SelectDef List = Accounts.ModuleDef.SelectList[0];
         Assert.True(Accounts.ListSelect(List) > 0);
         DataRow AccountRow = Assert.Single(Accounts.ListTable.Rows.Cast<DataRow>(), Row => Equals(Row["Id"], Id));
-        Assert.Equal((int)AccountType.Asset, Convert.ToInt32(AccountRow["AccountType"]));
-        Assert.Equal((int)NormalBalance.Debit, Convert.ToInt32(AccountRow["NormalBalance"]));
+        Assert.Equal(nameof(AccountType.Asset), AccountRow.Field<string>("AccountType"));
+        Assert.Equal(nameof(NormalBalance.Debit), AccountRow.Field<string>("NormalBalance"));
+        SqlFilterDefs Filters = new();
+        SqlFilterDef AccountTypeFilter = Filters.Add("AccountType", "AccountType", DataFieldType.String);
+        AccountTypeFilter.Value = nameof(AccountType.Asset);
+        SqlFilterDef BalanceFilter = Filters.Add("NormalBalance", "NormalBalance", DataFieldType.String);
+        BalanceFilter.Value = nameof(NormalBalance.Debit);
+        Assert.True(Accounts.ListSelect(List, Filters) > 0);
+        Assert.Contains(Accounts.ListTable.Rows.Cast<DataRow>(), Row => Equals(Row["Id"], Id));
         Assert.Equal(0, Accounts.ListSelect("select * from (" + List.SqlText + ") Inquiry where 1 = 0"));
     }
 
@@ -1526,6 +1748,24 @@ where T.Code = 'RETAIL' and PL.ProductId = :Product and PL.CustomerId is null an
         Assert.Equal(Invoice.UserContext.CurrentUser.Id, Journal.CurrentRow["PostedBy"]);
         Assert.Equal(100m, Journal.CurrentRow.Field<decimal>("TotalCredit"));
         Assert.Throws<InvalidOperationException>(() => Journal.CheckCanDelete(Id));
+
+        SqlFilterDefs Filters = new();
+        SqlFilterDef Type = Filters.Add("TradeType", "TradeType", DataFieldType.String);
+        Type.Value = "Accounting";
+        SqlFilterDef Status = Filters.Add("TradeStatus", "TradeStatus", DataFieldType.String);
+        Status.Value = "Draft";
+        Assert.Equal(0, Journal.ListSelect(List, Filters));
+        Status.Value = "Posted";
+        Assert.Equal(1, Journal.ListSelect(List, Filters));
+        Assert.Equal(Id, Journal.ListTable.Rows[0]["Id"]);
+        Assert.Equal(Invoice.UserContext.CurrentUser.UserName, Journal.ListTable.Rows[0]["PostedBy"]);
+        TableDef Item = Journal.ModuleDef.Table;
+        Assert.Equal("DocumentType", Item.Fields.Get("DocumentTypeId").LookupSource);
+        Assert.Equal(nameof(TradeStatus), Item.Fields.Get("StatusId").LookupSource);
+        Assert.Equal(nameof(TradeType), Item.Fields.Get("TradeTypeId").LookupSource);
+        Assert.Equal(DbConfig.SysAppUserTableName, Item.Fields.Get("PostedBy").LookupSource);
+        Assert.Equal("JournalEntry", Item.Fields.Get("CancelledDocumentId").Locator);
+        Assert.Equal("JournalEntry", Item.Fields.Get("CancellationDocumentId").Locator);
     }
 
     /// <summary>
@@ -1587,8 +1827,19 @@ values (:Id, :CompanyId, 'MAIN-USD', 'USD Account', 'Test Bank', 'TEST-USD', :Cu
         Assert.Equal(2, Balances.ListSelect(BalanceList));
         DataRow Customer = Assert.Single(Balances.ListTable.Rows.Cast<DataRow>(), Row => !Row.IsNull("PersonId"));
         Assert.Equal(259.72m, Convert.ToDecimal(Customer["Balance"]));
-        Assert.False(string.IsNullOrWhiteSpace(Customer.Field<string>("Person__Name")));
+        Assert.Equal("Acme Retail SA", Customer.Field<string>("Person__Name"));
         Assert.False(string.IsNullOrWhiteSpace(Customer.Field<string>("Currency__Code")));
+        Assert.Equal(nameof(TradeType.Sales), Customer.Field<string>("TradeType"));
+        TableDef BalanceTable = Balances.ModuleDef.Table;
+        Assert.Equal(nameof(TradeType), BalanceTable.Fields.Get("TradeTypeId").LookupSource);
+        Assert.Equal("Person", BalanceTable.Fields.Get("PersonId").LookupSource);
+        Assert.Equal("FinanceMovement", BalanceTable.Fields.Get("LastMovementId").Locator);
+        Assert.True(Balances.Edit(Customer["Id"]));
+        Assert.Equal(Code, Balances.CurrentRow["LastMovement__DocumentCode"]);
+        SqlFilterDefs BalanceFilters = new();
+        BalanceFilters.Add("TradeType").Value = nameof(TradeType.Sales);
+        BalanceFilters.Add("Person__Name").Value = "Acme Retail SA";
+        Assert.Equal(1, Balances.ListSelect(BalanceList, BalanceFilters));
 
         DataModule Movements = DataRegistry.CreateModule("FinanceMovement", Invoice.UserContext);
         SelectDef MovementList = Movements.ModuleDef.SelectList[0];
@@ -1598,6 +1849,19 @@ values (:Id, :CompanyId, 'MAIN-USD', 'USD Account', 'Test Bank', 'TEST-USD', :Cu
         Assert.Equal(2, ReceiptMovements.Length);
         Assert.All(ReceiptMovements, Row => Assert.Equal(100m, Convert.ToDecimal(Row["Amount"])));
         Assert.Contains(ReceiptMovements, Row => !string.IsNullOrWhiteSpace(Row.Field<string>("CompanyBankAccount__Name")));
+        string UserName = Invoice.UserContext.CurrentUser.UserName;
+        Assert.All(ReceiptMovements, Row => Assert.Equal(UserName, Row.Field<string>("CreatedBy")));
+        TableDef MovementTable = Movements.ModuleDef.Table;
+        Assert.Equal(nameof(TradeType), MovementTable.Fields.Get("TradeTypeId").LookupSource);
+        Assert.Equal("DocumentType", MovementTable.Fields.Get("DocumentTypeId").LookupSource);
+        Assert.Equal("Person", MovementTable.Fields.Get("PersonId").LookupSource);
+        Assert.Equal(DbConfig.SysAppUserTableName, MovementTable.Fields.Get("CreatedBy").LookupSource);
+        Assert.Equal("FinanceMovement", MovementTable.Fields.Get("CancelledMovementId").Locator);
+        Assert.Equal("FinanceMovement", MovementTable.Fields.Get("CancellationMovementId").Locator);
+        SqlFilterDefs MovementFilters = new();
+        MovementFilters.Add("CreatedBy").Value = UserName;
+        MovementFilters.Add("DocumentCode").Value = Code;
+        Assert.Equal(2, Movements.ListSelect(MovementList, MovementFilters));
 
         Assert.Equal(0, Balances.ListSelect("select * from (" + BalanceList.SqlText + ") Inquiry where 1 = 0"));
         Assert.Equal(0, Movements.ListSelect("select * from (" + MovementList.SqlText + ") Inquiry where 1 = 0"));
@@ -1992,6 +2256,50 @@ where F.SourceModule = 'SupplierPayment' and R.CancelledMovementId = F.Id and F.
     }
 
     /// <summary>
+    /// Chooses an active warehouse within the selected company's warehouses.
+    /// </summary>
+    [Fact]
+    public void DefaultsStockTradeWarehouseForTheActiveCompany()
+    {
+        AppUser User = CreateFirstUser();
+        SampleData.Load(fConnection, User.Id);
+        DataModule Default = DataRegistry.CreateModule("StockTrade", new UserContext(User));
+        Default.Insert();
+        object Main = fStore.SelectResult("select Id from Warehouse where Code = 'WH-000001'");
+        Assert.Equal(Main, Default.CurrentRow["WarehouseId"]);
+        Assert.Equal(DateTime.Today, Default.CurrentRow.Field<DateTime>("DocumentDate"));
+
+        const string CompanyId = "test-company";
+        fStore.ExecSql(@"
+insert into Company (Id, Code, Name, TaxNumber)
+values (:CompanyId, 'TEST-STOCK', 'Stock Test Company', '123456789')",
+            new SqlParams().Add("CompanyId", CompanyId));
+        fStore.ExecSql(@"
+insert into Warehouse (Id, Code, Name, CompanyId, WarehouseTypeId)
+values ('test-main', 'TEST-Z', 'Stock Test Main', :CompanyId, :MainType),
+       ('test-store-b', 'TEST-B', 'Stock Test Store B', :CompanyId, :StoreType),
+       ('test-store-a', 'TEST-A', 'Stock Test Store A', :CompanyId, :StoreType)",
+            new SqlParams().Add("CompanyId", CompanyId).Add("MainType", (int)WarehouseType.Main)
+                .Add("StoreType", (int)WarehouseType.Store));
+
+        UserContext Context = new(User) { CompanyId = CompanyId };
+        DataModule Preferred = DataRegistry.CreateModule("StockTrade", Context);
+        Preferred.Insert();
+        Assert.Equal("test-main", Preferred.CurrentRow["WarehouseId"]);
+
+        fStore.ExecSql("update Warehouse set IsActive = 0 where Id = 'test-main'");
+        DataModule Fallback = DataRegistry.CreateModule("StockTrade", Context);
+        Fallback.Insert();
+        Assert.Equal("test-store-a", Fallback.CurrentRow["WarehouseId"]);
+
+        fStore.ExecSql("update Warehouse set IsActive = 0 where CompanyId = :CompanyId",
+            new SqlParams().Add("CompanyId", CompanyId));
+        DataModule Empty = DataRegistry.CreateModule("StockTrade", Context);
+        Empty.Insert();
+        Assert.True(Empty.CurrentRow.IsNull("WarehouseId"));
+    }
+
+    /// <summary>
     /// Posts a transfer in two legs and reverses it using the original cost.
     /// </summary>
     [Fact]
@@ -2005,11 +2313,26 @@ where F.SourceModule = 'SupplierPayment' and R.CancelledMovementId = F.Id and F.
         Transfer.CurrentRow["ToWarehouseId"] = Retail;
         Transfer.Commit(true);
         object TransferId = Transfer.Id;
-        Assert.StartsWith("STK-", Transfer.Post());
+        string TransferCode = Transfer.Post();
+        Assert.StartsWith("STK-", TransferCode);
         Assert.True(Transfer.Edit(TransferId));
         Assert.Equal(112m, Transfer.CurrentRow.Field<decimal>("TotalCostAmount"));
         Assert.Equal(290m, GetBeansBalance(Main));
         Assert.Equal(50m, GetBeansBalance(Retail));
+        DataModule Movements = DataRegistry.CreateModule("StockMovement", Transfer.UserContext);
+        TableDef MovementTable = Movements.ModuleDef.Table;
+        Assert.Equal(nameof(TradeType), MovementTable.Fields.Get("TradeTypeId").LookupSource);
+        Assert.Equal("DocumentType", MovementTable.Fields.Get("DocumentTypeId").LookupSource);
+        Assert.Equal(DbConfig.SysAppUserTableName, MovementTable.Fields.Get("CreatedBy").LookupSource);
+        SqlFilterDefs Filters = new();
+        Filters.Add("CreatedBy").Value = User.UserName;
+        Filters.Add("DocumentCode").Value = TransferCode;
+        Assert.Equal(2, Movements.ListSelect(Movements.ModuleDef.SelectList[0], Filters));
+        Assert.All(Movements.ListTable.Rows.Cast<DataRow>(), Row =>
+        {
+            Assert.Equal(User.UserName, Row.Field<string>("CreatedBy"));
+            Assert.Equal(nameof(TradeType.Warehouse), Row.Field<string>("TradeType"));
+        });
 
         StockTradeDataModule Receipt = CreateStockDraft(User, StockTradeOperation.Receipt, Retail, 2m, 30m);
         Receipt.Commit(true);
@@ -2020,8 +2343,8 @@ where F.SourceModule = 'SupplierPayment' and R.CancelledMovementId = F.Id and F.
         Assert.Equal(Retail, Cancellation.CurrentRow["WarehouseId"]);
         Assert.Equal(Main, Cancellation.CurrentRow["ToWarehouseId"]);
         DataRow CancellationLine = Assert.Single(Cancellation.GetTable("StockTradeLine").Rows.Cast<DataRow>());
-        Assert.Equal("000002", CancellationLine.Field<string>("Product__Code"));
-        Assert.Equal("Espresso Beans", CancellationLine.Field<string>("Product__Name"));
+        Assert.Equal("000002", CancellationLine.Field<string>("ProductCode"));
+        Assert.Equal("Espresso Beans", CancellationLine.Field<string>("ProductName"));
         Cancellation.Commit(true);
         object CancellationId = Cancellation.Id;
         Duplicate.Commit(true);
@@ -2213,7 +2536,8 @@ where M.SourceModule = 'StockCount' and P.Name = :Product";
             Assert.True(Count.Edit(CountId));
             Assert.Equal(Original, Assert.Single(Count.GetTable("StockCountLine").Rows.Cast<DataRow>(),
                 Row => Row.Field<string>("ProductName") == Second).Field<decimal>("SystemQuantity"));
-            Assert.Contains("Stock changed", Assert.Throws<InvalidOperationException>(() => Count.Post()).Message);
+            Assert.Equal($"{Second}: Stock changed after the count was entered. Expected {Original}, current {Original + 1m}.",
+                Assert.Throws<InvalidOperationException>(() => Count.Post()).Message);
             Assert.Equal(0, fStore.IntegerResult("select count(*) from StockMovement where SourceModule = 'StockCount'", 0));
             Assert.Equal(1, fStore.IntegerResult("select NextNumber from SYS_NUMBER_SERIES where Code = 'StockCount'", 0));
             Assert.True(Count.Edit(CountId));

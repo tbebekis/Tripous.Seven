@@ -275,9 +275,16 @@ order by
 
     // ● construction
     /// <summary>
-    /// Resolves rules using the document store and an optional existing transaction.
+    /// Resolves rules using the document store.
     /// </summary>
-    public TaxResolver(SqlStore Store, DbTransaction Transaction = null)
+    public TaxResolver(SqlStore Store)
+        : this(Store, null)
+    {
+    }
+    /// <summary>
+    /// Resolves rules using the document store and an existing transaction.
+    /// </summary>
+    public TaxResolver(SqlStore Store, DbTransaction Transaction)
     {
         fStore = Store;
         fTransaction = Transaction;

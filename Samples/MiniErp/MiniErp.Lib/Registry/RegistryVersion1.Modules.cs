@@ -162,8 +162,6 @@ select
    Category.ExpenseAccount,
    Category.IsSystem,
    Category.IsActive,
-   Category.Color,
-   Category.IconName,
    COALESCE(TaxProductGroup.Code, '') as TaxProductGroup__Code,
    COALESCE(TaxProductGroup.Name, '') as TaxProductGroup__Name
 from
@@ -189,15 +187,11 @@ from
         Table.AddString("ExpenseAccount", MaxLength: 40, Flags: FieldFlags.None).SetNullable(true);
         Table.AddBoolean("IsSystem", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("false");
         Table.AddBoolean("IsActive", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("true");
-        Table.AddString("Color", MaxLength: 32, Flags: FieldFlags.None).SetNullable(true);
-        Table.AddString("IconName", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true);
         Table.AddTextBlob("Remarks", Flags: FieldFlags.None).SetNullable(true);
         SelectDef SelectDef = Module.SelectList[0];
         SelectDef.AddFilter("Name", FieldName: "Name", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("Code", FieldName: "Code", FilterDataType: DataFieldType.String);
-        SelectDef.AddFilter("Color", FieldName: "Color", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("ExpenseAccount", FieldName: "ExpenseAccount", FilterDataType: DataFieldType.String);
-        SelectDef.AddFilter("IconName", FieldName: "IconName", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("IsActive", FieldName: "IsActive", FilterDataType: DataFieldType.Boolean);
         SelectDef.AddFilter("IsSystem", FieldName: "IsSystem", FilterDataType: DataFieldType.Boolean);
         SelectDef.AddFilter("LevelNo", FieldName: "LevelNo", FilterDataType: DataFieldType.Integer);
@@ -216,8 +210,6 @@ from
         SelectDef.ColumnTypes["ExpenseAccount"] = DataColumnType.Text;
         SelectDef.ColumnTypes["IsSystem"] = DataColumnType.Boolean;
         SelectDef.ColumnTypes["IsActive"] = DataColumnType.Boolean;
-        SelectDef.ColumnTypes["Color"] = DataColumnType.Text;
-        SelectDef.ColumnTypes["IconName"] = DataColumnType.Text;
         SelectDef.ColumnTypes["TaxProductGroup__Code"] = DataColumnType.Text;
         SelectDef.ColumnTypes["TaxProductGroup__Name"] = DataColumnType.Text;
     }
@@ -277,8 +269,6 @@ select
    Product.Weight,
    Product.Volume,
    Product.IsActive,
-   Product.Color,
-   Product.IconName,
    COALESCE(Category.Code, '') as Category__Code,
    COALESCE(Category.Name, '') as Category__Name,
    COALESCE(TaxProductGroup.Code, '') as TaxProductGroup__Code,
@@ -291,7 +281,7 @@ from
     left join TaxProductGroup TaxProductGroup on TaxProductGroup.Id = Product.TaxProductGroupId
     left join UnitOfMeasure PrimaryUnitOfMeasure on PrimaryUnitOfMeasure.Id = Product.PrimaryUnitOfMeasureId
 ";
-        ModuleDef Module = DataRegistry.AddOrUpdateModule("Product", ListSelectSql: SqlText);
+        ModuleDef Module = DataRegistry.AddOrUpdateModule("Product", ClassName: typeof(ProductDataModule).FullName, ListSelectSql: SqlText);
         if (Module.Table.Fields.Count > 0)
         {
             return;
@@ -308,12 +298,12 @@ from
         Table.AddString("CategoryId", MaxLength: 40, Flags: FieldFlags.None).SetNullable(true).LookupSource = "Category";
         Table.AddString("TaxProductGroupId", MaxLength: 40, Flags: FieldFlags.None).SetNullable(true).LookupSource = "TaxProductGroup";
         Table.AddString("PrimaryUnitOfMeasureId", MaxLength: 40, Flags: FieldFlags.Required).SetNullable(false).LookupSource = "UnitOfMeasure";
+        Table.AddString("SalesUnitOfMeasureId", MaxLength: 40, TitleKey: "Default Sales Unit").SetNullable(true).LookupSource = "UnitOfMeasure";
+        Table.AddString("PurchaseUnitOfMeasureId", MaxLength: 40, TitleKey: "Default Purchase Unit").SetNullable(true).LookupSource = "UnitOfMeasure";
         Table.AddString("Barcode", MaxLength: 64, Flags: FieldFlags.None).SetNullable(true);
         Table.AddDecimal("Weight", Decimals: 4, Flags: FieldFlags.None).SetNullable(true);
         Table.AddDecimal("Volume", Decimals: 4, Flags: FieldFlags.None).SetNullable(true);
         Table.AddBoolean("IsActive", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("true");
-        Table.AddString("Color", MaxLength: 32, Flags: FieldFlags.None).SetNullable(true);
-        Table.AddString("IconName", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true);
         Table.AddTextBlob("Remarks", Flags: FieldFlags.None).SetNullable(true);
         SelectDef SelectDef = Module.SelectList[0];
         SelectDef.AddFilter("Name", FieldName: "Name", FilterDataType: DataFieldType.String);
@@ -321,8 +311,6 @@ from
         SelectDef.AddFilter("Category__Code", FieldName: "Category__Code", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("Category__Name", FieldName: "Category__Name", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("Code", FieldName: "Code", FilterDataType: DataFieldType.String);
-        SelectDef.AddFilter("Color", FieldName: "Color", FilterDataType: DataFieldType.String);
-        SelectDef.AddFilter("IconName", FieldName: "IconName", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("IsActive", FieldName: "IsActive", FilterDataType: DataFieldType.Boolean);
         SelectDef.AddFilter("PrimaryUnitOfMeasure__Code", FieldName: "PrimaryUnitOfMeasure__Code", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("PrimaryUnitOfMeasure__Name", FieldName: "PrimaryUnitOfMeasure__Name", FilterDataType: DataFieldType.String);
@@ -343,14 +331,18 @@ from
         SelectDef.ColumnTypes["Weight"] = DataColumnType.Decimal;
         SelectDef.ColumnTypes["Volume"] = DataColumnType.Decimal;
         SelectDef.ColumnTypes["IsActive"] = DataColumnType.Boolean;
-        SelectDef.ColumnTypes["Color"] = DataColumnType.Text;
-        SelectDef.ColumnTypes["IconName"] = DataColumnType.Text;
         SelectDef.ColumnTypes["Category__Code"] = DataColumnType.Text;
         SelectDef.ColumnTypes["Category__Name"] = DataColumnType.Text;
         SelectDef.ColumnTypes["TaxProductGroup__Code"] = DataColumnType.Text;
         SelectDef.ColumnTypes["TaxProductGroup__Name"] = DataColumnType.Text;
         SelectDef.ColumnTypes["PrimaryUnitOfMeasure__Code"] = DataColumnType.Text;
         SelectDef.ColumnTypes["PrimaryUnitOfMeasure__Name"] = DataColumnType.Text;
+        TableDef tblProductGroups = Table.AddDetail("ProductGroups", "Id", "ProductId");
+        tblProductGroups.KeyField = "Id";
+        tblProductGroups.AddId("Id").SetNullable(false);
+        tblProductGroups.AddString("ProductId", MaxLength: 40, Flags: FieldFlags.Required).SetNullable(false);
+        tblProductGroups.AddString("GroupId", MaxLength: 40, Flags: FieldFlags.Required).SetNullable(false).LookupSource = "ProductGroup";
+        tblProductGroups.AddTextBlob("Remarks", Flags: FieldFlags.None).SetNullable(true);
         TableDef tblProductCategory = Table.AddDetail("ProductCategory", "Id", "ProductId");
         tblProductCategory.KeyField = "Id";
         tblProductCategory.AddId("Id").SetNullable(false);
@@ -364,8 +356,6 @@ from
         tblProductUnitOfMeasure.AddString("UnitId", MaxLength: 40, Flags: FieldFlags.Required).SetNullable(false).LookupSource = "UnitOfMeasure";
         tblProductUnitOfMeasure.AddDecimal("Ratio", Decimals: 4, Flags: FieldFlags.Required).SetNullable(false);
         tblProductUnitOfMeasure.AddString("Barcode", MaxLength: 64, Flags: FieldFlags.None).SetNullable(true);
-        tblProductUnitOfMeasure.AddBoolean("IsSalesDefault", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("false");
-        tblProductUnitOfMeasure.AddBoolean("IsPurchaseDefault", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("false");
         tblProductUnitOfMeasure.AddBoolean("IsActive", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("true");
         tblProductUnitOfMeasure.AddTextBlob("Remarks", Flags: FieldFlags.None).SetNullable(true);
         TableDef tblProductBarcode = Table.AddDetail("ProductBarcode", "Id", "ProductId");
@@ -377,12 +367,6 @@ from
         tblProductBarcode.AddBoolean("IsDefault", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("false");
         tblProductBarcode.AddBoolean("IsActive", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("true");
         tblProductBarcode.AddTextBlob("Notes", Flags: FieldFlags.None).SetNullable(true).SetLargeMemo();
-        TableDef tblProductGroups = Table.AddDetail("ProductGroups", "Id", "ProductId");
-        tblProductGroups.KeyField = "Id";
-        tblProductGroups.AddId("Id").SetNullable(false);
-        tblProductGroups.AddString("ProductId", MaxLength: 40, Flags: FieldFlags.Required).SetNullable(false);
-        tblProductGroups.AddString("GroupId", MaxLength: 40, Flags: FieldFlags.Required).SetNullable(false).LookupSource = "ProductGroup";
-        tblProductGroups.AddTextBlob("Remarks", Flags: FieldFlags.None).SetNullable(true);
         TableDef tblProductSupplier = Table.AddDetail("ProductSupplier", "Id", "ProductId");
         tblProductSupplier.KeyField = "Id";
         tblProductSupplier.AddId("Id").SetNullable(false);
@@ -390,7 +374,8 @@ from
         tblProductSupplier.AddString("SupplierId", MaxLength: 40, Flags: FieldFlags.Required).SetNullable(false);
         tblProductSupplier.AddString("SupplierCode", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true).SetTitleKey("Supplier Product Code");
         tblProductSupplier.AddInteger("LeadDays", Flags: FieldFlags.None).SetNullable(true);
-        tblProductSupplier.AddDecimal("LastCost", Decimals: 4, Flags: FieldFlags.None).SetNullable(true);
+        tblProductSupplier.AddDecimal("LastCost", Decimals: 4, Flags: FieldFlags.None).SetNullable(true)
+            .SetTitleKey("Last Cost per Base Unit");
         tblProductSupplier.AddBoolean("IsDefault", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("false");
         tblProductSupplier.AddBoolean("IsActive", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("true");
         tblProductSupplier.AddTextBlob("Notes", Flags: FieldFlags.None).SetNullable(true).SetLargeMemo();
@@ -400,18 +385,6 @@ from
         tblSupplier.AddString("Code", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyEdit).SetNullable(false);
         tblSupplier.AddString("Name", MaxLength: 96, Flags: FieldFlags.Required).SetNullable(false);
         tblSupplier.AddString("PostalCode", MaxLength: 16, Flags: FieldFlags.None).SetNullable(true).SetGroup("Address");
-        tblSupplier.AddString("IconName", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true).SetGroup("Appearance");
-        TableDef tblProductWarehouse = Table.AddDetail("ProductWarehouse", "Id", "ProductId");
-        tblProductWarehouse.KeyField = "Id";
-        tblProductWarehouse.AddId("Id").SetNullable(false);
-        tblProductWarehouse.AddString("ProductId", MaxLength: 40, Flags: FieldFlags.Required).SetNullable(false);
-        tblProductWarehouse.AddString("WarehouseId", MaxLength: 40, Flags: FieldFlags.Required).SetNullable(false).LookupSource = "Warehouse";
-        tblProductWarehouse.AddDecimal("MinStock", Decimals: 4, Flags: FieldFlags.None).SetNullable(true);
-        tblProductWarehouse.AddDecimal("MaxStock", Decimals: 4, Flags: FieldFlags.None).SetNullable(true);
-        tblProductWarehouse.AddDecimal("ReorderPoint", Decimals: 4, Flags: FieldFlags.None).SetNullable(true);
-        tblProductWarehouse.AddBoolean("IsDefault", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("false");
-        tblProductWarehouse.AddBoolean("IsActive", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("true");
-        tblProductWarehouse.AddTextBlob("Notes", Flags: FieldFlags.None).SetNullable(true).SetLargeMemo();
         TableDef tblBillOfMaterial = Table.AddDetail("BillOfMaterial", "Id", "ProductId");
         tblBillOfMaterial.KeyField = "Id";
         tblBillOfMaterial.AddId("Id").SetNullable(false);
@@ -434,7 +407,6 @@ from
         tblProduct.AddString("Code", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyEdit | FieldFlags.ReadOnlyUI).SetNullable(false);
         tblProduct.AddString("Name", MaxLength: 96, Flags: FieldFlags.Required).SetNullable(false);
         tblProduct.AddString("Barcode", MaxLength: 64, Flags: FieldFlags.None).SetNullable(true);
-        tblProduct.AddString("IconName", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true);
         TableDef tblProductImage = Table.AddDetail("ProductImage", "Id", "ProductId");
         tblProductImage.KeyField = "Id";
         tblProductImage.AddId("Id").SetNullable(false);
@@ -458,6 +430,17 @@ from
         tblProductAttribute.AddBoolean("IsSpec", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("true");
         tblProductAttribute.AddBoolean("IsFilter", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("false");
         tblProductAttribute.AddBoolean("IsActive", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("true");
+        TableDef tblProductWarehouse = Table.AddDetail("ProductWarehouse", "Id", "ProductId");
+        tblProductWarehouse.KeyField = "Id";
+        tblProductWarehouse.AddId("Id").SetNullable(false);
+        tblProductWarehouse.AddString("ProductId", MaxLength: 40, Flags: FieldFlags.Required).SetNullable(false);
+        tblProductWarehouse.AddString("WarehouseId", MaxLength: 40, Flags: FieldFlags.Required).SetNullable(false).LookupSource = "Warehouse";
+        tblProductWarehouse.AddDecimal("MinStock", Decimals: 4, Flags: FieldFlags.None).SetNullable(true);
+        tblProductWarehouse.AddDecimal("MaxStock", Decimals: 4, Flags: FieldFlags.None).SetNullable(true);
+        tblProductWarehouse.AddDecimal("ReorderPoint", Decimals: 4, Flags: FieldFlags.None).SetNullable(true);
+        tblProductWarehouse.AddBoolean("IsDefault", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("false");
+        tblProductWarehouse.AddBoolean("IsActive", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("true");
+        tblProductWarehouse.AddTextBlob("Notes", Flags: FieldFlags.None).SetNullable(true).SetLargeMemo();
     }
     /// <summary>
     /// Registers the TaxOffice module adapted from TinyERP.
@@ -535,9 +518,7 @@ from
 select
    PersonRoleType.Id,
    PersonRoleType.Code,
-   PersonRoleType.Name,
-   PersonRoleType.Color,
-   PersonRoleType.IconName
+   PersonRoleType.Name
 from
   PersonRoleType
 ";
@@ -552,19 +533,13 @@ from
         Table.AddId("Id").SetNullable(false);
         Table.AddString("Code", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyEdit).SetNullable(false);
         Table.AddString("Name", MaxLength: 96, Flags: FieldFlags.Required).SetNullable(false);
-        Table.AddString("Color", MaxLength: 32, Flags: FieldFlags.None).SetNullable(true);
-        Table.AddString("IconName", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true);
         Table.AddTextBlob("Remarks", Flags: FieldFlags.None).SetNullable(true);
         SelectDef SelectDef = Module.SelectList[0];
         SelectDef.AddFilter("Name", FieldName: "Name", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("Code", FieldName: "Code", FilterDataType: DataFieldType.String);
-        SelectDef.AddFilter("Color", FieldName: "Color", FilterDataType: DataFieldType.String);
-        SelectDef.AddFilter("IconName", FieldName: "IconName", FilterDataType: DataFieldType.String);
         SelectDef.ColumnTypes["Id"] = DataColumnType.Text;
         SelectDef.ColumnTypes["Code"] = DataColumnType.Text;
         SelectDef.ColumnTypes["Name"] = DataColumnType.Text;
-        SelectDef.ColumnTypes["Color"] = DataColumnType.Text;
-        SelectDef.ColumnTypes["IconName"] = DataColumnType.Text;
     }
     /// <summary>
     /// Registers the ContactType module adapted from TinyERP.
@@ -625,8 +600,6 @@ select
    Person.ContactPerson,
    Person.IsCompany,
    Person.IsActive,
-   Person.Color,
-   Person.IconName,
    COALESCE(TaxOffice.Code, '') as TaxOffice__Code,
    COALESCE(TaxOffice.Name, '') as TaxOffice__Name,
    COALESCE(TaxBusinessGroup.Code, '') as TaxBusinessGroup__Code,
@@ -676,22 +649,18 @@ from
         Table.AddTextBlob("Notes", Flags: FieldFlags.None).SetNullable(true).SetLargeMemo().SetGroup("Notes");
         Table.AddBoolean("IsCompany", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("true");
         Table.AddBoolean("IsActive", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("true");
-        Table.AddString("Color", MaxLength: 32, Flags: FieldFlags.None).SetNullable(true).SetGroup("Appearance");
-        Table.AddString("IconName", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true).SetGroup("Appearance");
         SelectDef SelectDef = Module.SelectList[0];
         SelectDef.AddFilter("Name", FieldName: "Name", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("AddressLine1", FieldName: "AddressLine1", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("AddressLine2", FieldName: "AddressLine2", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("City", FieldName: "City", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("Code", FieldName: "Code", FilterDataType: DataFieldType.String);
-        SelectDef.AddFilter("Color", FieldName: "Color", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("ContactPerson", FieldName: "ContactPerson", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("Country__Code", FieldName: "Country__Code", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("Country__Name", FieldName: "Country__Name", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("Currency__Code", FieldName: "Currency__Code", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("Currency__Name", FieldName: "Currency__Name", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("Email", FieldName: "Email", FilterDataType: DataFieldType.String);
-        SelectDef.AddFilter("IconName", FieldName: "IconName", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("IsActive", FieldName: "IsActive", FilterDataType: DataFieldType.Boolean);
         SelectDef.AddFilter("IsCompany", FieldName: "IsCompany", FilterDataType: DataFieldType.Boolean);
         SelectDef.AddFilter("Language__Code", FieldName: "Language__Code", FilterDataType: DataFieldType.String);
@@ -727,8 +696,6 @@ from
         SelectDef.ColumnTypes["ContactPerson"] = DataColumnType.Text;
         SelectDef.ColumnTypes["IsCompany"] = DataColumnType.Boolean;
         SelectDef.ColumnTypes["IsActive"] = DataColumnType.Boolean;
-        SelectDef.ColumnTypes["Color"] = DataColumnType.Text;
-        SelectDef.ColumnTypes["IconName"] = DataColumnType.Text;
         SelectDef.ColumnTypes["TaxOffice__Code"] = DataColumnType.Text;
         SelectDef.ColumnTypes["TaxOffice__Name"] = DataColumnType.Text;
         SelectDef.ColumnTypes["TaxBusinessGroup__Code"] = DataColumnType.Text;
@@ -745,18 +712,6 @@ from
         tblPersonRole.AddString("PersonId", MaxLength: 40, Flags: FieldFlags.Required).SetNullable(false);
         tblPersonRole.AddString("RoleTypeId", MaxLength: 40, Flags: FieldFlags.Required).SetNullable(false).LookupSource = "PersonRoleType";
         tblPersonRole.AddTextBlob("Remarks", Flags: FieldFlags.None).SetNullable(true);
-        TableDef tblPersonContact = Table.AddDetail("PersonContact", "Id", "PersonId");
-        tblPersonContact.KeyField = "Id";
-        tblPersonContact.AddId("Id").SetNullable(false);
-        tblPersonContact.AddString("PersonId", MaxLength: 40, Flags: FieldFlags.Required).SetNullable(false);
-        tblPersonContact.AddString("ContactTypeId", MaxLength: 40, Flags: FieldFlags.Required).SetNullable(false).LookupSource = "ContactType";
-        tblPersonContact.AddString("Name", MaxLength: 96, Flags: FieldFlags.Required).SetNullable(false);
-        tblPersonContact.AddString("JobTitle", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true);
-        tblPersonContact.AddString("Phone", MaxLength: 40, Flags: FieldFlags.None).SetNullable(true);
-        tblPersonContact.AddString("Mobile", MaxLength: 40, Flags: FieldFlags.None).SetNullable(true);
-        tblPersonContact.AddString("Email", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true);
-        tblPersonContact.AddBoolean("IsDefault", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("false");
-        tblPersonContact.AddTextBlob("Notes", Flags: FieldFlags.None).SetNullable(true).SetLargeMemo();
     }
     /// <summary>
     /// Registers the bank module adapted from TinyERP.
@@ -790,7 +745,7 @@ from
         SelectDef.ColumnTypes["Name"] = DataColumnType.Text;
     }
     /// <summary>
-    /// Extends the person module with addresses and bank accounts.
+    /// Extends the person module with addresses, contacts and bank accounts.
     /// </summary>
     static void RegisterPersonDetails()
     {
@@ -809,6 +764,18 @@ from
         tblPersonAddress.AddString("AddressLine2", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true);
         tblPersonAddress.AddBoolean("IsDefault", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("false");
         tblPersonAddress.AddTextBlob("Notes", Flags: FieldFlags.None).SetNullable(true).SetLargeMemo();
+        TableDef tblPersonContact = Table.AddDetail("PersonContact", "Id", "PersonId");
+        tblPersonContact.KeyField = "Id";
+        tblPersonContact.AddId("Id").SetNullable(false);
+        tblPersonContact.AddString("PersonId", MaxLength: 40, Flags: FieldFlags.Required).SetNullable(false);
+        tblPersonContact.AddString("ContactTypeId", MaxLength: 40, Flags: FieldFlags.Required).SetNullable(false).LookupSource = "ContactType";
+        tblPersonContact.AddString("Name", MaxLength: 96, Flags: FieldFlags.Required).SetNullable(false);
+        tblPersonContact.AddString("JobTitle", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true);
+        tblPersonContact.AddString("Phone", MaxLength: 40, Flags: FieldFlags.None).SetNullable(true);
+        tblPersonContact.AddString("Mobile", MaxLength: 40, Flags: FieldFlags.None).SetNullable(true);
+        tblPersonContact.AddString("Email", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true);
+        tblPersonContact.AddBoolean("IsDefault", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("false");
+        tblPersonContact.AddTextBlob("Notes", Flags: FieldFlags.None).SetNullable(true).SetLargeMemo();
         TableDef tblPersonBankAccount = Table.AddDetail("PersonBankAccount", "Id", "PersonId");
         tblPersonBankAccount.KeyField = "Id";
         tblPersonBankAccount.AddId("Id").SetNullable(false);
@@ -833,9 +800,7 @@ select
    ProductGroup.Code,
    ProductGroup.Name,
    ProductGroup.IsSystem,
-   ProductGroup.IsActive,
-   ProductGroup.Color,
-   ProductGroup.IconName
+   ProductGroup.IsActive
 from
   ProductGroup
 ";
@@ -852,14 +817,10 @@ from
         Table.AddString("Name", MaxLength: 96, Flags: FieldFlags.Required).SetNullable(false);
         Table.AddBoolean("IsSystem", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("false");
         Table.AddBoolean("IsActive", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("true");
-        Table.AddString("Color", MaxLength: 32, Flags: FieldFlags.None).SetNullable(true);
-        Table.AddString("IconName", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true);
         Table.AddTextBlob("Remarks", Flags: FieldFlags.None).SetNullable(true);
         SelectDef SelectDef = Module.SelectList[0];
         SelectDef.AddFilter("Name", FieldName: "Name", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("Code", FieldName: "Code", FilterDataType: DataFieldType.String);
-        SelectDef.AddFilter("Color", FieldName: "Color", FilterDataType: DataFieldType.String);
-        SelectDef.AddFilter("IconName", FieldName: "IconName", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("IsActive", FieldName: "IsActive", FilterDataType: DataFieldType.Boolean);
         SelectDef.AddFilter("IsSystem", FieldName: "IsSystem", FilterDataType: DataFieldType.Boolean);
         SelectDef.ColumnTypes["Id"] = DataColumnType.Text;
@@ -867,8 +828,6 @@ from
         SelectDef.ColumnTypes["Name"] = DataColumnType.Text;
         SelectDef.ColumnTypes["IsSystem"] = DataColumnType.Boolean;
         SelectDef.ColumnTypes["IsActive"] = DataColumnType.Boolean;
-        SelectDef.ColumnTypes["Color"] = DataColumnType.Text;
-        SelectDef.ColumnTypes["IconName"] = DataColumnType.Text;
     }
 
     /// <summary>
@@ -1031,8 +990,6 @@ select
    Warehouse.IsVirtual,
    Warehouse.AllowNegativeStock,
    Warehouse.AffectsAvailability,
-   Warehouse.Color,
-   Warehouse.IconName,
    COALESCE(Company.Code, '') as Company__Code,
    COALESCE(Company.Name, '') as Company__Name,
    COALESCE(Company.Title, '') as Company__Title,
@@ -1079,8 +1036,6 @@ from
         Table.AddBoolean("IsVirtual", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("false").SetGroup("Settings");
         Table.AddBoolean("AllowNegativeStock", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("false").SetGroup("Settings");
         Table.AddBoolean("AffectsAvailability", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("true").SetGroup("Settings");
-        Table.AddString("Color", MaxLength: 32, Flags: FieldFlags.None).SetNullable(true).SetGroup("Appearance");
-        Table.AddString("IconName", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true).SetGroup("Appearance");
         Table.AddTextBlob("Remarks", Flags: FieldFlags.None).SetNullable(true).SetLargeMemo().SetGroup("Notes");
         TableDef tblResponsiblePerson = Table.AddJoin("ResponsiblePersonId", "Person", "ResponsiblePerson", "Id");
         Table.Fields.Get("ResponsiblePersonId").Locator = "Employee";
@@ -1088,7 +1043,6 @@ from
         tblResponsiblePerson.AddString("Code", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyEdit).SetNullable(false);
         tblResponsiblePerson.AddString("Name", MaxLength: 96, Flags: FieldFlags.Required).SetNullable(false);
         tblResponsiblePerson.AddString("PostalCode", MaxLength: 16, Flags: FieldFlags.None).SetNullable(true).SetGroup("Address");
-        tblResponsiblePerson.AddString("IconName", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true).SetGroup("Appearance");
         SelectDef SelectDef = Module.SelectList[0];
         SelectDef.AddFilter("Name", FieldName: "Name", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("AddressLine1", FieldName: "AddressLine1", FilterDataType: DataFieldType.String);
@@ -1099,14 +1053,12 @@ from
         SelectDef.AddFilter("Branch__Name", FieldName: "Branch__Name", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("City", FieldName: "City", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("Code", FieldName: "Code", FilterDataType: DataFieldType.String);
-        SelectDef.AddFilter("Color", FieldName: "Color", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("Company__Code", FieldName: "Company__Code", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("Company__Name", FieldName: "Company__Name", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("Company__Title", FieldName: "Company__Title", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("Country__Code", FieldName: "Country__Code", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("Country__Name", FieldName: "Country__Name", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("Email", FieldName: "Email", FilterDataType: DataFieldType.String);
-        SelectDef.AddFilter("IconName", FieldName: "IconName", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("IsActive", FieldName: "IsActive", FilterDataType: DataFieldType.Boolean);
         SelectDef.AddFilter("IsVirtual", FieldName: "IsVirtual", FilterDataType: DataFieldType.Boolean);
         SelectDef.AddFilter("Phone", FieldName: "Phone", FilterDataType: DataFieldType.String);
@@ -1134,8 +1086,6 @@ from
         SelectDef.ColumnTypes["IsVirtual"] = DataColumnType.Boolean;
         SelectDef.ColumnTypes["AllowNegativeStock"] = DataColumnType.Boolean;
         SelectDef.ColumnTypes["AffectsAvailability"] = DataColumnType.Boolean;
-        SelectDef.ColumnTypes["Color"] = DataColumnType.Text;
-        SelectDef.ColumnTypes["IconName"] = DataColumnType.Text;
         SelectDef.ColumnTypes["Company__Code"] = DataColumnType.Text;
         SelectDef.ColumnTypes["Company__Name"] = DataColumnType.Text;
         SelectDef.ColumnTypes["Company__Title"] = DataColumnType.Text;
@@ -1286,8 +1236,6 @@ select
    CostCenter.StartDate,
    CostCenter.EndDate,
    CostCenter.IsActive,
-   CostCenter.Color,
-   CostCenter.IconName,
    COALESCE(ManagerPerson.Code, '') as ManagerPerson__Code,
    COALESCE(ManagerPerson.Name, '') as ManagerPerson__Name,
    COALESCE(ManagerPerson.Title, '') as ManagerPerson__Title
@@ -1311,8 +1259,6 @@ from
         Table.AddDate("StartDate", Flags: FieldFlags.None).SetNullable(true);
         Table.AddDate("EndDate", Flags: FieldFlags.None).SetNullable(true);
         Table.AddBoolean("IsActive", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("true");
-        Table.AddString("Color", MaxLength: 32, Flags: FieldFlags.None).SetNullable(true);
-        Table.AddString("IconName", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true);
         Table.AddTextBlob("Remarks", Flags: FieldFlags.None).SetNullable(true);
         TableDef tblManagerPerson = Table.AddJoin("ManagerPersonId", "Person", "ManagerPerson", "Id");
         Table.Fields.Get("ManagerPersonId").Locator = "Manager";
@@ -1320,13 +1266,10 @@ from
         tblManagerPerson.AddString("Code", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyEdit).SetNullable(false);
         tblManagerPerson.AddString("Name", MaxLength: 96, Flags: FieldFlags.Required).SetNullable(false);
         tblManagerPerson.AddString("PostalCode", MaxLength: 16, Flags: FieldFlags.None).SetNullable(true).SetGroup("Address");
-        tblManagerPerson.AddString("IconName", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true).SetGroup("Appearance");
         SelectDef SelectDef = Module.SelectList[0];
         SelectDef.AddFilter("Name", FieldName: "Name", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("Code", FieldName: "Code", FilterDataType: DataFieldType.String);
-        SelectDef.AddFilter("Color", FieldName: "Color", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("EndDate", FieldName: "EndDate", FilterDataType: DataFieldType.Date);
-        SelectDef.AddFilter("IconName", FieldName: "IconName", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("IsActive", FieldName: "IsActive", FilterDataType: DataFieldType.Boolean);
         SelectDef.AddFilter("ManagerPerson__Code", FieldName: "ManagerPerson__Code", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("ManagerPerson__Name", FieldName: "ManagerPerson__Name", FilterDataType: DataFieldType.String);
@@ -1340,8 +1283,6 @@ from
         SelectDef.ColumnTypes["StartDate"] = DataColumnType.Date;
         SelectDef.ColumnTypes["EndDate"] = DataColumnType.Date;
         SelectDef.ColumnTypes["IsActive"] = DataColumnType.Boolean;
-        SelectDef.ColumnTypes["Color"] = DataColumnType.Text;
-        SelectDef.ColumnTypes["IconName"] = DataColumnType.Text;
         SelectDef.ColumnTypes["ManagerPerson__Code"] = DataColumnType.Text;
         SelectDef.ColumnTypes["ManagerPerson__Name"] = DataColumnType.Text;
         SelectDef.ColumnTypes["ManagerPerson__Title"] = DataColumnType.Text;
@@ -1372,8 +1313,6 @@ select
    Project.CostCenterId,
    Project.ManagerPersonId,
    Project.IsActive,
-   Project.Color,
-   Project.IconName,
    COALESCE(Customer.Code, '') as Customer__Code,
    COALESCE(Customer.Name, '') as Customer__Name,
    COALESCE(Customer.Title, '') as Customer__Title,
@@ -1407,8 +1346,6 @@ from
         Table.AddString("CostCenterId", MaxLength: 40, Flags: FieldFlags.None).SetNullable(true);
         Table.AddString("ManagerPersonId", MaxLength: 40, Flags: FieldFlags.None).SetNullable(true);
         Table.AddBoolean("IsActive", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("true");
-        Table.AddString("Color", MaxLength: 32, Flags: FieldFlags.None).SetNullable(true);
-        Table.AddString("IconName", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true);
         Table.AddTextBlob("Remarks", Flags: FieldFlags.None).SetNullable(true);
         TableDef tblCustomer = Table.AddJoin("CustomerId", "Person", "Customer", "Id");
         Table.Fields.Get("CustomerId").Locator = "Customer";
@@ -1416,25 +1353,21 @@ from
         tblCustomer.AddString("Code", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyEdit).SetNullable(false);
         tblCustomer.AddString("Name", MaxLength: 96, Flags: FieldFlags.Required).SetNullable(false);
         tblCustomer.AddString("PostalCode", MaxLength: 16, Flags: FieldFlags.None).SetNullable(true).SetGroup("Address");
-        tblCustomer.AddString("IconName", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true).SetGroup("Appearance");
         TableDef tblManagerPerson = Table.AddJoin("ManagerPersonId", "Person", "ManagerPerson", "Id");
         Table.Fields.Get("ManagerPersonId").Locator = "Manager";
         tblManagerPerson.AddId("Id").SetNullable(false);
         tblManagerPerson.AddString("Code", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyEdit).SetNullable(false);
         tblManagerPerson.AddString("Name", MaxLength: 96, Flags: FieldFlags.Required).SetNullable(false);
         tblManagerPerson.AddString("PostalCode", MaxLength: 16, Flags: FieldFlags.None).SetNullable(true).SetGroup("Address");
-        tblManagerPerson.AddString("IconName", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true).SetGroup("Appearance");
         SelectDef SelectDef = Module.SelectList[0];
         SelectDef.AddFilter("Name", FieldName: "Name", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("Code", FieldName: "Code", FilterDataType: DataFieldType.String);
-        SelectDef.AddFilter("Color", FieldName: "Color", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("CostCenter__Code", FieldName: "CostCenter__Code", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("CostCenter__Name", FieldName: "CostCenter__Name", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("Customer__Code", FieldName: "Customer__Code", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("Customer__Name", FieldName: "Customer__Name", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("Customer__Title", FieldName: "Customer__Title", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("EndDate", FieldName: "EndDate", FilterDataType: DataFieldType.Date);
-        SelectDef.AddFilter("IconName", FieldName: "IconName", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("IsActive", FieldName: "IsActive", FilterDataType: DataFieldType.Boolean);
         SelectDef.AddFilter("ManagerPerson__Code", FieldName: "ManagerPerson__Code", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("ManagerPerson__Name", FieldName: "ManagerPerson__Name", FilterDataType: DataFieldType.String);
@@ -1452,8 +1385,6 @@ from
         SelectDef.ColumnTypes["CostCenterId"] = DataColumnType.Text;
         SelectDef.ColumnTypes["ManagerPersonId"] = DataColumnType.Text;
         SelectDef.ColumnTypes["IsActive"] = DataColumnType.Boolean;
-        SelectDef.ColumnTypes["Color"] = DataColumnType.Text;
-        SelectDef.ColumnTypes["IconName"] = DataColumnType.Text;
         SelectDef.ColumnTypes["Customer__Code"] = DataColumnType.Text;
         SelectDef.ColumnTypes["Customer__Name"] = DataColumnType.Text;
         SelectDef.ColumnTypes["Customer__Title"] = DataColumnType.Text;
@@ -1477,8 +1408,6 @@ select
    PriceListType.IsTaxIncluded,
    PriceListType.IsDefault,
    PriceListType.IsActive,
-   PriceListType.Color,
-   PriceListType.IconName,
    COALESCE(Currency.Code, '') as Currency__Code,
    COALESCE(Currency.Name, '') as Currency__Name
 from
@@ -1500,16 +1429,12 @@ from
         Table.AddBoolean("IsTaxIncluded", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("true");
         Table.AddBoolean("IsDefault", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("false");
         Table.AddBoolean("IsActive", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("true");
-        Table.AddString("Color", MaxLength: 32, Flags: FieldFlags.None).SetNullable(true);
-        Table.AddString("IconName", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true);
         Table.AddTextBlob("Remarks", Flags: FieldFlags.None).SetNullable(true);
         SelectDef SelectDef = Module.SelectList[0];
         SelectDef.AddFilter("Name", FieldName: "Name", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("Code", FieldName: "Code", FilterDataType: DataFieldType.String);
-        SelectDef.AddFilter("Color", FieldName: "Color", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("Currency__Code", FieldName: "Currency__Code", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("Currency__Name", FieldName: "Currency__Name", FilterDataType: DataFieldType.String);
-        SelectDef.AddFilter("IconName", FieldName: "IconName", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("IsActive", FieldName: "IsActive", FilterDataType: DataFieldType.Boolean);
         SelectDef.AddFilter("IsDefault", FieldName: "IsDefault", FilterDataType: DataFieldType.Boolean);
         SelectDef.AddFilter("IsTaxIncluded", FieldName: "IsTaxIncluded", FilterDataType: DataFieldType.Boolean);
@@ -1520,8 +1445,6 @@ from
         SelectDef.ColumnTypes["IsTaxIncluded"] = DataColumnType.Boolean;
         SelectDef.ColumnTypes["IsDefault"] = DataColumnType.Boolean;
         SelectDef.ColumnTypes["IsActive"] = DataColumnType.Boolean;
-        SelectDef.ColumnTypes["Color"] = DataColumnType.Text;
-        SelectDef.ColumnTypes["IconName"] = DataColumnType.Text;
         SelectDef.ColumnTypes["Currency__Code"] = DataColumnType.Text;
         SelectDef.ColumnTypes["Currency__Name"] = DataColumnType.Text;
     }

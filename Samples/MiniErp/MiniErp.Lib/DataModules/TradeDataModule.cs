@@ -12,7 +12,7 @@ public abstract partial class TradeDataModule : DocumentDataModule
     /// <summary>
     /// Stores the selected product's code and name on the draft line.
     /// </summary>
-    void SetProductSnapshot(DataRow Line)
+    void SetProductSnapshot(DataRow Line, bool ReplaceName = false)
     {
         DataRow Product = Store.SelectResults("select Code, Name, TaxProductGroupId from Product where Id = :Id and IsActive = 1",
             new SqlParams().Add("Id", Line["ProductId"]));
@@ -22,7 +22,10 @@ public abstract partial class TradeDataModule : DocumentDataModule
         }
 
         Line["ProductCode"] = Product["Code"];
-        Line["ProductName"] = Product["Name"];
+        if (ReplaceName || Line.IsNull("ProductName"))
+        {
+            Line["ProductName"] = Product["Name"];
+        }
         Line["TaxProductGroupId"] = Product["TaxProductGroupId"];
     }
     /// <summary>
@@ -186,8 +189,17 @@ public abstract partial class TradeDataModule : DocumentDataModule
         {
             if (LineChanged && Field == "ProductId")
             {
-                Args.Row["TaxProductGroupId"] = Store.SelectResult("select TaxProductGroupId from Product where Id = :Id", DBNull.Value,
-                    new SqlParams().Add("Id", Args.Row["ProductId"])) ?? DBNull.Value;
+                ApplyDefaultCommercialUnit(Args.Row);
+                if (Args.Row.IsNull("ProductId"))
+                {
+                    Args.Row["ProductCode"] = DBNull.Value;
+                    Args.Row["ProductName"] = DBNull.Value;
+                    Args.Row["TaxProductGroupId"] = DBNull.Value;
+                }
+                else
+                {
+                    SetProductSnapshot(Args.Row, ReplaceName: true);
+                }
             }
             RecalculateAmounts(Args.Row, Field);
         }
@@ -216,8 +228,9 @@ public abstract partial class TradeDataModule : DocumentDataModule
         base.NewRowAdded(Table, Args);
         if (State is DataMode.Insert or DataMode.Edit && Table.TableName == "TradeLine" && CurrentRow != null)
         {
-            if (!Args.Row.IsNull("ProductId"))
+            if (!Args.Row.IsNull("ProductId") && Args.Row.IsNull("SourceTradeLineId"))
             {
+                ApplyDefaultCommercialUnit(Args.Row);
                 Args.Row["TaxProductGroupId"] = Store.SelectResult("select TaxProductGroupId from Product where Id = :Id", DBNull.Value,
                     new SqlParams().Add("Id", Args.Row["ProductId"])) ?? DBNull.Value;
             }
@@ -280,8 +293,10 @@ public abstract partial class TradeDataModule : DocumentDataModule
                 continue;
             }
 
-            if (Line.RowState == DataRowState.Added ||
-                !Equals(Line["ProductId", DataRowVersion.Original], Line["ProductId"]))
+            // A transformed line already carries its source snapshot and may have been edited.
+            if (Line.IsNull("SourceTradeLineId") &&
+                (Line.RowState == DataRowState.Added ||
+                 !Equals(Line["ProductId", DataRowVersion.Original], Line["ProductId"])))
             {
                 SetProductSnapshot(Line);
             }

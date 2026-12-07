@@ -10,7 +10,16 @@ select
    DocumentType.Id,
    DocumentType.Code,
    DocumentType.Name,
-   DocumentType.TradeTypeId as TradeType,
+   DocumentType.TradeTypeId,
+   case
+      when DocumentType.TradeTypeId = 0 then 'None'
+      when DocumentType.TradeTypeId = 1 then 'Sales'
+      when DocumentType.TradeTypeId = 2 then 'Purchases'
+      when DocumentType.TradeTypeId = 3 then 'Warehouse'
+      when DocumentType.TradeTypeId = 4 then 'Financial'
+      when DocumentType.TradeTypeId = 5 then 'Accounting'
+      else ''
+   end as TradeType,
    DocumentType.NumberSeriesId,
    DocumentType.ModuleName,
    DocumentType.IsActive,
@@ -28,8 +37,6 @@ select
    DocumentType.PrintTemplate,
    DocumentType.ReportName,
    DocumentType.DisplayOrder,
-   DocumentType.Color,
-   DocumentType.IconName,
    NumberSeries.Code as NumberSeries__Code,
    NumberSeries.Name as NumberSeries__Name
 from
@@ -62,8 +69,6 @@ from
         tblTop.AddString("PrintTemplate", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true).SetGroup("Output");
         tblTop.AddString("ReportName", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true).SetGroup("Output");
         tblTop.AddInteger("DisplayOrder", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("0");
-        tblTop.AddString("Color", MaxLength: 32, Flags: FieldFlags.None).SetNullable(true).SetGroup("Appearance");
-        tblTop.AddString("IconName", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true).SetGroup("Appearance");
         tblTop.AddTextBlob("Remarks", Flags: FieldFlags.None).SetNullable(true).SetLargeMemo().SetGroup("Notes");
         SelectDef Select = Module.SelectList[0];
         Select.AddFilter("Name", FieldName: "Name", FilterDataType: DataFieldType.String);
@@ -74,10 +79,8 @@ from
         Select.AddFilter("AllowManualNumber", FieldName: "AllowManualNumber", FilterDataType: DataFieldType.Boolean);
         Select.AddFilter("AutoComplete", FieldName: "AutoComplete", FilterDataType: DataFieldType.Boolean);
         Select.AddFilter("Code", FieldName: "Code", FilterDataType: DataFieldType.String);
-        Select.AddFilter("Color", FieldName: "Color", FilterDataType: DataFieldType.String);
         Select.AddFilter("DisplayOrder", FieldName: "DisplayOrder", FilterDataType: DataFieldType.Integer);
         Select.AddFilter("FinancialDirection", FieldName: "FinancialDirection", FilterDataType: DataFieldType.Integer);
-        Select.AddFilter("IconName", FieldName: "IconName", FilterDataType: DataFieldType.String);
         Select.AddFilter("IsActive", FieldName: "IsActive", FilterDataType: DataFieldType.Boolean);
         Select.AddFilter("IsCancellation", FieldName: "IsCancellation", FilterDataType: DataFieldType.Boolean);
         Select.AddFilter("IsSystem", FieldName: "IsSystem", FilterDataType: DataFieldType.Boolean);
@@ -87,11 +90,12 @@ from
         Select.AddFilter("PrintTemplate", FieldName: "PrintTemplate", FilterDataType: DataFieldType.String);
         Select.AddFilter("ReportName", FieldName: "ReportName", FilterDataType: DataFieldType.String);
         Select.AddFilter("StockDirection", FieldName: "StockDirection", FilterDataType: DataFieldType.Integer);
-        Select.AddFilter("TradeType", FieldName: "TradeType", FilterDataType: DataFieldType.Integer);
+        Select.AddFilter("TradeType", FieldName: "TradeType", FilterDataType: DataFieldType.String);
         Select.ColumnTypes["Id"] = DataColumnType.Text;
         Select.ColumnTypes["Code"] = DataColumnType.Text;
         Select.ColumnTypes["Name"] = DataColumnType.Text;
-        Select.ColumnTypes["TradeType"] = DataColumnType.Integer;
+        Select.ColumnTypes["TradeTypeId"] = DataColumnType.Integer;
+        Select.ColumnTypes["TradeType"] = DataColumnType.Text;
         Select.ColumnTypes["NumberSeriesId"] = DataColumnType.Text;
         Select.ColumnTypes["ModuleName"] = DataColumnType.Text;
         Select.ColumnTypes["IsActive"] = DataColumnType.Boolean;
@@ -109,8 +113,6 @@ from
         Select.ColumnTypes["PrintTemplate"] = DataColumnType.Text;
         Select.ColumnTypes["ReportName"] = DataColumnType.Text;
         Select.ColumnTypes["DisplayOrder"] = DataColumnType.Integer;
-        Select.ColumnTypes["Color"] = DataColumnType.Text;
-        Select.ColumnTypes["IconName"] = DataColumnType.Text;
         Select.ColumnTypes["NumberSeries__Code"] = DataColumnType.Text;
         Select.ColumnTypes["NumberSeries__Name"] = DataColumnType.Text;
     }

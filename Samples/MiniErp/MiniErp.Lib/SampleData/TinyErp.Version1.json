@@ -211,10 +211,10 @@
     ["AED19E3D-FFE8-412B-BB65-1CA09DD020EE", "NET30", "30 Days", 30, 1, null],
     ["80570B4B-8E88-4BD2-8C75-F23231E16910", "NET60", "60 Days", 60, 1, null]
   ]},
-  {"Table": "ProductGroup", "Columns": ["Id", "Code", "Name", "IsSystem", "IsActive", "Color", "IconName", "Remarks"], "Rows": [
-    ["3C305C2E-340A-4024-A616-B9CCBCE23C75", "CONSUMER", "Consumer Products", 0, 1, "#2563EB", "Package", null],
-    ["0A37F3AB-BC34-4507-A38B-7994976981E6", "EXPORT", "Export Products", 0, 1, "#16A34A", "Globe", null],
-    ["327A781B-6611-434A-A670-609700B77E12", "SEASONAL", "Seasonal Products", 0, 1, "#F59E0B", "CalendarDays", null]
+  {"Table": "ProductGroup", "Columns": ["Id", "Code", "Name", "IsSystem", "IsActive", "Remarks"], "Rows": [
+    ["3C305C2E-340A-4024-A616-B9CCBCE23C75", "CONSUMER", "Consumer Products", 0, 1, null],
+    ["0A37F3AB-BC34-4507-A38B-7994976981E6", "EXPORT", "Export Products", 0, 1, null],
+    ["327A781B-6611-434A-A670-609700B77E12", "SEASONAL", "Seasonal Products", 0, 1, null]
   ]},
   {"Table": "FiscalYear", "Columns": ["Id", "Code", "Name", "StartDate", "EndDate", "IsActive", "IsClosed", "Remarks"], "DateColumns": ["StartDate", "EndDate"], "Rows": [
     ["F96FC4E1-532C-4B75-8E22-B96EC7C3AA2C", "FY2025", "Fiscal Year 2025", "2025-01-01 00:00:00", "2025-12-31 00:00:00", 1, 0, null],
@@ -678,18 +678,18 @@
     ["9B376D54-65F0-450E-87DB-FF623B7AF227", "912D2697-3A85-4D21-AEE6-DAB7EEBFC045", "WebFormRootElementNotFound", "WebForm root element not found"],
     ["7B2CEC97-7C97-4F56-886C-5AF9964F3629", "F396090D-69B4-4DC0-83D5-123F133EC097", "WebFormRootElementNotFound", "Το root element του WebForm δεν βρέθηκε"]
   ]},
-  {"Table": "PersonRoleType", "Columns": ["Id", "Code", "Name", "Color", "IconName", "Remarks"], "Rows": [
-    ["C8D0348D-0473-49DA-B176-1D80D6846F10", "CUS", "Customer", "#2563EB", "UserRound", null],
-    ["5814A094-A5B4-447D-9533-4ED2BD58C3DD", "SUP", "Supplier", "#16A34A", "Truck", null],
-    ["0CD8FF46-002D-4E7B-9C83-B367362A4E64", "CAR", "Carrier", "#F59E0B", "PackageCheck", null],
-    ["041B8636-BDEC-4923-B74C-4C1558EBD350", "EMP", "Employee", "#0EA5E9", "UserRoundCheck", null],
-    ["5CE357A1-3CCD-4D30-9459-E1264C170D21", "MGR", "Manager", "#7C3AED", "UserRoundCog", null]
+  {"Table": "PersonRoleType", "Columns": ["Id", "Code", "Name", "Remarks"], "Rows": [
+    ["C8D0348D-0473-49DA-B176-1D80D6846F10", "CUS", "Customer", null],
+    ["5814A094-A5B4-447D-9533-4ED2BD58C3DD", "SUP", "Supplier", null],
+    ["0CD8FF46-002D-4E7B-9C83-B367362A4E64", "CAR", "Carrier", null],
+    ["041B8636-BDEC-4923-B74C-4C1558EBD350", "EMP", "Employee", null],
+    ["5CE357A1-3CCD-4D30-9459-E1264C170D21", "MGR", "Manager", null]
   ]},
-  {"Table": "StockReason", "Columns": ["Id", "Code", "Name", "StockDirection", "AffectsCost", "RequiresRemarks", "IsSystem", "IsActive", "Color", "IconName", "Remarks"], "Rows": [
-    ["B888DB64-8E07-488E-9D04-758F6AD8BC3A", "ADJUST", "Inventory Adjustment", 0, 1, 1, 0, 1, "#2563EB", "SlidersHorizontal", null],
-    ["FEB6A924-72B9-4199-B842-8651798A2474", "DAMAGE", "Damaged Goods", -1, 1, 1, 0, 1, "#DC2626", "PackageX", null],
-    ["9C8AB79E-A795-4BD8-8B10-79137D4E83DE", "LOSS", "Stock Loss", -1, 1, 1, 0, 1, "#F59E0B", "PackageMinus", null],
-    ["784B42A0-9F02-476C-AD34-B69003C9BC98", "RETURN", "Customer Return", 1, 0, 0, 0, 1, "#16A34A", "Undo2", null]
+  {"Table": "StockReason", "Columns": ["Id", "Code", "Name", "StockDirection", "AffectsCost", "RequiresRemarks", "IsSystem", "IsActive", "Remarks"], "Rows": [
+    ["B888DB64-8E07-488E-9D04-758F6AD8BC3A", "ADJUST", "Inventory Adjustment", 0, 1, 1, 0, 1, null],
+    ["FEB6A924-72B9-4199-B842-8651798A2474", "DAMAGE", "Damaged Goods", -1, 1, 1, 0, 1, null],
+    ["9C8AB79E-A795-4BD8-8B10-79137D4E83DE", "LOSS", "Stock Loss", -1, 1, 1, 0, 1, null],
+    ["784B42A0-9F02-476C-AD34-B69003C9BC98", "RETURN", "Customer Return", 1, 0, 0, 0, 1, null]
   ]},
   {"Table": "ContactType", "Columns": ["Id", "Name", "IsActive"], "Rows": [
     ["ED58B33A-DB0F-4889-8AF0-46E144FC3BB3", "Sales", 1],
@@ -726,10 +726,10 @@
     ["378D8538-FEF2-4E4C-AD00-2F9F7C7B13FF", "Packaging", 40, 1],
     ["AF43A2CD-85DE-44E7-A27D-2FEEBAFD9F80", "eShop", 50, 1]
   ]},
-  {"Table": "PriceListType", "Columns": ["Id", "Code", "Name", "CurrencyId", "IsTaxIncluded", "IsDefault", "IsActive", "Color", "IconName", "Remarks"], "Rows": [
-    ["38BDAEE8-0EDF-45F6-8389-67B7FA33C443", "RETAIL", "Retail Prices", "EEB62E14-8E38-416B-A8A4-ABF891007A7F", 1, 1, 1, "#2563EB", "ShoppingCart", null],
-    ["649E9DB9-1F1F-482C-B82B-80F042EACDA1", "WHOLESALE", "Wholesale Prices", "EEB62E14-8E38-416B-A8A4-ABF891007A7F", 0, 0, 1, "#16A34A", "Package", null],
-    ["32073586-FDCC-428E-8912-B3AFAB6075C2", "EXPORT", "Export Prices", "A30C97E5-0C7F-4BBE-A259-0074C7B6CEF2", 0, 0, 1, "#9333EA", "Globe", null]
+  {"Table": "PriceListType", "Columns": ["Id", "Code", "Name", "CurrencyId", "IsTaxIncluded", "IsDefault", "IsActive", "Remarks"], "Rows": [
+    ["38BDAEE8-0EDF-45F6-8389-67B7FA33C443", "RETAIL", "Retail Prices", "EEB62E14-8E38-416B-A8A4-ABF891007A7F", 1, 1, 1, null],
+    ["649E9DB9-1F1F-482C-B82B-80F042EACDA1", "WHOLESALE", "Wholesale Prices", "EEB62E14-8E38-416B-A8A4-ABF891007A7F", 0, 0, 1, null],
+    ["32073586-FDCC-428E-8912-B3AFAB6075C2", "EXPORT", "Export Prices", "A30C97E5-0C7F-4BBE-A259-0074C7B6CEF2", 0, 0, 1, null]
   ]},
   {"Table": "FiscalPeriod", "Columns": ["Id", "YearId", "Code", "Name", "PeriodNo", "StartDate", "EndDate", "IsClosed", "Remarks"], "DateColumns": ["StartDate", "EndDate"], "Rows": [
     ["DDD3CF91-4DB1-4605-91F5-79CD7ABDD32C", "F96FC4E1-532C-4B75-8E22-B96EC7C3AA2C", "FY2025-01", "January 2025", 1, "2025-01-01 00:00:00", "2025-01-31 00:00:00", 0, null],
@@ -757,26 +757,26 @@
     ["6BE8CD71-CBEF-42BA-9DF7-7AFC2E3E287B", "0765CC05-C04C-43BC-8593-438EACE8525D", "FY2026-11", "November 2026", 11, "2026-11-01 00:00:00", "2026-11-30 00:00:00", 0, null],
     ["D160B1BD-3FA1-4D3C-AA7E-B0DA31F53D08", "0765CC05-C04C-43BC-8593-438EACE8525D", "FY2026-12", "December 2026", 12, "2026-12-01 00:00:00", "2026-12-31 00:00:00", 0, null]
   ]},
-  {"Table": "Person", "Columns": ["Id", "Code", "Name", "Title", "TaxNumber", "TaxOfficeId", "TaxBusinessGroupId", "CountryId", "CurrencyId", "LanguageId", "AddressLine1", "AddressLine2", "City", "PostalCode", "Phone", "Mobile", "Email", "Website", "ContactPerson", "Notes", "IsCompany", "IsActive", "Color", "IconName"], "Rows": [
-    ["DDB3342E-CA2C-4C15-92EC-B83B02515EEE", "CUST-ACME", "Acme Retail SA", "Retail Customer", "123456789", "7372C7B7-3913-41FB-8C4C-74436576B660", "04E63A80-D738-4A3B-87EE-CD4349F34013", "06E01D93-76E5-4961-8127-475DB633B2CC", "EEB62E14-8E38-416B-A8A4-ABF891007A7F", "F396090D-69B4-4DC0-83D5-123F133EC097", "10 Ermou Street", null, "Athens", "10563", "+30 210 1000001", null, "info@acmeretail.example", "https://acmeretail.example", "Maria Antoniou", null, 1, 1, "#2563EB", "Building2"],
-    ["29E23970-70E1-4F34-807D-CC6EC5007D12", "CUST-NORTH", "Northwind Traders Ltd", "Wholesale Customer", "987654321", "7372C7B7-3913-41FB-8C4C-74436576B660", "04E63A80-D738-4A3B-87EE-CD4349F34013", "06E01D93-76E5-4961-8127-475DB633B2CC", "EEB62E14-8E38-416B-A8A4-ABF891007A7F", "912D2697-3A85-4D21-AEE6-DAB7EEBFC045", "25 Kifisias Avenue", null, "Athens", "11523", "+30 210 1000002", null, "orders@northwind.example", "https://northwind.example", "Alex Morgan", null, 1, 1, "#16A34A", "Store"],
-    ["DC5DD69C-B353-4A31-BB49-29A3507C7D28", "CUST-NIKOS", "Nikos Demo Customer", "Consumer Customer", null, null, "9196FA69-DDE1-4078-9119-5C68FFC8A0E0", "06E01D93-76E5-4961-8127-475DB633B2CC", "EEB62E14-8E38-416B-A8A4-ABF891007A7F", "F396090D-69B4-4DC0-83D5-123F133EC097", "15 Patision Street", null, "Athens", "10434", null, "+30 694 2000001", "nikos.customer@example.com", null, null, null, 0, 1, "#0EA5E9", "UserRound"],
-    ["FDD38260-BE67-41F0-BBD0-3890862E0FF5", "CUST-LIBERTY", "Liberty Retail LLC", "Export Customer", "US-99887766", null, "04E63A80-D738-4A3B-87EE-CD4349F34013", "A8AC51D8-6404-47C8-921B-6D1E94A7BBFC", "A30C97E5-0C7F-4BBE-A259-0074C7B6CEF2", "912D2697-3A85-4D21-AEE6-DAB7EEBFC045", "100 Market Street", null, "San Francisco", "94105", "+1 415 555 0100", null, "orders@liberty-retail.example", "https://liberty-retail.example", "John Miller", null, 1, 1, "#DC2626", "Globe"],
-    ["340A013D-F0A0-4265-83B6-572F127C09BE", "SUP-HELIOS", "Helios Supplies OE", "Supplier", "456789123", "7372C7B7-3913-41FB-8C4C-74436576B660", "04E63A80-D738-4A3B-87EE-CD4349F34013", "06E01D93-76E5-4961-8127-475DB633B2CC", "EEB62E14-8E38-416B-A8A4-ABF891007A7F", "F396090D-69B4-4DC0-83D5-123F133EC097", "8 Piraeus Street", null, "Piraeus", "18531", "+30 210 1000003", null, "sales@helios.example", "https://helios.example", "Nikos Papadopoulos", null, 1, 1, "#F59E0B", "Truck"],
-    ["58B07AF0-9B67-4B56-82CE-8623E86DE6E8", "SUP-BERLIN", "Berlin Components GmbH", "International Supplier", "DE123456789", null, "04E63A80-D738-4A3B-87EE-CD4349F34013", "978A18B3-17B7-4957-AA5E-BCA76917B939", "EEB62E14-8E38-416B-A8A4-ABF891007A7F", "912D2697-3A85-4D21-AEE6-DAB7EEBFC045", "42 Alexanderplatz", null, "Berlin", "10178", "+49 30 1000004", null, "info@berlincomponents.example", "https://berlincomponents.example", "Hans Becker", null, 1, 1, "#9333EA", "Factory"],
-    ["4DD1F3DB-C055-4A09-A9AD-3740CF497E6A", "EMP-ELENA", "Elena Papadopoulou", "Sales Manager", null, null, null, "06E01D93-76E5-4961-8127-475DB633B2CC", "EEB62E14-8E38-416B-A8A4-ABF891007A7F", "F396090D-69B4-4DC0-83D5-123F133EC097", null, null, "Athens", null, null, "+30 694 1000001", "elena.papadopoulou@company.example", null, null, null, 0, 1, "#0EA5E9", "UserRound"],
-    ["F55D6DF0-495B-48E7-9333-4E35A7931BEA", "EMP-DIMITRIS", "Dimitris Nikolaou", "Warehouse Manager", null, null, null, "06E01D93-76E5-4961-8127-475DB633B2CC", "EEB62E14-8E38-416B-A8A4-ABF891007A7F", "F396090D-69B4-4DC0-83D5-123F133EC097", null, null, "Piraeus", null, null, "+30 694 1000002", "dimitris.nikolaou@company.example", null, null, null, 0, 1, "#7C3AED", "UserRound"],
-    ["390C610B-25D3-4ECE-9DBA-842E222E6BE1", "EMP-SOFIA", "Sofia Georgiou", "Accountant", null, null, null, "06E01D93-76E5-4961-8127-475DB633B2CC", "EEB62E14-8E38-416B-A8A4-ABF891007A7F", "F396090D-69B4-4DC0-83D5-123F133EC097", null, null, "Athens", null, null, "+30 694 1000003", "sofia.georgiou@company.example", null, null, null, 0, 1, "#16A34A", "UserRound"],
-    ["222C00AC-67A9-4A06-A4D5-7BD96AA9DE96", "EMP-ANDREAS", "Andreas Ioannou", "Sales Representative", null, null, null, "06E01D93-76E5-4961-8127-475DB633B2CC", "EEB62E14-8E38-416B-A8A4-ABF891007A7F", "F396090D-69B4-4DC0-83D5-123F133EC097", null, null, "Athens", null, null, "+30 694 1000004", "andreas.ioannou@company.example", null, null, null, 0, 1, "#F59E0B", "UserRound"],
-    ["2ABB4CB1-DC34-4E30-95F0-689DDC3964BB", "EMP-KATERINA", "Katerina Markou", "Support Specialist", null, null, null, "06E01D93-76E5-4961-8127-475DB633B2CC", "EEB62E14-8E38-416B-A8A4-ABF891007A7F", "F396090D-69B4-4DC0-83D5-123F133EC097", null, null, "Athens", null, null, "+30 694 1000005", "katerina.markou@company.example", null, null, null, 0, 1, "#DC2626", "UserRound"]
+  {"Table": "Person", "Columns": ["Id", "Code", "Name", "Title", "TaxNumber", "TaxOfficeId", "TaxBusinessGroupId", "CountryId", "CurrencyId", "LanguageId", "AddressLine1", "AddressLine2", "City", "PostalCode", "Phone", "Mobile", "Email", "Website", "ContactPerson", "Notes", "IsCompany", "IsActive"], "Rows": [
+    ["DDB3342E-CA2C-4C15-92EC-B83B02515EEE", "CUST-ACME", "Acme Retail SA", "Retail Customer", "123456789", "7372C7B7-3913-41FB-8C4C-74436576B660", "04E63A80-D738-4A3B-87EE-CD4349F34013", "06E01D93-76E5-4961-8127-475DB633B2CC", "EEB62E14-8E38-416B-A8A4-ABF891007A7F", "F396090D-69B4-4DC0-83D5-123F133EC097", "10 Ermou Street", null, "Athens", "10563", "+30 210 1000001", null, "info@acmeretail.example", "https://acmeretail.example", "Maria Antoniou", null, 1, 1],
+    ["29E23970-70E1-4F34-807D-CC6EC5007D12", "CUST-NORTH", "Northwind Traders Ltd", "Wholesale Customer", "987654321", "7372C7B7-3913-41FB-8C4C-74436576B660", "04E63A80-D738-4A3B-87EE-CD4349F34013", "06E01D93-76E5-4961-8127-475DB633B2CC", "EEB62E14-8E38-416B-A8A4-ABF891007A7F", "912D2697-3A85-4D21-AEE6-DAB7EEBFC045", "25 Kifisias Avenue", null, "Athens", "11523", "+30 210 1000002", null, "orders@northwind.example", "https://northwind.example", "Alex Morgan", null, 1, 1],
+    ["DC5DD69C-B353-4A31-BB49-29A3507C7D28", "CUST-NIKOS", "Nikos Demo Customer", "Consumer Customer", null, null, "9196FA69-DDE1-4078-9119-5C68FFC8A0E0", "06E01D93-76E5-4961-8127-475DB633B2CC", "EEB62E14-8E38-416B-A8A4-ABF891007A7F", "F396090D-69B4-4DC0-83D5-123F133EC097", "15 Patision Street", null, "Athens", "10434", null, "+30 694 2000001", "nikos.customer@example.com", null, null, null, 0, 1],
+    ["FDD38260-BE67-41F0-BBD0-3890862E0FF5", "CUST-LIBERTY", "Liberty Retail LLC", "Export Customer", "US-99887766", null, "04E63A80-D738-4A3B-87EE-CD4349F34013", "A8AC51D8-6404-47C8-921B-6D1E94A7BBFC", "A30C97E5-0C7F-4BBE-A259-0074C7B6CEF2", "912D2697-3A85-4D21-AEE6-DAB7EEBFC045", "100 Market Street", null, "San Francisco", "94105", "+1 415 555 0100", null, "orders@liberty-retail.example", "https://liberty-retail.example", "John Miller", null, 1, 1],
+    ["340A013D-F0A0-4265-83B6-572F127C09BE", "SUP-HELIOS", "Helios Supplies OE", "Supplier", "456789123", "7372C7B7-3913-41FB-8C4C-74436576B660", "04E63A80-D738-4A3B-87EE-CD4349F34013", "06E01D93-76E5-4961-8127-475DB633B2CC", "EEB62E14-8E38-416B-A8A4-ABF891007A7F", "F396090D-69B4-4DC0-83D5-123F133EC097", "8 Piraeus Street", null, "Piraeus", "18531", "+30 210 1000003", null, "sales@helios.example", "https://helios.example", "Nikos Papadopoulos", null, 1, 1],
+    ["58B07AF0-9B67-4B56-82CE-8623E86DE6E8", "SUP-BERLIN", "Berlin Components GmbH", "International Supplier", "DE123456789", null, "04E63A80-D738-4A3B-87EE-CD4349F34013", "978A18B3-17B7-4957-AA5E-BCA76917B939", "EEB62E14-8E38-416B-A8A4-ABF891007A7F", "912D2697-3A85-4D21-AEE6-DAB7EEBFC045", "42 Alexanderplatz", null, "Berlin", "10178", "+49 30 1000004", null, "info@berlincomponents.example", "https://berlincomponents.example", "Hans Becker", null, 1, 1],
+    ["4DD1F3DB-C055-4A09-A9AD-3740CF497E6A", "EMP-ELENA", "Elena Papadopoulou", "Sales Manager", null, null, null, "06E01D93-76E5-4961-8127-475DB633B2CC", "EEB62E14-8E38-416B-A8A4-ABF891007A7F", "F396090D-69B4-4DC0-83D5-123F133EC097", null, null, "Athens", null, null, "+30 694 1000001", "elena.papadopoulou@company.example", null, null, null, 0, 1],
+    ["F55D6DF0-495B-48E7-9333-4E35A7931BEA", "EMP-DIMITRIS", "Dimitris Nikolaou", "Warehouse Manager", null, null, null, "06E01D93-76E5-4961-8127-475DB633B2CC", "EEB62E14-8E38-416B-A8A4-ABF891007A7F", "F396090D-69B4-4DC0-83D5-123F133EC097", null, null, "Piraeus", null, null, "+30 694 1000002", "dimitris.nikolaou@company.example", null, null, null, 0, 1],
+    ["390C610B-25D3-4ECE-9DBA-842E222E6BE1", "EMP-SOFIA", "Sofia Georgiou", "Accountant", null, null, null, "06E01D93-76E5-4961-8127-475DB633B2CC", "EEB62E14-8E38-416B-A8A4-ABF891007A7F", "F396090D-69B4-4DC0-83D5-123F133EC097", null, null, "Athens", null, null, "+30 694 1000003", "sofia.georgiou@company.example", null, null, null, 0, 1],
+    ["222C00AC-67A9-4A06-A4D5-7BD96AA9DE96", "EMP-ANDREAS", "Andreas Ioannou", "Sales Representative", null, null, null, "06E01D93-76E5-4961-8127-475DB633B2CC", "EEB62E14-8E38-416B-A8A4-ABF891007A7F", "F396090D-69B4-4DC0-83D5-123F133EC097", null, null, "Athens", null, null, "+30 694 1000004", "andreas.ioannou@company.example", null, null, null, 0, 1],
+    ["2ABB4CB1-DC34-4E30-95F0-689DDC3964BB", "EMP-KATERINA", "Katerina Markou", "Support Specialist", null, null, null, "06E01D93-76E5-4961-8127-475DB633B2CC", "EEB62E14-8E38-416B-A8A4-ABF891007A7F", "F396090D-69B4-4DC0-83D5-123F133EC097", null, null, "Athens", null, null, "+30 694 1000005", "katerina.markou@company.example", null, null, null, 0, 1]
   ]},
-  {"Table": "Category", "Columns": ["Id", "ParentId", "Code", "Name", "LevelNo", "SortNo", "TaxProductGroupId", "RevenueAccount", "ExpenseAccount", "IsSystem", "IsActive", "Color", "IconName", "Remarks"], "Rows": [
-    ["3068A881-B826-49FF-90C2-B4F5883BDBC9", null, "ELEC", "Electronics", 0, 10, "96DFE4C9-9667-412B-9FD4-7759675DBBF8", "70-1000", "20-1000", 0, 1, "#2563EB", "MonitorSmartphone", null],
-    ["9272F1A9-1A9E-4C2B-B44C-1CCD73E2654C", "3068A881-B826-49FF-90C2-B4F5883BDBC9", "ELEC-LAP", "Laptops", 1, 10, "96DFE4C9-9667-412B-9FD4-7759675DBBF8", "70-1100", "20-1100", 0, 1, "#3B82F6", "Laptop", null],
-    ["ED2AAD39-05C8-4A45-BF8A-E409D7B67448", "3068A881-B826-49FF-90C2-B4F5883BDBC9", "ELEC-MON", "Monitors", 1, 20, "96DFE4C9-9667-412B-9FD4-7759675DBBF8", "70-1200", "20-1200", 0, 1, "#0EA5E9", "Monitor", null],
-    ["0831AE21-9DFA-46E8-B1FA-0CFC018FC9FD", null, "FOOD", "Food", 0, 20, "3EFAA9EB-2830-4B95-B539-0FD24A9EFE60", "70-2000", "20-2000", 0, 1, "#16A34A", "ShoppingBasket", null],
-    ["8A857268-0521-40BC-BB48-D28C535E96DE", "0831AE21-9DFA-46E8-B1FA-0CFC018FC9FD", "FOOD-COF", "Coffee", 1, 10, "3EFAA9EB-2830-4B95-B539-0FD24A9EFE60", "70-2100", "20-2100", 0, 1, "#92400E", "Coffee", null],
-    ["7BF92A24-F8DD-4929-A41E-23AD6B9A5884", "0831AE21-9DFA-46E8-B1FA-0CFC018FC9FD", "FOOD-DRK", "Drinks", 1, 20, "3EFAA9EB-2830-4B95-B539-0FD24A9EFE60", "70-2200", "20-2200", 0, 1, "#06B6D4", "CupSoda", null]
+  {"Table": "Category", "Columns": ["Id", "ParentId", "Code", "Name", "LevelNo", "SortNo", "TaxProductGroupId", "RevenueAccount", "ExpenseAccount", "IsSystem", "IsActive", "Remarks"], "Rows": [
+    ["3068A881-B826-49FF-90C2-B4F5883BDBC9", null, "ELEC", "Electronics", 0, 10, "96DFE4C9-9667-412B-9FD4-7759675DBBF8", "70-1000", "20-1000", 0, 1, null],
+    ["9272F1A9-1A9E-4C2B-B44C-1CCD73E2654C", "3068A881-B826-49FF-90C2-B4F5883BDBC9", "ELEC-LAP", "Laptops", 1, 10, "96DFE4C9-9667-412B-9FD4-7759675DBBF8", "70-1100", "20-1100", 0, 1, null],
+    ["ED2AAD39-05C8-4A45-BF8A-E409D7B67448", "3068A881-B826-49FF-90C2-B4F5883BDBC9", "ELEC-MON", "Monitors", 1, 20, "96DFE4C9-9667-412B-9FD4-7759675DBBF8", "70-1200", "20-1200", 0, 1, null],
+    ["0831AE21-9DFA-46E8-B1FA-0CFC018FC9FD", null, "FOOD", "Food", 0, 20, "3EFAA9EB-2830-4B95-B539-0FD24A9EFE60", "70-2000", "20-2000", 0, 1, null],
+    ["8A857268-0521-40BC-BB48-D28C535E96DE", "0831AE21-9DFA-46E8-B1FA-0CFC018FC9FD", "FOOD-COF", "Coffee", 1, 10, "3EFAA9EB-2830-4B95-B539-0FD24A9EFE60", "70-2100", "20-2100", 0, 1, null],
+    ["7BF92A24-F8DD-4929-A41E-23AD6B9A5884", "0831AE21-9DFA-46E8-B1FA-0CFC018FC9FD", "FOOD-DRK", "Drinks", 1, 20, "3EFAA9EB-2830-4B95-B539-0FD24A9EFE60", "70-2200", "20-2200", 0, 1, null]
   ]},
   {"Table": "FixedAsset", "Columns": ["Id", "Code", "Name", "AssetCategoryId", "AssetLocationId", "AssetDepreciationMethodId", "PurchaseDate", "PurchaseValue", "UsefulLifeMonths", "DepreciationRate", "SerialNumber", "Manufacturer", "Model", "IsActive", "Notes"], "DateColumns": ["PurchaseDate"], "Rows": [
     ["29A673EC-5E02-47CC-B61E-89611619C853", "AS2T-000001", "Office Laptop", "DF1533AD-AEDF-4281-8D2C-7434DB3B5E3E", "25FD5D2D-8F4F-42B1-B969-402D14E392EE", "75431861-BB08-4C83-85BD-A2037B18CF57", "2026-04-06 00:00:00", 1250, 36, 33.33, "LAP-2025-001", "Apex", "Book Pro 14", 1, null],
@@ -814,22 +814,22 @@
     ["D4580D7C-1C4C-45A5-9D45-68B85EF6F863", "222C00AC-67A9-4A06-A4D5-7BD96AA9DE96", "041B8636-BDEC-4923-B74C-4C1558EBD350", null],
     ["DABC8721-3A73-41D5-99C7-9BE38FF6A658", "2ABB4CB1-DC34-4E30-95F0-689DDC3964BB", "041B8636-BDEC-4923-B74C-4C1558EBD350", null]
   ]},
-  {"Table": "CostCenter", "Columns": ["Id", "Code", "Name", "ParentCostCenterId", "ManagerPersonId", "StartDate", "EndDate", "IsActive", "Color", "IconName", "Remarks"], "DateColumns": ["StartDate", "EndDate"], "Rows": [
-    ["240A56B1-9362-474F-87E8-DBE445FA541D", "ADM", "Administration", null, null, "2026-12-06 00:00:00", null, 1, "#64748B", "BriefcaseBusiness", null],
-    ["1EDD9674-EBF9-47C8-9994-30DD9446D7E9", "SALES", "Sales Department", "240A56B1-9362-474F-87E8-DBE445FA541D", "4DD1F3DB-C055-4A09-A9AD-3740CF497E6A", "2026-12-06 00:00:00", null, 1, "#2563EB", "ChartNoAxesCombined", null],
-    ["674AF6A5-31A4-4771-AFB4-464901CF8101", "PURCHASES", "Purchasing Department", "240A56B1-9362-474F-87E8-DBE445FA541D", "F55D6DF0-495B-48E7-9333-4E35A7931BEA", "2026-12-06 00:00:00", null, 1, "#7C3AED", "ShoppingBag", null],
-    ["5A09FA04-DBD5-4783-BD0A-767614B09306", "PROD", "Production", "240A56B1-9362-474F-87E8-DBE445FA541D", null, "2026-12-06 00:00:00", null, 1, "#16A34A", "Factory", null],
-    ["3E1207E4-A9DD-49C2-A17E-8FBADEE263C3", "SUPPORT", "Technical Support", "240A56B1-9362-474F-87E8-DBE445FA541D", "2ABB4CB1-DC34-4E30-95F0-689DDC3964BB", "2026-12-06 00:00:00", null, 1, "#F59E0B", "Headset", null]
+  {"Table": "CostCenter", "Columns": ["Id", "Code", "Name", "ParentCostCenterId", "ManagerPersonId", "StartDate", "EndDate", "IsActive", "Remarks"], "DateColumns": ["StartDate", "EndDate"], "Rows": [
+    ["240A56B1-9362-474F-87E8-DBE445FA541D", "ADM", "Administration", null, null, "2026-12-06 00:00:00", null, 1, null],
+    ["1EDD9674-EBF9-47C8-9994-30DD9446D7E9", "SALES", "Sales Department", "240A56B1-9362-474F-87E8-DBE445FA541D", "4DD1F3DB-C055-4A09-A9AD-3740CF497E6A", "2026-12-06 00:00:00", null, 1, null],
+    ["674AF6A5-31A4-4771-AFB4-464901CF8101", "PURCHASES", "Purchasing Department", "240A56B1-9362-474F-87E8-DBE445FA541D", "F55D6DF0-495B-48E7-9333-4E35A7931BEA", "2026-12-06 00:00:00", null, 1, null],
+    ["5A09FA04-DBD5-4783-BD0A-767614B09306", "PROD", "Production", "240A56B1-9362-474F-87E8-DBE445FA541D", null, "2026-12-06 00:00:00", null, 1, null],
+    ["3E1207E4-A9DD-49C2-A17E-8FBADEE263C3", "SUPPORT", "Technical Support", "240A56B1-9362-474F-87E8-DBE445FA541D", "2ABB4CB1-DC34-4E30-95F0-689DDC3964BB", "2026-12-06 00:00:00", null, 1, null]
   ]},
-  {"Table": "Product", "Columns": ["Id", "Code", "Name", "ProductTypeId", "CategoryId", "TaxProductGroupId", "PrimaryUnitOfMeasureId", "Barcode", "Weight", "Volume", "IsActive", "Color", "IconName", "Remarks"], "Rows": [
-    ["20DF2FDA-3A03-4739-9A59-12377D18C184", "000001", "Coffee Machine", 1, "7BF92A24-F8DD-4929-A41E-23AD6B9A5884", "96DFE4C9-9667-412B-9FD4-7759675DBBF8", "092604AC-9442-4703-899B-1402434A8362", "5200000000011", 6.5, 0.045, 1, "#2563EB", "Coffee", null],
-    ["5E6CF23D-D7B3-45A8-9729-267929F24D91", "000002", "Espresso Beans", 1, "8A857268-0521-40BC-BB48-D28C535E96DE", "3EFAA9EB-2830-4B95-B539-0FD24A9EFE60", "5ADFFC0B-88AF-4807-822F-D0283FA4660B", "5200000000028", 1.0, 0.004, 1, "#92400E", "Bean", null],
-    ["67F776A3-8C1C-4D79-AF54-62D87E01E958", "000003", "Laptop Computer 14", 1, "9272F1A9-1A9E-4C2B-B44C-1CCD73E2654C", "96DFE4C9-9667-412B-9FD4-7759675DBBF8", "092604AC-9442-4703-899B-1402434A8362", "5200000000035", 1.45, 0.008, 1, "#3B82F6", "Laptop", null],
-    ["A170EBCA-E032-4EE5-803D-FDB1D6655F0C", "000004", "Monitor 27 Inch", 1, "ED2AAD39-05C8-4A45-BF8A-E409D7B67448", "96DFE4C9-9667-412B-9FD4-7759675DBBF8", "092604AC-9442-4703-899B-1402434A8362", "5200000000042", 5.2, 0.055, 1, "#0EA5E9", "Monitor", null],
-    ["D04F64DC-EA4C-4B8B-A4F0-95D3499B76BB", "000005", "Wireless Keyboard", 1, "ED2AAD39-05C8-4A45-BF8A-E409D7B67448", "96DFE4C9-9667-412B-9FD4-7759675DBBF8", "092604AC-9442-4703-899B-1402434A8362", "5200000000059", 0.65, 0.006, 1, "#64748B", "Keyboard", null],
-    ["590CFA99-4123-4B4A-87AA-DED84E23A824", "000006", "Coffee Capsules", 1, "8A857268-0521-40BC-BB48-D28C535E96DE", "3EFAA9EB-2830-4B95-B539-0FD24A9EFE60", "95B3D51A-8E96-4703-B69E-796E6D98E9BA", "5200000000066", 0.12, 0.002, 1, "#A16207", "Package", null],
-    ["96271E6C-FEA3-4407-9FC3-1C782CC5A74C", "000007", "Mineral Water", 1, "7BF92A24-F8DD-4929-A41E-23AD6B9A5884", "3EFAA9EB-2830-4B95-B539-0FD24A9EFE60", "26AEFDBD-5CDC-48AB-9B1C-DB79B12FE958", "5200000000073", 1.0, 0.001, 1, "#06B6D4", "Bottle", null],
-    ["D9C6DBEB-0315-4F47-B3AB-699E4BE6C55F", "000008", "Orange Juice", 1, "7BF92A24-F8DD-4929-A41E-23AD6B9A5884", "3EFAA9EB-2830-4B95-B539-0FD24A9EFE60", "26AEFDBD-5CDC-48AB-9B1C-DB79B12FE958", "5200000000080", 1.05, 0.001, 1, "#F97316", "CupSoda", null]
+  {"Table": "Product", "Columns": ["Id", "Code", "Name", "ProductTypeId", "CategoryId", "TaxProductGroupId", "PrimaryUnitOfMeasureId", "Barcode", "Weight", "Volume", "IsActive", "Remarks", "SalesUnitOfMeasureId", "PurchaseUnitOfMeasureId"], "Rows": [
+    ["20DF2FDA-3A03-4739-9A59-12377D18C184", "000001", "Coffee Machine", 1, "7BF92A24-F8DD-4929-A41E-23AD6B9A5884", "96DFE4C9-9667-412B-9FD4-7759675DBBF8", "092604AC-9442-4703-899B-1402434A8362", "5200000000011", 6.5, 0.045, 1, null, "092604AC-9442-4703-899B-1402434A8362", "092604AC-9442-4703-899B-1402434A8362"],
+    ["5E6CF23D-D7B3-45A8-9729-267929F24D91", "000002", "Espresso Beans", 1, "8A857268-0521-40BC-BB48-D28C535E96DE", "3EFAA9EB-2830-4B95-B539-0FD24A9EFE60", "5ADFFC0B-88AF-4807-822F-D0283FA4660B", "5200000000028", 1.0, 0.004, 1, null, "5ADFFC0B-88AF-4807-822F-D0283FA4660B", "5ADFFC0B-88AF-4807-822F-D0283FA4660B"],
+    ["67F776A3-8C1C-4D79-AF54-62D87E01E958", "000003", "Laptop Computer 14", 1, "9272F1A9-1A9E-4C2B-B44C-1CCD73E2654C", "96DFE4C9-9667-412B-9FD4-7759675DBBF8", "092604AC-9442-4703-899B-1402434A8362", "5200000000035", 1.45, 0.008, 1, null, "092604AC-9442-4703-899B-1402434A8362", "092604AC-9442-4703-899B-1402434A8362"],
+    ["A170EBCA-E032-4EE5-803D-FDB1D6655F0C", "000004", "Monitor 27 Inch", 1, "ED2AAD39-05C8-4A45-BF8A-E409D7B67448", "96DFE4C9-9667-412B-9FD4-7759675DBBF8", "092604AC-9442-4703-899B-1402434A8362", "5200000000042", 5.2, 0.055, 1, null, "092604AC-9442-4703-899B-1402434A8362", "092604AC-9442-4703-899B-1402434A8362"],
+    ["D04F64DC-EA4C-4B8B-A4F0-95D3499B76BB", "000005", "Wireless Keyboard", 1, "ED2AAD39-05C8-4A45-BF8A-E409D7B67448", "96DFE4C9-9667-412B-9FD4-7759675DBBF8", "092604AC-9442-4703-899B-1402434A8362", "5200000000059", 0.65, 0.006, 1, null, "092604AC-9442-4703-899B-1402434A8362", "092604AC-9442-4703-899B-1402434A8362"],
+    ["590CFA99-4123-4B4A-87AA-DED84E23A824", "000006", "Coffee Capsules", 1, "8A857268-0521-40BC-BB48-D28C535E96DE", "3EFAA9EB-2830-4B95-B539-0FD24A9EFE60", "95B3D51A-8E96-4703-B69E-796E6D98E9BA", "5200000000066", 0.12, 0.002, 1, null, "95B3D51A-8E96-4703-B69E-796E6D98E9BA", "95B3D51A-8E96-4703-B69E-796E6D98E9BA"],
+    ["96271E6C-FEA3-4407-9FC3-1C782CC5A74C", "000007", "Mineral Water", 1, "7BF92A24-F8DD-4929-A41E-23AD6B9A5884", "3EFAA9EB-2830-4B95-B539-0FD24A9EFE60", "26AEFDBD-5CDC-48AB-9B1C-DB79B12FE958", "5200000000073", 1.0, 0.001, 1, null, "26AEFDBD-5CDC-48AB-9B1C-DB79B12FE958", "26AEFDBD-5CDC-48AB-9B1C-DB79B12FE958"],
+    ["D9C6DBEB-0315-4F47-B3AB-699E4BE6C55F", "000008", "Orange Juice", 1, "7BF92A24-F8DD-4929-A41E-23AD6B9A5884", "3EFAA9EB-2830-4B95-B539-0FD24A9EFE60", "26AEFDBD-5CDC-48AB-9B1C-DB79B12FE958", "5200000000080", 1.05, 0.001, 1, null, "26AEFDBD-5CDC-48AB-9B1C-DB79B12FE958", "26AEFDBD-5CDC-48AB-9B1C-DB79B12FE958"]
   ]},
   {"Table": "PersonAddress", "Columns": ["Id", "PersonId", "AddressTypeId", "Name", "CountryId", "Region", "City", "PostalCode", "AddressLine1", "AddressLine2", "IsDefault", "Notes"], "Rows": [
     ["FD602D5D-4F1A-4165-B17B-CEFD2B4053B5", "DDB3342E-CA2C-4C15-92EC-B83B02515EEE", 2, "Billing Address", "06E01D93-76E5-4961-8127-475DB633B2CC", null, "Athens", "10563", "10 Ermou Street", null, 1, null],
@@ -896,31 +896,31 @@
     ["A21AE88C-C2AE-4887-858A-EBED262B2457", "20DF2FDA-3A03-4739-9A59-12377D18C184", "3C305C2E-340A-4024-A616-B9CCBCE23C75", null],
     ["114B0643-64C5-479F-A17B-0A30621ADE3B", "20DF2FDA-3A03-4739-9A59-12377D18C184", "327A781B-6611-434A-A670-609700B77E12", null]
   ]},
-  {"Table": "Warehouse", "Columns": ["Id", "Code", "Name", "CompanyId", "BranchId", "WarehouseTypeId", "AddressLine1", "AddressLine2", "City", "PostalCode", "CountryId", "Phone", "Email", "ResponsiblePersonId", "IsActive", "IsVirtual", "AllowNegativeStock", "AffectsAvailability", "Color", "IconName", "Remarks"], "Rows": [
-    ["97A524E8-7F5E-44CC-81DE-62A0C2DE2A5D", "WH-000001", "Main Warehouse", "74772779-BF08-4B22-8F87-196FB87EC7C2", "102673B3-D80B-47A5-991A-B78E21BFB04B", 1, "1 Central Avenue", null, "Athens", "10563", "06E01D93-76E5-4961-8127-475DB633B2CC", "+30 210 1000100", "warehouse@company.example", "F55D6DF0-495B-48E7-9333-4E35A7931BEA", 1, 0, 0, 1, "#2563EB", "Warehouse", null],
-    ["ACBBB693-15BF-4E13-9BC7-7BD36A6DAFCF", "WH-000002", "Retail Store", "74772779-BF08-4B22-8F87-196FB87EC7C2", "102673B3-D80B-47A5-991A-B78E21BFB04B", 2, "25 Ermou Street", null, "Athens", "10563", "06E01D93-76E5-4961-8127-475DB633B2CC", "+30 210 1000101", "store01@company.example", "F55D6DF0-495B-48E7-9333-4E35A7931BEA", 1, 0, 0, 1, "#16A34A", "Store", null],
-    ["73104FF1-796C-427B-B506-AB523EE69982", "WH-000003", "Goods In Transit", "74772779-BF08-4B22-8F87-196FB87EC7C2", null, 3, null, null, null, null, "06E01D93-76E5-4961-8127-475DB633B2CC", null, null, "F55D6DF0-495B-48E7-9333-4E35A7931BEA", 1, 1, 0, 1, "#F59E0B", "Truck", null],
-    ["F6E26DB1-CA9B-460C-BEBC-5F767EFFDC16", "WH-000004", "Scrap / Damaged Stock", "74772779-BF08-4B22-8F87-196FB87EC7C2", "102673B3-D80B-47A5-991A-B78E21BFB04B", 5, "1 Central Avenue", null, "Athens", "10563", "06E01D93-76E5-4961-8127-475DB633B2CC", null, null, "F55D6DF0-495B-48E7-9333-4E35A7931BEA", 1, 0, 1, 0, "#DC2626", "Trash2", null]
+  {"Table": "Warehouse", "Columns": ["Id", "Code", "Name", "CompanyId", "BranchId", "WarehouseTypeId", "AddressLine1", "AddressLine2", "City", "PostalCode", "CountryId", "Phone", "Email", "ResponsiblePersonId", "IsActive", "IsVirtual", "AllowNegativeStock", "AffectsAvailability", "Remarks"], "Rows": [
+    ["97A524E8-7F5E-44CC-81DE-62A0C2DE2A5D", "WH-000001", "Main Warehouse", "74772779-BF08-4B22-8F87-196FB87EC7C2", "102673B3-D80B-47A5-991A-B78E21BFB04B", 1, "1 Central Avenue", null, "Athens", "10563", "06E01D93-76E5-4961-8127-475DB633B2CC", "+30 210 1000100", "warehouse@company.example", "F55D6DF0-495B-48E7-9333-4E35A7931BEA", 1, 0, 0, 1, null],
+    ["ACBBB693-15BF-4E13-9BC7-7BD36A6DAFCF", "WH-000002", "Retail Store", "74772779-BF08-4B22-8F87-196FB87EC7C2", "102673B3-D80B-47A5-991A-B78E21BFB04B", 2, "25 Ermou Street", null, "Athens", "10563", "06E01D93-76E5-4961-8127-475DB633B2CC", "+30 210 1000101", "store01@company.example", "F55D6DF0-495B-48E7-9333-4E35A7931BEA", 1, 0, 0, 1, null],
+    ["73104FF1-796C-427B-B506-AB523EE69982", "WH-000003", "Goods In Transit", "74772779-BF08-4B22-8F87-196FB87EC7C2", null, 3, null, null, null, null, "06E01D93-76E5-4961-8127-475DB633B2CC", null, null, "F55D6DF0-495B-48E7-9333-4E35A7931BEA", 1, 1, 0, 1, null],
+    ["F6E26DB1-CA9B-460C-BEBC-5F767EFFDC16", "WH-000004", "Scrap / Damaged Stock", "74772779-BF08-4B22-8F87-196FB87EC7C2", "102673B3-D80B-47A5-991A-B78E21BFB04B", 5, "1 Central Avenue", null, "Athens", "10563", "06E01D93-76E5-4961-8127-475DB633B2CC", null, null, "F55D6DF0-495B-48E7-9333-4E35A7931BEA", 1, 0, 1, 0, null]
   ]},
-  {"Table": "Project", "Columns": ["Id", "Code", "Name", "CustomerId", "ProjectStatusId", "StartDate", "EndDate", "CostCenterId", "ManagerPersonId", "IsActive", "Color", "IconName", "Remarks"], "DateColumns": ["StartDate", "EndDate"], "Rows": [
-    ["CCCA9210-B1EF-40EB-A168-51F84B617889", "2026-0001", "ERP Installation", "DDB3342E-CA2C-4C15-92EC-B83B02515EEE", 2, "2026-01-01 00:00:00", "2026-12-31 00:00:00", "3E1207E4-A9DD-49C2-A17E-8FBADEE263C3", "2ABB4CB1-DC34-4E30-95F0-689DDC3964BB", 1, "#2563EB", "BriefcaseBusiness", null],
-    ["84503B2D-4DA1-4ABA-867C-AC0FC5E5AD1E", "2026-0002", "CRM Migration", "29E23970-70E1-4F34-807D-CC6EC5007D12", 1, "2026-03-01 00:00:00", null, "1EDD9674-EBF9-47C8-9994-30DD9446D7E9", "4DD1F3DB-C055-4A09-A9AD-3740CF497E6A", 1, "#16A34A", "DatabaseZap", null],
-    ["126B15A4-05F6-49EE-B04D-3CD4C7806EC2", "2026-0003", "Warehouse Automation", "DDB3342E-CA2C-4C15-92EC-B83B02515EEE", 2, "2026-05-01 00:00:00", null, "3E1207E4-A9DD-49C2-A17E-8FBADEE263C3", "F55D6DF0-495B-48E7-9333-4E35A7931BEA", 1, "#F59E0B", "Warehouse", null]
+  {"Table": "Project", "Columns": ["Id", "Code", "Name", "CustomerId", "ProjectStatusId", "StartDate", "EndDate", "CostCenterId", "ManagerPersonId", "IsActive", "Remarks"], "DateColumns": ["StartDate", "EndDate"], "Rows": [
+    ["CCCA9210-B1EF-40EB-A168-51F84B617889", "2026-0001", "ERP Installation", "DDB3342E-CA2C-4C15-92EC-B83B02515EEE", 2, "2026-01-01 00:00:00", "2026-12-31 00:00:00", "3E1207E4-A9DD-49C2-A17E-8FBADEE263C3", "2ABB4CB1-DC34-4E30-95F0-689DDC3964BB", 1, null],
+    ["84503B2D-4DA1-4ABA-867C-AC0FC5E5AD1E", "2026-0002", "CRM Migration", "29E23970-70E1-4F34-807D-CC6EC5007D12", 1, "2026-03-01 00:00:00", null, "1EDD9674-EBF9-47C8-9994-30DD9446D7E9", "4DD1F3DB-C055-4A09-A9AD-3740CF497E6A", 1, null],
+    ["126B15A4-05F6-49EE-B04D-3CD4C7806EC2", "2026-0003", "Warehouse Automation", "DDB3342E-CA2C-4C15-92EC-B83B02515EEE", 2, "2026-05-01 00:00:00", null, "3E1207E4-A9DD-49C2-A17E-8FBADEE263C3", "F55D6DF0-495B-48E7-9333-4E35A7931BEA", 1, null]
   ]},
   {"Table": "ProductCategory", "Columns": ["Id", "ProductId", "CategoryId", "IsActive"], "Rows": [
     ["E4008835-9071-4CB5-A192-0233FBE3437D", "20DF2FDA-3A03-4739-9A59-12377D18C184", "7BF92A24-F8DD-4929-A41E-23AD6B9A5884", 1],
     ["4D219F3F-B954-4E88-A123-6ADC46566E5A", "5E6CF23D-D7B3-45A8-9729-267929F24D91", "8A857268-0521-40BC-BB48-D28C535E96DE", 1]
   ]},
-  {"Table": "ProductUnitOfMeasure", "Columns": ["Id", "ProductId", "UnitId", "Ratio", "Barcode", "IsSalesDefault", "IsPurchaseDefault", "IsActive", "Remarks"], "Rows": [
-    ["FF3CCA22-D07C-4B42-9615-DD1820BBAD0C", "20DF2FDA-3A03-4739-9A59-12377D18C184", "092604AC-9442-4703-899B-1402434A8362", 1.0, "5200000000011", 1, 1, 1, null],
-    ["636392E5-C313-46D6-A353-46CAD8FF541A", "20DF2FDA-3A03-4739-9A59-12377D18C184", "95B3D51A-8E96-4703-B69E-796E6D98E9BA", 12.0, "5200000001018", 0, 0, 1, null],
-    ["0782E4FB-FED0-491A-85C4-19FA7E477CFC", "5E6CF23D-D7B3-45A8-9729-267929F24D91", "5ADFFC0B-88AF-4807-822F-D0283FA4660B", 1.0, "5200000000028", 1, 1, 1, null],
-    ["B9208584-97F7-4B1B-8337-BE19066A70E3", "67F776A3-8C1C-4D79-AF54-62D87E01E958", "092604AC-9442-4703-899B-1402434A8362", 1.0, "5200000000035", 1, 1, 1, null],
-    ["56779E14-5844-4077-8E70-4FE36468C812", "A170EBCA-E032-4EE5-803D-FDB1D6655F0C", "092604AC-9442-4703-899B-1402434A8362", 1.0, "5200000000042", 1, 1, 1, null],
-    ["1DFCA7FF-8ADA-4173-9ACD-B2D2508D0A39", "D04F64DC-EA4C-4B8B-A4F0-95D3499B76BB", "092604AC-9442-4703-899B-1402434A8362", 1.0, "5200000000059", 1, 1, 1, null],
-    ["196E5E12-E7AA-410A-80DA-4D19ED03993E", "590CFA99-4123-4B4A-87AA-DED84E23A824", "95B3D51A-8E96-4703-B69E-796E6D98E9BA", 1.0, "5200000000066", 1, 1, 1, null],
-    ["D68309D1-D858-412A-A1C3-D33C83BAB50F", "96271E6C-FEA3-4407-9FC3-1C782CC5A74C", "26AEFDBD-5CDC-48AB-9B1C-DB79B12FE958", 1.0, "5200000000073", 1, 1, 1, null],
-    ["50023451-E97D-4C44-85BE-F474B6F0001B", "D9C6DBEB-0315-4F47-B3AB-699E4BE6C55F", "26AEFDBD-5CDC-48AB-9B1C-DB79B12FE958", 1.0, "5200000000080", 1, 1, 1, null]
+  {"Table": "ProductUnitOfMeasure", "Columns": ["Id", "ProductId", "UnitId", "Ratio", "Barcode", "IsActive", "Remarks"], "Rows": [
+    ["FF3CCA22-D07C-4B42-9615-DD1820BBAD0C", "20DF2FDA-3A03-4739-9A59-12377D18C184", "092604AC-9442-4703-899B-1402434A8362", 1.0, "5200000000011", 1, null],
+    ["636392E5-C313-46D6-A353-46CAD8FF541A", "20DF2FDA-3A03-4739-9A59-12377D18C184", "95B3D51A-8E96-4703-B69E-796E6D98E9BA", 12.0, "5200000001018", 1, null],
+    ["0782E4FB-FED0-491A-85C4-19FA7E477CFC", "5E6CF23D-D7B3-45A8-9729-267929F24D91", "5ADFFC0B-88AF-4807-822F-D0283FA4660B", 1.0, "5200000000028", 1, null],
+    ["B9208584-97F7-4B1B-8337-BE19066A70E3", "67F776A3-8C1C-4D79-AF54-62D87E01E958", "092604AC-9442-4703-899B-1402434A8362", 1.0, "5200000000035", 1, null],
+    ["56779E14-5844-4077-8E70-4FE36468C812", "A170EBCA-E032-4EE5-803D-FDB1D6655F0C", "092604AC-9442-4703-899B-1402434A8362", 1.0, "5200000000042", 1, null],
+    ["1DFCA7FF-8ADA-4173-9ACD-B2D2508D0A39", "D04F64DC-EA4C-4B8B-A4F0-95D3499B76BB", "092604AC-9442-4703-899B-1402434A8362", 1.0, "5200000000059", 1, null],
+    ["196E5E12-E7AA-410A-80DA-4D19ED03993E", "590CFA99-4123-4B4A-87AA-DED84E23A824", "95B3D51A-8E96-4703-B69E-796E6D98E9BA", 1.0, "5200000000066", 1, null],
+    ["D68309D1-D858-412A-A1C3-D33C83BAB50F", "96271E6C-FEA3-4407-9FC3-1C782CC5A74C", "26AEFDBD-5CDC-48AB-9B1C-DB79B12FE958", 1.0, "5200000000073", 1, null],
+    ["50023451-E97D-4C44-85BE-F474B6F0001B", "D9C6DBEB-0315-4F47-B3AB-699E4BE6C55F", "26AEFDBD-5CDC-48AB-9B1C-DB79B12FE958", 1.0, "5200000000080", 1, null]
   ]},
   {"Table": "ProductBarcode", "Columns": ["Id", "ProductId", "Barcode", "Name", "IsDefault", "IsActive", "Notes"], "Rows": [
     ["4253601C-BE60-4383-ADE2-0E72BD70E7C7", "20DF2FDA-3A03-4739-9A59-12377D18C184", "5200000000011", "Retail Barcode", 1, 1, null],

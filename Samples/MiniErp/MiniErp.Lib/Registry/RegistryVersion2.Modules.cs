@@ -14,7 +14,7 @@ public partial class RegistryVersion2
         Summary.AddString("TradeId", MaxLength: 40, Flags: FieldFlags.Required);
         Summary.AddString("TaxRuleId", MaxLength: 40, Flags: FieldFlags.Required).LookupSource = "TaxRule";
         Summary.AddString("TaxRateId", MaxLength: 40, Flags: FieldFlags.Required).LookupSource = "TaxRate";
-        Summary.AddDecimal("TaxRatePercent", Decimals: 4);
+        Summary.AddDecimal("TaxRatePercent", Decimals: 4).SetSnapshotOf("TaxRate.Percent");
         Summary.AddDecimal("TaxableAmount", Decimals: 4);
         Summary.AddDecimal("TaxAmount", Decimals: 4);
         Summary.AddDecimal("TotalAmount", Decimals: 4);
@@ -25,11 +25,11 @@ public partial class RegistryVersion2
         Components.AddString("TradeLineId", MaxLength: 40, Flags: FieldFlags.Required);
         Components.AddString("TaxRuleId", MaxLength: 40, Flags: FieldFlags.Required).LookupSource = "TaxRule";
         Components.AddString("TaxRateId", MaxLength: 40, Flags: FieldFlags.Required).LookupSource = "TaxRate";
-        Components.AddString("TaxJurisdictionId", MaxLength: 40, Flags: FieldFlags.Required);
-        Components.AddString("TaxClauseId", MaxLength: 40);
+        Components.AddString("TaxJurisdictionId", MaxLength: 40, Flags: FieldFlags.Required).LookupSource = "TaxJurisdiction";
+        Components.AddString("TaxClauseId", MaxLength: 40).LookupSource = "TaxClause";
         Components.AddInteger("SequenceNo");
-        Components.AddInteger("TaxCalculationTypeId");
-        Components.AddDecimal("TaxRatePercent", Decimals: 4);
+        Components.AddInteger("TaxCalculationTypeId").LookupSource = nameof(TaxCalculationType);
+        Components.AddDecimal("TaxRatePercent", Decimals: 4).SetSnapshotOf("TaxRate.Percent");
         Components.AddDecimal("TaxableAmount", Decimals: 4);
         Components.AddDecimal("TaxAmount", Decimals: 4);
         Components.AddBoolean("IsExempt");
@@ -271,10 +271,10 @@ where DocumentType.Code = '{DocumentCode}'
         TableDef Product = Lines.AddJoin("ProductId", "Product", "Product", "Id");
         Product.AddString("Code", MaxLength: 40);
         Product.AddString("Name", MaxLength: 96);
-        Lines.AddString("ProductCode", MaxLength: 40, Flags: FieldFlags.Hidden);
-        Lines.AddString("ProductName", MaxLength: 128, Flags: FieldFlags.Hidden);
+        Lines.AddString("ProductCode", MaxLength: 40, Flags: FieldFlags.None).SetSnapshotOf("Product.Code");
+        Lines.AddString("ProductName", MaxLength: 128, Flags: FieldFlags.None).SetSnapshotOf("Product.Name");
         Lines.AddString("UnitOfMeasureId", MaxLength: 40, TitleKey: "Unit of Measure").LookupSource = "UnitOfMeasure";
-        Lines.AddString("UnitOfMeasureName", MaxLength: 40, Flags: FieldFlags.Hidden);
+        Lines.AddString("UnitOfMeasureName", MaxLength: 40, Flags: FieldFlags.Hidden).SetSnapshotOf("UnitOfMeasure.Name");
         Lines.AddDecimal("Quantity", Decimals: 4, Flags: FieldFlags.Required).SetDefaultValue("1");
         Lines.AddDecimal("UnitPrice", Decimals: 4, Flags: FieldFlags.Required).SetDefaultValue("0");
         Lines.AddDecimal("GrossAmount", Decimals: 4, Flags: FieldFlags.ReadOnlyUI);

@@ -86,6 +86,8 @@ public class ReferenceContextMenu
             return ReferenceMenuActionType.ShowList;
         if (MenuItem == mnuReload)
             return ReferenceMenuActionType.Reload;
+        if (MenuItem == mnuView)
+            return ReferenceMenuActionType.View;
         if (MenuItem == mnuEdit)
             return ReferenceMenuActionType.Edit;
         if (MenuItem == mnuAdd)
@@ -108,7 +110,7 @@ public class ReferenceContextMenu
             Menu = this,
             Binding = Binding,
             FormName = GetFormName(),
-            RowId = ActionType == ReferenceMenuActionType.Edit ? GetRowId() : null,
+            RowId = ActionType is ReferenceMenuActionType.Edit or ReferenceMenuActionType.View ? GetRowId() : null,
             Caller = (Binding as ControlBinding)?.Control ?? fCallerControl
         };
     }
@@ -117,12 +119,12 @@ public class ReferenceContextMenu
     /// </summary>
     protected virtual void EnableMenuItems()
     {
-        mnuReload.IsVisible = Binding.LocatorDef == null;
-        mnuShowList.IsEnabled = MenuHost.CanExecute(CreateContext(ReferenceMenuActionType.ShowList));
-        mnuReload.IsEnabled = MenuHost.CanExecute(CreateContext(ReferenceMenuActionType.Reload));
-        mnuEdit.IsEnabled = MenuHost.CanExecute(CreateContext(ReferenceMenuActionType.Edit));
-        mnuAdd.IsEnabled = MenuHost.CanExecute(CreateContext(ReferenceMenuActionType.Add));
-        mnuClear.IsEnabled = MenuHost.CanExecute(CreateContext(ReferenceMenuActionType.Clear));
+        foreach (MenuItem Item in Menu.Items.OfType<MenuItem>())
+        {
+            ReferenceMenuActionType Action = GetActionType(Item);
+            Item.IsVisible = ReferenceMenuCommandContext.IsAllowed(Binding.LocatorDef, Action);
+            Item.IsEnabled = Item.IsVisible && MenuHost.CanExecute(CreateContext(Action));
+        }
 
         ToolTip.SetTip(mnuEdit, mnuEdit.IsEnabled ? null : "No reference item selected.");
     }
@@ -135,7 +137,7 @@ public class ReferenceContextMenu
     {
         MenuItem MenuItem = Sender as MenuItem;
         ReferenceMenuCommandContext Context = CreateContext(GetActionType(MenuItem));
-        if (!MenuHost.CanExecute(Context))
+        if (!ReferenceMenuCommandContext.IsAllowed(Binding.LocatorDef, Context.ActionType) || !MenuHost.CanExecute(Context))
             return;
         
         object Result = MenuHost.Execute(Context);
@@ -152,7 +154,10 @@ public class ReferenceContextMenu
     /// Returns true when this context menu can open.
     /// </summary>
     /// <returns>True if the context menu can open; otherwise, false.</returns>
-    protected virtual bool CanOpen() => MenuHost.CanOpenRefContextMenu(this);
+    protected virtual bool CanOpen()
+    {
+        return Binding.LocatorDef?.AllowedActions != LocatorActions.None && MenuHost.CanOpenRefContextMenu(this);
+    }
 
     // ● construction
     /// <summary>
@@ -172,6 +177,7 @@ public class ReferenceContextMenu
 
         mnuShowList = CreateMenuItem("Show List");
         mnuReload = CreateMenuItem("Reload");
+        mnuView = CreateMenuItem("View");
         mnuEdit = CreateMenuItem("Edit");
         mnuAdd = CreateMenuItem("Add");
         mnuClear = CreateMenuItem("Clear");
@@ -206,6 +212,7 @@ public class ReferenceContextMenu
             {
                 if (LocatorBox.MenuButton != null)
                 {
+                    LocatorBox.MenuButton.IsVisible = Binding.LocatorDef?.AllowedActions != LocatorActions.None;
                     LocatorBox.MenuButton.Click += (Sender, Args) =>
                     {
                         if (!CanOpen())
@@ -284,6 +291,10 @@ public class ReferenceContextMenu
     /// Reload menu item.
     /// </summary>
     public MenuItem mnuReload { get; protected set; }
+    /// <summary>
+    /// View menu item.
+    /// </summary>
+    public MenuItem mnuView { get; protected set; }
     /// <summary>
     /// Edit menu item.
     /// </summary>

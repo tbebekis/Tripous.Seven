@@ -5,24 +5,70 @@ namespace MiniErp.Lib;
 /// </summary>
 public abstract class PurchaseDataModule : TradeDataModule
 {
+    // ● private
     /// <summary>
-    /// Loads purchase prices on supplier and product changes while preserving transformed prices.
+    /// Suggests a purchase price in the line's unit.
+    /// </summary>
+    void SetPurchasePrice(DataRow Line)
+    {
+        decimal? Price = ResolveCommercialPrice(Line, Line["UnitOfMeasureId"]);
+        if (Price.HasValue)
+        {
+            Line["UnitPrice"] = Price.Value;
+        }
+    }
+
+    // ● protected
+    /// <summary>
+    /// Reprices a proposal for a new unit or quantity while retaining manual prices.
+    /// </summary>
+    protected override void ColumnChanging(MemTable Table, DataColumnChangeEventArgs Args)
+    {
+        base.ColumnChanging(Table, Args);
+        DataRow Line = Args.Row;
+        string Field = Args.Column.ColumnName;
+        if (IsCommitting || State is not (DataMode.Insert or DataMode.Edit)
+            || Table.TableName != "TradeLine" || Field is not ("UnitOfMeasureId" or "Quantity")
+            || Line.RowState is DataRowState.Detached or DataRowState.Deleted
+            || Line.IsNull("UnitOfMeasureId") || Equals(Line[Field], Args.ProposedValue))
+        {
+            return;
+        }
+
+        decimal? NewPrice = Field == "UnitOfMeasureId"
+            ? ResolveCommercialPrice(Line, Args.ProposedValue)
+            : ResolveCommercialPrice(Line, Line["UnitOfMeasureId"], Sys.IsNull(Args.ProposedValue) ? 0m : Convert.ToDecimal(Args.ProposedValue));
+        if (!NewPrice.HasValue)
+        {
+            return;
+        }
+
+        decimal Price = Line.Field<decimal?>("UnitPrice") ?? 0m;
+        if (Price == 0m || Price == ResolveCommercialPrice(Line, Line["UnitOfMeasureId"]))
+        {
+            Line["UnitPrice"] = NewPrice.Value;
+        }
+    }
+    /// <summary>
+    /// Refreshes purchase prices when the document pricing context changes.
     /// </summary>
     protected override void ColumnChanged(MemTable Table, DataColumnChangeEventArgs Args)
     {
         base.ColumnChanged(Table, Args);
-        if (State is not (DataMode.Insert or DataMode.Edit) || Args.Row.RowState is DataRowState.Detached or DataRowState.Deleted)
+        if (IsCommitting || State is not (DataMode.Insert or DataMode.Edit)
+            || Args.Row.RowState is DataRowState.Detached or DataRowState.Deleted)
         {
             return;
         }
-        if (Table == ItemTable && Args.Column.ColumnName == "PersonId")
+        string Field = Args.Column.ColumnName;
+        if (Table == ItemTable && Field is "PersonId" or "TradeDate" or "TradeTypeId" or "PriceListTypeId" or "CurrencyId")
         {
             foreach (DataRow Line in GetTable("TradeLine").Rows.Cast<DataRow>().Where(Row => Row.RowState != DataRowState.Deleted))
             {
                 SetPurchasePrice(Line);
             }
         }
-        if (Table.TableName == "TradeLine" && Args.Column.ColumnName == "ProductId")
+        if (Table.TableName == "TradeLine" && Field == "ProductId")
         {
             SetPurchasePrice(Args.Row);
         }
@@ -38,27 +84,6 @@ public abstract class PurchaseDataModule : TradeDataModule
             !Args.Row.IsNull("ProductId") && (Args.Row.IsNull("UnitPrice") || Args.Row.Field<decimal>("UnitPrice") == 0m))
         {
             SetPurchasePrice(Args.Row);
-        }
-    }
-
-    /// <summary>
-    /// Prefers the selected supplier's active cost and falls back to the product's default supplier.
-    /// </summary>
-    void SetPurchasePrice(DataRow Line)
-    {
-        if (!Line.IsNull("SourceTradeLineId") || Line.IsNull("ProductId"))
-        {
-            return;
-        }
-        object Cost = Store.SelectResult(@"
-select LastCost from ProductSupplier
-where IsActive = 1 and ProductId = :ProductId and LastCost is not null
-  and (SupplierId = :SupplierId or IsDefault = 1)
-order by case when SupplierId = :SupplierId then 0 else 1 end, IsDefault desc, Id",
-            null, new SqlParams().Add("ProductId", Line["ProductId"]).Add("SupplierId", CurrentRow["PersonId"]));
-        if (!Sys.IsNull(Cost))
-        {
-            Line["UnitPrice"] = Convert.ToDecimal(Cost);
         }
     }
 

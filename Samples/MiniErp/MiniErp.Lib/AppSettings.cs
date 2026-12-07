@@ -91,6 +91,7 @@ static public partial class AppSettings
     static public void RegisterCommercialSettings()
     {
         RegisterCommercialDefaults();
+        RegisterResolverSettings();
 
         RegisterZeroPriceSetting(AllowZeroSalesUnitPrice, "Sales");
         RegisterZeroPriceSetting(AllowZeroPurchaseUnitPrice, "Purchases");
@@ -194,6 +195,11 @@ static public partial class AppSettings
             {
                 throw new ArgumentException($"Invalid value for '{Definition.TitleKey}'.");
             }
+            if (GetResolverContract(Name) is Type ResolverContract)
+            {
+                string ClassName = string.IsNullOrWhiteSpace(Value) ? Definition.DefaultValue : Value;
+                GetResolverConstructor(ClassName, ResolverContract, Name);
+            }
             if (Definition.Name == Theme && !Themes.Contains(Value))
             {
                 throw new ArgumentException("Invalid theme.");
@@ -209,7 +215,7 @@ static public partial class AppSettings
 
         foreach ((string Name, string Value) in Changes.Values)
         {
-            Config.SetValue(Name, Value, Changes.Scope, Context);
+            Config.SetValue(Name, GetResolverContract(Name) == null ? Value : Value?.Trim(), Changes.Scope, Context);
         }
     }
 
@@ -235,6 +241,6 @@ static public partial class AppSettings
         }
 #endif
         return Definition.Name is Theme or AllowZeroSalesUnitPrice or AllowZeroPurchaseUnitPrice
-            || IsOptionalDefaultLookup(Definition) || IsCommercialQuantity(Definition);
+            || IsOptionalDefaultLookup(Definition) || IsCommercialQuantity(Definition) || GetResolverContract(Definition.Name) != null;
     }
 }

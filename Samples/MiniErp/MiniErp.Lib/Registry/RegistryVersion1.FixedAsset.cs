@@ -95,7 +95,6 @@ from
         tblPerson.AddString("Code", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyEdit).SetNullable(false);
         tblPerson.AddString("Name", MaxLength: 96, Flags: FieldFlags.Required).SetNullable(false);
         tblPerson.AddString("PostalCode", MaxLength: 16, Flags: FieldFlags.None).SetNullable(true).SetGroup("Address");
-        tblPerson.AddString("IconName", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true).SetGroup("Appearance");
         TableDef tblAssetMaintenance = tblTop.AddDetail("AssetMaintenance", "Id", "FixedAssetId");
         tblAssetMaintenance.KeyField = "Id";
         tblAssetMaintenance.AddId("Id").SetNullable(false);

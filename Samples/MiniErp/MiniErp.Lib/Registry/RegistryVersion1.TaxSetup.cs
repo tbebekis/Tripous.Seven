@@ -45,7 +45,15 @@ select
    TaxRate.Id,
    TaxRate.Code,
    TaxRate.Name,
-   TaxRate.TaxTypeId as TaxType,
+   TaxRate.TaxTypeId,
+   case
+      when TaxRate.TaxTypeId = 0 then 'None'
+      when TaxRate.TaxTypeId = 1 then 'Vat'
+      when TaxRate.TaxTypeId = 2 then 'SalesTax'
+      when TaxRate.TaxTypeId = 3 then 'Gst'
+      when TaxRate.TaxTypeId = 4 then 'Other'
+      else ''
+   end as TaxType,
    TaxRate.Percent,
    TaxRate.IsActive
 from
@@ -67,11 +75,12 @@ from
         Select.AddFilter("Code", FieldName: "Code", FilterDataType: DataFieldType.String);
         Select.AddFilter("IsActive", FieldName: "IsActive", FilterDataType: DataFieldType.Boolean);
         Select.AddFilter("Percent", FieldName: "Percent", FilterDataType: DataFieldType.Decimal);
-        Select.AddFilter("TaxType", FieldName: "TaxType", FilterDataType: DataFieldType.Integer);
+        Select.AddFilter("TaxType", FieldName: "TaxType", FilterDataType: DataFieldType.String);
         Select.ColumnTypes["Id"] = DataColumnType.Text;
         Select.ColumnTypes["Code"] = DataColumnType.Text;
         Select.ColumnTypes["Name"] = DataColumnType.Text;
-        Select.ColumnTypes["TaxType"] = DataColumnType.Integer;
+        Select.ColumnTypes["TaxTypeId"] = DataColumnType.Integer;
+        Select.ColumnTypes["TaxType"] = DataColumnType.Text;
         Select.ColumnTypes["Percent"] = DataColumnType.Decimal;
         Select.ColumnTypes["IsActive"] = DataColumnType.Boolean;
     }
@@ -90,8 +99,23 @@ select
    TaxRule.DestinationTaxJurisdictionId,
    TaxRule.TaxRateId,
    TaxRule.TaxClauseId,
-   TaxRule.TradeTypeId as TradeType,
-   TaxRule.TaxCalculationTypeId as TaxCalculationType,
+   TaxRule.TradeTypeId,
+   case
+      when TaxRule.TradeTypeId = 0 then 'None'
+      when TaxRule.TradeTypeId = 1 then 'Sales'
+      when TaxRule.TradeTypeId = 2 then 'Purchases'
+      when TaxRule.TradeTypeId = 3 then 'Warehouse'
+      when TaxRule.TradeTypeId = 4 then 'Financial'
+      when TaxRule.TradeTypeId = 5 then 'Accounting'
+      else ''
+   end as TradeType,
+   TaxRule.TaxCalculationTypeId,
+   case
+      when TaxRule.TaxCalculationTypeId = 0 then 'None'
+      when TaxRule.TaxCalculationTypeId = 1 then 'Percentage'
+      when TaxRule.TaxCalculationTypeId = 2 then 'TaxOnTax'
+      else ''
+   end as TaxCalculationType,
    TaxRule.Priority,
    TaxRule.IsExempt,
    TaxRule.IsReverseCharge,
@@ -154,14 +178,14 @@ from
         Select.AddFilter("Priority", FieldName: "Priority", FilterDataType: DataFieldType.Integer);
         Select.AddFilter("TaxBusinessGroup__Code", FieldName: "TaxBusinessGroup__Code", FilterDataType: DataFieldType.String);
         Select.AddFilter("TaxBusinessGroup__Name", FieldName: "TaxBusinessGroup__Name", FilterDataType: DataFieldType.String);
-        Select.AddFilter("TaxCalculationType", FieldName: "TaxCalculationType", FilterDataType: DataFieldType.Integer);
+        Select.AddFilter("TaxCalculationType", FieldName: "TaxCalculationType", FilterDataType: DataFieldType.String);
         Select.AddFilter("TaxClause__Code", FieldName: "TaxClause__Code", FilterDataType: DataFieldType.String);
         Select.AddFilter("TaxClause__Name", FieldName: "TaxClause__Name", FilterDataType: DataFieldType.String);
         Select.AddFilter("TaxProductGroup__Code", FieldName: "TaxProductGroup__Code", FilterDataType: DataFieldType.String);
         Select.AddFilter("TaxProductGroup__Name", FieldName: "TaxProductGroup__Name", FilterDataType: DataFieldType.String);
         Select.AddFilter("TaxRate__Code", FieldName: "TaxRate__Code", FilterDataType: DataFieldType.String);
         Select.AddFilter("TaxRate__Name", FieldName: "TaxRate__Name", FilterDataType: DataFieldType.String);
-        Select.AddFilter("TradeType", FieldName: "TradeType", FilterDataType: DataFieldType.Integer);
+        Select.AddFilter("TradeType", FieldName: "TradeType", FilterDataType: DataFieldType.String);
         Select.AddFilter("ValidFrom", FieldName: "ValidFrom", FilterDataType: DataFieldType.Date);
         Select.AddFilter("ValidTo", FieldName: "ValidTo", FilterDataType: DataFieldType.Date);
         Select.ColumnTypes["Id"] = DataColumnType.Text;
@@ -173,8 +197,10 @@ from
         Select.ColumnTypes["DestinationTaxJurisdictionId"] = DataColumnType.Text;
         Select.ColumnTypes["TaxRateId"] = DataColumnType.Text;
         Select.ColumnTypes["TaxClauseId"] = DataColumnType.Text;
-        Select.ColumnTypes["TradeType"] = DataColumnType.Integer;
-        Select.ColumnTypes["TaxCalculationType"] = DataColumnType.Integer;
+        Select.ColumnTypes["TradeTypeId"] = DataColumnType.Integer;
+        Select.ColumnTypes["TradeType"] = DataColumnType.Text;
+        Select.ColumnTypes["TaxCalculationTypeId"] = DataColumnType.Integer;
+        Select.ColumnTypes["TaxCalculationType"] = DataColumnType.Text;
         Select.ColumnTypes["Priority"] = DataColumnType.Integer;
         Select.ColumnTypes["IsExempt"] = DataColumnType.Boolean;
         Select.ColumnTypes["IsReverseCharge"] = DataColumnType.Boolean;

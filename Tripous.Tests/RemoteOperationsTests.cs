@@ -175,7 +175,15 @@ public class RemoteOperationsTests
             Assert.Equal("ContactId", Assert.IsType<JsonLocatorMapPlan>(Resolved["MapPlan"]).ReferenceField);
 
             Request.OperationName = "Locator.GetInfo";
-            Assert.Equal(Name, Assert.IsType<JsonLocatorDef>(RemoteOperations.Execute(Request, Context)["Locator"]).Name);
+            JsonLocatorDef DefaultLocator = Assert.IsType<JsonLocatorDef>(RemoteOperations.Execute(Request, Context)["Locator"]);
+            Assert.Equal(Name, DefaultLocator.Name);
+            Assert.Equal(LocatorActions.All, DefaultLocator.AllowedActions);
+            Assert.Equal(LocatorActions.All, Json.Deserialize<JsonLocatorDef>("{}").AllowedActions);
+
+            Locator.AllowedActions = LocatorActions.ShowList | LocatorActions.View;
+            JsonLocatorDef RestrictedLocator = Assert.IsType<JsonLocatorDef>(RemoteOperations.Execute(Request, Context)["Locator"]);
+            Assert.Equal(LocatorActions.ShowList | LocatorActions.View,
+                Json.Deserialize<JsonLocatorDef>(Json.Serialize(RestrictedLocator)).AllowedActions);
             Request.OperationName = "Lookup.GetList";
             RemoteResponse List = RemoteOperations.Execute(Request, Context);
             Assert.True(List.IsSuccess, List.ErrorText);

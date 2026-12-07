@@ -33,6 +33,8 @@ public enum ReferenceMenuActionType
     /// Clears the reference value.
     /// </summary>
     Clear,
+    /// <summary>Views the selected reference item.</summary>
+    View,
 }
 
 /// <summary>
@@ -40,6 +42,27 @@ public enum ReferenceMenuActionType
 /// </summary>
 public class ReferenceMenuCommandContext
 {
+    /// <summary>
+    /// Determines whether the locator offers the requested menu action.
+    /// </summary>
+    internal static bool IsAllowed(LocatorDef Locator, ReferenceMenuActionType Action)
+    {
+        if (Locator == null)
+        {
+            return Action != ReferenceMenuActionType.View;
+        }
+
+        LocatorActions Required = Action switch
+        {
+            ReferenceMenuActionType.ShowList => LocatorActions.ShowList,
+            ReferenceMenuActionType.View => LocatorActions.View,
+            ReferenceMenuActionType.Add => LocatorActions.Add,
+            ReferenceMenuActionType.Edit or ReferenceMenuActionType.Clear => LocatorActions.Edit,
+            _ => LocatorActions.None,
+        };
+        return Required != LocatorActions.None && Locator.AllowedActions.HasFlag(Required);
+    }
+
     // ● constructor
     /// <summary>
     /// Initializes a new instance of the <see cref="ReferenceMenuCommandContext"/> class.

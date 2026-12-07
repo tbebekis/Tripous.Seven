@@ -39,7 +39,12 @@ static public class SystemFormDefs
     /// <summary>
     /// Registers the language maintenance form.
     /// </summary>
-    static public FormDef RegisterLanguages(ModuleDef Module) => RegisterTable(Module, "SysLang", "System");
+    static public FormDef RegisterLanguages(ModuleDef Module)
+    {
+        FormDef Form = RegisterTable(Module, "SysLang", "System");
+        Form.ClassName = typeof(SysLanguagesForm).FullName;
+        return Form;
+    }
     /// <summary>
     /// Registers the company maintenance form.
     /// </summary>

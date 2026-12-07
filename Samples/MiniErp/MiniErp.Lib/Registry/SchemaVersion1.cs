@@ -107,9 +107,6 @@ CREATE TABLE {TableName} (
     IsSystem @BOOL default 0 @NOT_NULL,             -- protected/system category
     IsActive @BOOL default 1 @NOT_NULL,
 
-    Color @NVARCHAR(32) @NULL,                      -- ui display color
-    IconName @NVARCHAR(96) @NULL,                   -- ui icon
-
     Remarks @NBLOB_TEXT @NULL,
 
     CONSTRAINT UQ_{TableName}_Code UNIQUE (Code),
@@ -164,9 +161,6 @@ CREATE TABLE {TableName} (
     Volume @DECIMAL @NULL,
 
     IsActive @BOOL default 1 @NOT_NULL,
-
-    Color @NVARCHAR(32) @NULL,
-    IconName @NVARCHAR(96) @NULL,
 
     Remarks @NBLOB_TEXT @NULL,
 
@@ -312,9 +306,6 @@ CREATE TABLE {TableName} (
     Code @NVARCHAR(40) @NOT_NULL,
     Name @NVARCHAR(96) @NOT_NULL,
 
-    Color @NVARCHAR(32) @NULL,
-    IconName @NVARCHAR(96) @NULL,
-
     Remarks @NBLOB_TEXT @NULL,
 
     CONSTRAINT UQ_{TableName}_Code UNIQUE (Code),
@@ -377,9 +368,6 @@ CREATE TABLE {TableName} (
 
     IsCompany @BOOL default 1 @NOT_NULL,
     IsActive @BOOL default 1 @NOT_NULL,
-
-    Color @NVARCHAR(32) @NULL,                      -- Group Appearance
-    IconName @NVARCHAR(96) @NULL,                   -- Group Appearance
 
     CONSTRAINT UQ_{TableName}_Code UNIQUE (Code),
     CONSTRAINT UQ_{TableName}_Name UNIQUE (Name),
@@ -452,16 +440,16 @@ CREATE TABLE {TableName}
     /// </summary>
     static void RegisterInitialTypes(SchemaVersion Version)
     {
-        Version.StatementsAfter.Add(@"insert into PersonRoleType (Id, Code, Name, Color, IconName)
-values ('d5db7266-37e2-41c6-841b-21e416d2d640', 'CUS', 'Customer', '#2563EB', 'UserRound')");
-        Version.StatementsAfter.Add(@"insert into PersonRoleType (Id, Code, Name, Color, IconName)
-values ('bd07b0c5-ccf3-4b71-8ee0-4dd67a1fa5f9', 'SUP', 'Supplier', '#16A34A', 'Truck')");
-        Version.StatementsAfter.Add(@"insert into PersonRoleType (Id, Code, Name, Color, IconName)
-values ('7fa7d45c-8b04-432d-8d82-253161fc42c8', 'CAR', 'Carrier', '#F59E0B', 'PackageCheck')");
-        Version.StatementsAfter.Add(@"insert into PersonRoleType (Id, Code, Name, Color, IconName)
-values ('f0ed43b4-2bab-422b-9270-672922825314', 'EMP', 'Employee', '#0EA5E9', 'UserRoundCheck')");
-        Version.StatementsAfter.Add(@"insert into PersonRoleType (Id, Code, Name, Color, IconName)
-values ('f5e560a0-e442-4135-af13-608ef93e8896', 'MGR', 'Manager', '#7C3AED', 'UserRoundCog')");
+        Version.StatementsAfter.Add(@"insert into PersonRoleType (Id, Code, Name)
+values ('d5db7266-37e2-41c6-841b-21e416d2d640', 'CUS', 'Customer')");
+        Version.StatementsAfter.Add(@"insert into PersonRoleType (Id, Code, Name)
+values ('bd07b0c5-ccf3-4b71-8ee0-4dd67a1fa5f9', 'SUP', 'Supplier')");
+        Version.StatementsAfter.Add(@"insert into PersonRoleType (Id, Code, Name)
+values ('7fa7d45c-8b04-432d-8d82-253161fc42c8', 'CAR', 'Carrier')");
+        Version.StatementsAfter.Add(@"insert into PersonRoleType (Id, Code, Name)
+values ('f0ed43b4-2bab-422b-9270-672922825314', 'EMP', 'Employee')");
+        Version.StatementsAfter.Add(@"insert into PersonRoleType (Id, Code, Name)
+values ('f5e560a0-e442-4135-af13-608ef93e8896', 'MGR', 'Manager')");
         Version.StatementsAfter.Add(@"insert into ContactType (Id, Name, IsActive)
 values ('7d6681fc-0a07-465d-8532-be8d5402b549', 'Sales', 1)");
         Version.StatementsAfter.Add(@"insert into ContactType (Id, Name, IsActive)
@@ -563,9 +551,6 @@ CREATE TABLE {TableName} (
 
     IsSystem @BOOL default 0 @NOT_NULL, -- protected/system group
     IsActive @BOOL default 1 @NOT_NULL,
-
-    Color @NVARCHAR(32) @NULL,     -- ui display color
-    IconName @NVARCHAR(96) @NULL,  -- ui icon
 
     Remarks @NBLOB_TEXT @NULL,
 
@@ -754,9 +739,6 @@ CREATE TABLE {TableName} (
     IsVirtual @BOOL default 0 @NOT_NULL,                -- Group Settings -- logical/non-physical warehouse
     AllowNegativeStock @BOOL default 0 @NOT_NULL,       -- Group Settings -- allow stock below zero
     AffectsAvailability @BOOL default 1 @NOT_NULL,      -- Group Settings -- participates in available stock
-
-    Color @NVARCHAR(32) @NULL,                          -- Group Appearance -- ui display color
-    IconName @NVARCHAR(96) @NULL,                       -- Group Appearance -- ui icon
 
     Remarks @NBLOB_TEXT @NULL,                          -- LargeMemo; Group Notes
 
@@ -1025,9 +1007,6 @@ CREATE TABLE {TableName} (
 
     IsActive @BOOL default 1 @NOT_NULL,
 
-    Color @NVARCHAR(32) @NULL,                      -- ui display color
-    IconName @NVARCHAR(96) @NULL,                   -- ui icon
-
     Remarks @NBLOB_TEXT @NULL,
 
     CONSTRAINT UQ_{TableName}_Code UNIQUE (Code),
@@ -1065,9 +1044,6 @@ CREATE TABLE {TableName} (
 
     IsActive @BOOL default 1 @NOT_NULL,
 
-    Color @NVARCHAR(32) @NULL,                      -- ui display color
-    IconName @NVARCHAR(96) @NULL,                   -- ui icon
-
     Remarks @NBLOB_TEXT @NULL,
 
     CONSTRAINT UQ_{TableName}_Code UNIQUE (Code),
@@ -1099,9 +1075,6 @@ CREATE TABLE {TableName} (
     IsDefault @BOOL default 0 @NOT_NULL,
 
     IsActive @BOOL default 1 @NOT_NULL,
-
-    Color @NVARCHAR(32) @NULL,
-    IconName @NVARCHAR(96) @NULL,
 
     Remarks @NBLOB_TEXT @NULL,
 
@@ -1395,9 +1368,6 @@ CREATE TABLE {TableName} (
 
     IsSystem @BOOL default 0 @NOT_NULL,             -- protected/system-defined reason
     IsActive @BOOL default 1 @NOT_NULL,
-
-    Color @NVARCHAR(32) @NULL,                      -- ui display color
-    IconName @NVARCHAR(96) @NULL,                   -- ui icon
 
     Remarks @NBLOB_TEXT @NULL,
 

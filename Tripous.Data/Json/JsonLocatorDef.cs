@@ -30,6 +30,7 @@ public class JsonLocatorDef
             Name = Source.Name;
             KeyField = Source.KeyField;
             Form = Source.Form;
+            AllowedActions = Source.AllowedActions;
             WebForm = Source.WebForm;
             MinimumSearchLength = Source.MinimumSearchLength;
             MaximumResultCount = Source.MaximumResultCount;
@@ -62,6 +63,10 @@ public class JsonLocatorDef
     /// The key field name.
     /// </summary>
     public string KeyField { get; set; } = "Id";
+    /// <summary>
+    /// Actions offered by the locator menu.
+    /// </summary>
+    public LocatorActions AllowedActions { get; set; } = LocatorActions.All;
     /// <summary>
     /// The desktop form name.
     /// </summary>

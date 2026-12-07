@@ -14,6 +14,15 @@ namespace Tripous.Data;
 static public class SystemDefs
 {
     // ● private
+    /// <summary>
+    /// Builds the branches of a list projection from the same enum used by its lookup.
+    /// </summary>
+    static string BuildEnumCases<T>() where T : struct, Enum
+    {
+        return string.Join("\n", Enum.GetValues<T>()
+            .Select(Value => $"        when {Convert.ToInt64(Value)} then '{Value}'"));
+    }
+
     static ModuleDef CreateSingleTableModule(DataTableDef Schema, string Name, string Title, Type ModuleType, string ConnectionName)
     {
         ModuleDef Definition = new()
@@ -65,11 +74,18 @@ static public class SystemDefs
         ModuleDef Definition = CreateSingleTableModule(Schema, "SysLog", "System log", typeof(SysLogDataModule), ConnectionName);
         Definition.Table.Fields.Get("Message").SetLargeMemo();
         SelectDef Select = Definition.SelectList.Add("Default",
-            $"select Id, LogTime, LogUser, Host, LogLevel, Source, Scope, EventId from {Schema.Name} order by LogTime desc, Id");
+            $@"select Id, LogTime, LogUser, Host, LogLevel, Source, Scope, EventId, Year, Month, DayOfMonth
+from {Schema.Name}
+order by LogTime desc, Id");
         Select.AddFilter("LogTime", ConditionOp: ConditionOp.Between, TitleKey: "UTC timestamp");
         Select.AddFilter("Level", FieldName: "LogLevel");
         Select.AddFilter("LogUser", TitleKey: "User");
         Select.AddFilter("Source");
+        Select.AddFilter("Host");
+        Select.AddFilter("Scope");
+        Select.AddFilter("Year", FilterDataType: DataFieldType.Integer);
+        Select.AddFilter("Month", FilterDataType: DataFieldType.Integer);
+        Select.AddFilter("DayOfMonth", FilterDataType: DataFieldType.Integer, TitleKey: "Day of Month");
         return Definition;
     }
 
@@ -91,6 +107,7 @@ static public class SystemDefs
         DataTableDef Schema = SystemSchemaVersion1.CreateAppUserTable();
         Schema.Fields.RemoveAll(Column => Column.Name is "Password" or "Salt");
         ModuleDef Definition = CreateSingleTableModule(Schema, "SysAppUsers", "Application users", typeof(SysAppUserDataModule), ConnectionName);
+        TypeStore.Register(typeof(UserLevel));
         LookupDef UserLevels = DataRegistry.Lookups.Find(nameof(UserLevel));
         if (UserLevels == null)
         {
@@ -100,23 +117,71 @@ static public class SystemDefs
         FieldDef UserLevelField = Definition.Table.Fields.Get("UserLevelId");
         UserLevelField.TitleKey = "User Level";
         UserLevelField.LookupSource = UserLevels.Name;
+        const string CultureLookupName = "AppUserCulture";
+        LookupDef Cultures = DataRegistry.Lookups.Find(CultureLookupName) ?? DataRegistry.AddLookup(CultureLookupName);
+        Cultures.ConnectionName = ConnectionName;
+        Cultures.ValueField = "CultureName";
+        Cultures.DisplayField = "Name";
+        Cultures.UseNullItem = true;
+        Cultures.SqlText = $@"
+select CultureName, Name
+from {DbConfig.SysLangTableName}
+where IsActive = 1 and CultureName is not null and CultureName <> ''
+order by IsDefault desc, Name";
+        FieldDef CultureField = Definition.Table.Fields.Get("CultureCode");
+        CultureField.TitleKey = "Language";
+        CultureField.LookupSource = Cultures.Name;
         foreach (FieldDef Field in Definition.Table.Fields)
             if (!SysAppUserDataModule.IsEditableProfileField(Field.Name))
                 Field.Flags |= FieldFlags.ReadOnlyUI;
         Definition.Table.Fields.Get("Remarks").SetLargeMemo();
-        SelectDef Select = Definition.SelectList.Add("Default",
-            $"select Id, UserName, FullName, UserLevelId as UserLevel, IsActive from {Schema.Name} order by UserName");
+        SelectDef Select = Definition.SelectList.Add("Default", $@"
+select Id, UserName, FullName,
+    case UserLevelId
+{BuildEnumCases<UserLevel>()}
+        else ''
+    end as UserLevel,
+    CultureCode, Email, Phone, LastLoginAt, PasswordChangedAt, IsActive
+from {Schema.Name}
+order by UserName");
+        Select.ColumnTypes["UserLevel"] = DataColumnType.Text;
+        Select.ColumnTypes["LastLoginAt"] = DataColumnType.DateTime;
+        Select.ColumnTypes["PasswordChangedAt"] = DataColumnType.DateTime;
         Select.ColumnTypes["IsActive"] = DataColumnType.Boolean;
         Select.AddFilter("UserName");
         Select.AddFilter("FullName");
+        Select.AddFilter("UserLevel", TitleKey: "User Level");
+        Select.AddFilter("CultureCode");
+        Select.AddFilter("Email");
+        Select.AddFilter("Phone");
+        Select.AddFilter("LastLoginAt", FilterDataType: DataFieldType.DateTime);
+        Select.AddFilter("PasswordChangedAt", FilterDataType: DataFieldType.DateTime);
+        Select.AddFilter("IsActive", FilterDataType: DataFieldType.Boolean);
         DataRegistry.Modules.Add(Definition);
         return Definition;
     }
     /// <summary>
-    /// Registers the system language module.
+    /// Registers the system language module with an insert-only code and profile filters.
     /// </summary>
     static public ModuleDef RegisterLanguagesModule(string ConnectionName = null)
-        => RegisterSingleTableModule(SystemSchemaVersion1.CreateLanguageTable(), "SysLang", "Languages", "Code", ConnectionName);
+    {
+        DataTableDef Schema = SystemSchemaVersion1.CreateLanguageTable();
+        ModuleDef Definition = CreateSingleTableModule(Schema, "SysLang", "Languages", typeof(DataModule), ConnectionName);
+        Definition.Table.Fields.Get("Code").Flags |= FieldFlags.ReadOnlyEdit;
+        SelectDef Select = Definition.SelectList.Add("Default", $@"
+select Id, Code, Name, CultureName, IsDefault, IsActive
+from {Schema.Name}
+order by Code");
+        Select.ColumnTypes["IsDefault"] = DataColumnType.Boolean;
+        Select.ColumnTypes["IsActive"] = DataColumnType.Boolean;
+        Select.AddFilter("Name");
+        Select.AddFilter("Code");
+        Select.AddFilter("CultureName");
+        Select.AddFilter("IsActive", FilterDataType: DataFieldType.Boolean);
+        Select.AddFilter("IsDefault", FilterDataType: DataFieldType.Boolean);
+        DataRegistry.Modules.Add(Definition);
+        return Definition;
+    }
     /// <summary>
     /// Registers the system company module.
     /// </summary>
@@ -128,8 +193,43 @@ static public class SystemDefs
     static public ModuleDef RegisterConfigModule(string ConnectionName = null)
         => RegisterSingleTableModule(SystemSchemaVersion1.CreateConfigTable(DbConfig.SysAppUserTableName), "SysConfig", "SYS_CONFIG", "ScopeId, OwnerKey, Name", ConnectionName);
     /// <summary>
-    /// Registers the system number series module.
+    /// Registers number series with a named reset-period lookup and list filter.
     /// </summary>
     static public ModuleDef RegisterNumberSeriesModule(string ConnectionName = null)
-        => RegisterSingleTableModule(SystemSchemaVersion1.CreateNumberSeriesTable(), "SysNumberSeries", "Number Series", "Code", ConnectionName);
+    {
+        DataTableDef Schema = SystemSchemaVersion1.CreateNumberSeriesTable();
+        ModuleDef Definition = CreateSingleTableModule(Schema, "SysNumberSeries", "Number Series", typeof(DataModule), ConnectionName);
+        TypeStore.Register(typeof(ResetPeriod));
+        LookupDef Periods = DataRegistry.Lookups.Find(nameof(ResetPeriod));
+        if (Periods == null)
+        {
+            Periods = DataRegistry.AddLookup(nameof(ResetPeriod));
+            Periods.EnumTypeName = typeof(ResetPeriod).FullName;
+        }
+
+        FieldDef PeriodField = Definition.Table.Fields.Get("ResetPeriodId");
+        PeriodField.TitleKey = "Reset Period";
+        PeriodField.LookupSource = Periods.Name;
+
+        SelectDef Select = Definition.SelectList.Add("Default", $@"
+select Id, Code, Name, Pattern,
+    case ResetPeriodId
+{BuildEnumCases<ResetPeriod>()}
+        else ''
+    end as ResetPeriod,
+    NextNumber, LastResetValue, IsActive
+from {Schema.Name}
+order by Code");
+        Select.ColumnTypes["ResetPeriod"] = DataColumnType.Text;
+        Select.ColumnTypes["IsActive"] = DataColumnType.Boolean;
+        Select.AddFilter("Name");
+        Select.AddFilter("Code");
+        Select.AddFilter("IsActive", FilterDataType: DataFieldType.Boolean);
+        Select.AddFilter("LastResetValue");
+        Select.AddFilter("NextNumber", FilterDataType: DataFieldType.Integer);
+        Select.AddFilter("Pattern");
+        Select.AddFilter("ResetPeriod", TitleKey: "Reset Period");
+        DataRegistry.Modules.Add(Definition);
+        return Definition;
+    }
 }

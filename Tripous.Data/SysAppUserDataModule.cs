@@ -19,7 +19,7 @@ public class SysAppUserDataModule : DataModule
     /// Identifies the profile fields that the form allows administrators to edit.
     /// </summary>
     static internal bool IsEditableProfileField(string Name)
-        => Name is "FullName" or "UserLevelId" or "Email" or "Phone" or "IsActive" or "Remarks";
+        => Name is "FullName" or "UserLevelId" or "CultureCode" or "Email" or "Phone" or "IsActive" or "Remarks";
 
     // ● protected
     /// <summary>

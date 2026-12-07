@@ -14,10 +14,10 @@ public partial class RegistryVersion2
         RegisterDocumentLocator("StockCount", "Code", "StockCount");
         RegisterDocumentLocator("JournalEntry", "Code", "JournalEntry");
         RegisterDocumentLocator("FinanceMovement", "DocumentCode", "FinanceMovement");
-        RegisterDocumentLocator("StockMovement", "DocumentCode", "StockMovement");
+        RegisterDocumentLocator("StockMovement", "DocumentCode", "StockMovement", LocatorActions.ShowList | LocatorActions.View);
 
         LocatorDef Person = DataRegistry.AddLocator("Person");
-        Person.Source = "select Id, Code, Name from Person";
+        Person.Source = "select Id, Code, Name from Person where IsActive = 1";
         Person.KeyField = "Id";
         Person.Form = "Person";
         Person.Add("Id", DataFieldType.String);
@@ -65,12 +65,13 @@ where :ByKey = 1 or (
     /// <summary>
     /// Registers a document reference searched by its code.
     /// </summary>
-    static void RegisterDocumentLocator(string Table, string CodeField, string Form)
+    static void RegisterDocumentLocator(string Table, string CodeField, string Form, LocatorActions AllowedActions = LocatorActions.All)
     {
         LocatorDef Locator = DataRegistry.AddLocator(Table);
         Locator.Source = $"select Id, {CodeField} from {Table}";
         Locator.KeyField = "Id";
         Locator.Form = Form;
+        Locator.AllowedActions = AllowedActions;
         Locator.Add("Id", DataFieldType.String);
         Locator.Add(CodeField, DataFieldType.String);
         Locator.AddResultFields("Id", CodeField);

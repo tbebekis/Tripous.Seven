@@ -64,42 +64,10 @@ public abstract partial class SalesDataModule
     /// </summary>
     void ApplySalesPrice(DataRow Line)
     {
-        if (CurrentRow == null || !Line.IsNull("SourceTradeLineId") || Line.IsNull("ProductId") ||
-            CurrentRow.IsNull("PriceListTypeId") || CurrentRow.IsNull("CurrencyId"))
+        decimal? Price = ResolveCommercialPrice(Line, Line["UnitOfMeasureId"]);
+        if (Price.HasValue && !Equals(Line["UnitPrice"], Price.Value))
         {
-            return;
-        }
-
-        DateTime Date = CurrentRow.Field<DateTime?>("TradeDate") ?? DateTime.Today;
-        DataRow Price = Store.SelectResults(@"
-select P.UnitPrice, T.IsTaxIncluded
-from PriceList P
-join PriceListType T on T.Id = P.PriceListTypeId
-join Product Product on Product.Id = P.ProductId
-where P.IsActive = 1 and T.IsActive = 1
-  and P.PriceListTypeId = :TypeId and P.ProductId = :ProductId and T.CurrencyId = :CurrencyId
-  and P.UnitOfMeasureId = coalesce(:UnitId, Product.PrimaryUnitOfMeasureId)
-  and P.MinQuantity <= :Quantity
-  and (P.CustomerId = :CustomerId or P.CustomerId is null)
-  and (P.ValidFrom is null or P.ValidFrom <= :Date)
-  and (P.ValidTo is null or P.ValidTo >= :Date)
-order by case when P.CustomerId = :CustomerId then 0 else 1 end,
-         P.MinQuantity desc, case when P.ValidFrom is null then 1 else 0 end, P.ValidFrom desc, P.Id",
-            new SqlParams().Add("TypeId", CurrentRow["PriceListTypeId"]).Add("ProductId", Line["ProductId"])
-                .Add("CurrencyId", CurrentRow["CurrencyId"]).Add("UnitId", Line["UnitOfMeasureId"])
-                .Add("Quantity", Math.Abs(Line.Field<decimal?>("Quantity") ?? 0m))
-                .Add("CustomerId", CurrentRow["PersonId"]).Add("Date", Date.Date));
-        if (Price != null)
-        {
-            decimal UnitPrice = Convert.ToDecimal(Price["UnitPrice"]);
-            if (Convert.ToBoolean(Price["IsTaxIncluded"]))
-            {
-                UnitPrice = GetTaxExclusiveUnitPrice(Line, UnitPrice);
-            }
-            if (!Equals(Line["UnitPrice"], UnitPrice))
-            {
-                Line["UnitPrice"] = UnitPrice;
-            }
+            Line["UnitPrice"] = Price.Value;
         }
     }
 }

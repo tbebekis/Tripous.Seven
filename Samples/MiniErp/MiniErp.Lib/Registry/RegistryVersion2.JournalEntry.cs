@@ -10,8 +10,25 @@ select
    JournalEntry.Id,
    JournalEntry.Code,
    JournalEntry.DocumentTypeId,
-   JournalEntry.TradeTypeId as TradeType,
-   JournalEntry.StatusId as Status,
+   JournalEntry.TradeTypeId,
+   case
+      when JournalEntry.TradeTypeId = 0 then 'None'
+      when JournalEntry.TradeTypeId = 1 then 'Sales'
+      when JournalEntry.TradeTypeId = 2 then 'Purchases'
+      when JournalEntry.TradeTypeId = 3 then 'Warehouse'
+      when JournalEntry.TradeTypeId = 4 then 'Financial'
+      when JournalEntry.TradeTypeId = 5 then 'Accounting'
+      else ''
+   end as TradeType,
+   JournalEntry.StatusId,
+   case
+      when JournalEntry.StatusId = 0 then 'None'
+      when JournalEntry.StatusId = 1 then 'Draft'
+      when JournalEntry.StatusId = 2 then 'Posted'
+      when JournalEntry.StatusId = 3 then 'Cancelled'
+      when JournalEntry.StatusId = 4 then 'Completed'
+      else ''
+   end as TradeStatus,
    JournalEntry.EntryDate,
    JournalEntry.DocumentDate,
    JournalEntry.IsLocked,
@@ -25,13 +42,13 @@ select
    JournalEntry.CancelledDocumentId,
    JournalEntry.CancellationDocumentId,
    JournalEntry.CreatedAt,
-   JournalEntry.CreatedBy,
+   CreatedBy.UserName as CreatedBy,
    JournalEntry.ModifiedAt,
-   JournalEntry.ModifiedBy,
+   ModifiedBy.UserName as ModifiedBy,
    JournalEntry.PostedAt,
-   JournalEntry.PostedBy,
+   PostedBy.UserName as PostedBy,
    JournalEntry.CancelledAt,
-   JournalEntry.CancelledBy,
+   CancelledBy.UserName as CancelledBy,
    DocumentType.Code as DocumentType__Code,
    DocumentType.Name as DocumentType__Name
 from
@@ -51,9 +68,9 @@ from
         tblTop.FieldGroups.AddRange(["Totals", "Source", "Document", "Relations", "Audit", "Notes"]);
         tblTop.AddId("Id").SetNullable(false);
         tblTop.AddString("Code", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyEdit | FieldFlags.ReadOnlyUI).SetNullable(false);
-        tblTop.AddString("DocumentTypeId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true);
-        tblTop.AddInteger("TradeTypeId", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetDefaultValue("0");
-        tblTop.AddInteger("StatusId", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetDefaultValue("1");
+        tblTop.AddString("DocumentTypeId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).LookupSource = "DocumentType";
+        tblTop.AddInteger("TradeTypeId", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetDefaultValue("0").LookupSource = nameof(TradeType);
+        tblTop.AddInteger("StatusId", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetDefaultValue("1").LookupSource = nameof(TradeStatus);
         tblTop.AddDate("EntryDate", Flags: FieldFlags.Required).SetNullable(false);
         tblTop.AddDate("DocumentDate", Flags: FieldFlags.ReadOnlyUI).SetNullable(true);
         tblTop.AddBoolean("IsLocked", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetDefaultValue("false");
@@ -65,16 +82,16 @@ from
         tblTop.AddString("SourceId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).SetGroup("Source");
         tblTop.AddString("DocumentCode", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).SetGroup("Document");
         tblTop.AddTextBlob("Remarks", Flags: FieldFlags.None).SetNullable(true).SetLargeMemo().SetGroup("Notes");
-        tblTop.AddString("CancelledDocumentId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).SetGroup("Relations");
-        tblTop.AddString("CancellationDocumentId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).SetGroup("Relations");
+        tblTop.AddString("CancelledDocumentId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).SetGroup("Relations").Locator = "JournalEntry";
+        tblTop.AddString("CancellationDocumentId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).SetGroup("Relations").Locator = "JournalEntry";
         tblTop.AddDateTime("CreatedAt", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetGroup("Audit");
-        tblTop.AddString("CreatedBy", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetGroup("Audit");
+        tblTop.AddString("CreatedBy", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetGroup("Audit").LookupSource = DbConfig.SysAppUserTableName;
         tblTop.AddDateTime("ModifiedAt", Flags: FieldFlags.ReadOnlyUI).SetNullable(true).SetGroup("Audit");
-        tblTop.AddString("ModifiedBy", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).SetGroup("Audit");
+        tblTop.AddString("ModifiedBy", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).SetGroup("Audit").LookupSource = DbConfig.SysAppUserTableName;
         tblTop.AddDateTime("PostedAt", Flags: FieldFlags.ReadOnlyUI).SetNullable(true).SetGroup("Audit");
-        tblTop.AddString("PostedBy", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).SetGroup("Audit");
+        tblTop.AddString("PostedBy", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).SetGroup("Audit").LookupSource = DbConfig.SysAppUserTableName;
         tblTop.AddDateTime("CancelledAt", Flags: FieldFlags.ReadOnlyUI).SetNullable(true).SetGroup("Audit");
-        tblTop.AddString("CancelledBy", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).SetGroup("Audit");
+        tblTop.AddString("CancelledBy", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).SetGroup("Audit").LookupSource = DbConfig.SysAppUserTableName;
         TableDef tblCancelledDocument = tblTop.AddJoin("CancelledDocumentId", "JournalEntry", "CancelledDocument", "Id");
         tblCancelledDocument.AddId("Id").SetNullable(false);
         tblCancelledDocument.AddString("Code", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyEdit | FieldFlags.ReadOnlyUI).SetNullable(false);
@@ -104,13 +121,15 @@ from
         Select.AddFilter("SourceTable", FieldName: "SourceTable", FilterDataType: DataFieldType.String);
         Select.AddFilter("TotalCredit", FieldName: "TotalCredit", FilterDataType: DataFieldType.Decimal);
         Select.AddFilter("TotalDebit", FieldName: "TotalDebit", FilterDataType: DataFieldType.Decimal);
-        Select.AddFilter("Status", FieldName: "Status", FilterDataType: DataFieldType.Integer);
-        Select.AddFilter("TradeType", FieldName: "TradeType", FilterDataType: DataFieldType.Integer);
+        Select.AddFilter("TradeStatus", FieldName: "TradeStatus", FilterDataType: DataFieldType.String);
+        Select.AddFilter("TradeType", FieldName: "TradeType", FilterDataType: DataFieldType.String);
         Select.ColumnTypes["Id"] = DataColumnType.Text;
         Select.ColumnTypes["Code"] = DataColumnType.Text;
         Select.ColumnTypes["DocumentTypeId"] = DataColumnType.Text;
-        Select.ColumnTypes["TradeType"] = DataColumnType.Integer;
-        Select.ColumnTypes["Status"] = DataColumnType.Integer;
+        Select.ColumnTypes["TradeTypeId"] = DataColumnType.Integer;
+        Select.ColumnTypes["TradeType"] = DataColumnType.Text;
+        Select.ColumnTypes["StatusId"] = DataColumnType.Integer;
+        Select.ColumnTypes["TradeStatus"] = DataColumnType.Text;
         Select.ColumnTypes["EntryDate"] = DataColumnType.Date;
         Select.ColumnTypes["DocumentDate"] = DataColumnType.Date;
         Select.ColumnTypes["IsLocked"] = DataColumnType.Boolean;

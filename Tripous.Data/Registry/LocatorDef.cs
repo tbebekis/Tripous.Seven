@@ -245,6 +245,11 @@ public class LocatorDef : BaseDef
         set { if (fKeyField != value) { fKeyField = value; NotifyPropertyChanged(nameof(KeyField)); } }
     }
     /// <summary>
+    /// Gets or sets the actions offered by the locator menu.
+    /// </summary>
+    public LocatorActions AllowedActions { get; set; } = LocatorActions.All;
+
+    /// <summary>
     /// Gets or sets the desktop form name used by reference menus.
     /// </summary>
     public string Form

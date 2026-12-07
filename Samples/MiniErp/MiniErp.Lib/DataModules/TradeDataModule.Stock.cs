@@ -96,19 +96,13 @@ select UnitOfMeasureId, UnitOfMeasureName, UnitRatio from TradeLine where Id = :
             return SourceRatio;
         }
 
-        DataRow Unit = Store.SelectResults(@"
-select U.Id, U.Name, P.PrimaryUnitOfMeasureId, PU.Ratio
-from Product P
-join UnitOfMeasure U on U.Id = coalesce(:Unit, P.PrimaryUnitOfMeasureId)
-left join ProductUnitOfMeasure PU on PU.ProductId = P.Id and PU.UnitId = U.Id
-where P.Id = :Product",
-            new SqlParams().Add("Product", Line["ProductId"]).Add("Unit", Line["UnitOfMeasureId"]));
+        DataRow Unit = LoadCommercialUnit(Line, Line["UnitOfMeasureId"]);
         if ((!Saving && Line.IsNull("UnitOfMeasureId")) || Unit == null)
         {
             throw new InvalidOperationException($"Line {LineNumber}: Select an applicable unit of measure.");
         }
 
-        decimal Ratio = Equals(Unit["Id"], Unit["PrimaryUnitOfMeasureId"]) ? 1m : Convert.ToDecimal(Unit["Ratio"] is DBNull ? 0m : Unit["Ratio"]);
+        decimal Ratio = GetCommercialUnitRatio(Unit);
         if (Ratio <= 0m)
         {
             throw new InvalidOperationException($"Line {LineNumber}: Select an applicable unit of measure.");
@@ -121,6 +115,63 @@ where P.Id = :Product",
             Line["UnitRatio"] = Ratio;
         }
         return Ratio;
+    }
+
+    /// <summary>
+    /// Resolves an explicit unit or the applicable sales or purchase default for the product.
+    /// </summary>
+    protected DataRow LoadCommercialUnit(DataRow Line, object UnitId)
+    {
+        string DefaultField = TradeType == (int)MiniErp.Common.TradeType.Purchases
+            ? "PurchaseUnitOfMeasureId"
+            : "SalesUnitOfMeasureId";
+
+        return Store.SelectResults($@"
+select U.Id, U.Name, P.PrimaryUnitOfMeasureId, PU.Ratio
+from Product P
+left join ProductUnitOfMeasure D on D.ProductId = P.Id and D.UnitId = P.{DefaultField}
+    and D.IsActive = 1 and D.Ratio > 0
+join UnitOfMeasure U on U.Id = coalesce(:Unit, D.UnitId, P.PrimaryUnitOfMeasureId)
+left join ProductUnitOfMeasure PU on PU.ProductId = P.Id and PU.UnitId = U.Id
+where P.Id = :Product",
+            new SqlParams().Add("Product", Line["ProductId"]).Add("Unit", UnitId));
+    }
+
+    /// <summary>
+    /// Returns the number of base units in a resolved commercial unit.
+    /// </summary>
+    static protected decimal GetCommercialUnitRatio(DataRow Unit)
+    {
+        if (Unit == null)
+        {
+            return 0m;
+        }
+
+        if (Equals(Unit["Id"], Unit["PrimaryUnitOfMeasureId"]))
+        {
+            return 1m;
+        }
+
+        return Unit.IsNull("Ratio") ? 0m : Convert.ToDecimal(Unit["Ratio"]);
+    }
+
+    /// <summary>
+    /// Populates the unit for an independent draft line whose product has been selected.
+    /// </summary>
+    void ApplyDefaultCommercialUnit(DataRow Line)
+    {
+        if (IsCommitting || !Line.IsNull("SourceTradeLineId") || !Line.IsNull("UnitOfMeasureId") || Line.IsNull("ProductId"))
+        {
+            return;
+        }
+
+        DataRow Unit = LoadCommercialUnit(Line, Line["UnitOfMeasureId"]);
+        if (Unit != null)
+        {
+            Line["UnitOfMeasureId"] = Unit["Id"];
+            Line["UnitOfMeasureName"] = Unit["Name"];
+            Line["UnitRatio"] = GetCommercialUnitRatio(Unit);
+        }
     }
 
     /// <summary>

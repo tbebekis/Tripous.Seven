@@ -87,8 +87,8 @@ from
         TableDef Product = Lines.AddJoin("ProductId", "Product", "Product", "Id");
         Product.AddString("Code", MaxLength: 40);
         Product.AddString("Name", MaxLength: 96);
-        Lines.AddString("ProductCode", MaxLength: 40, Flags: FieldFlags.Hidden);
-        Lines.AddString("ProductName", MaxLength: 96, Flags: FieldFlags.Hidden);
+        Lines.AddString("ProductCode", MaxLength: 40, Flags: FieldFlags.None).SetSnapshotOf("Product.Code");
+        Lines.AddString("ProductName", MaxLength: 96, Flags: FieldFlags.None).SetSnapshotOf("Product.Name");
         Lines.AddString("UnitOfMeasureId", MaxLength: 40, TitleKey: "Primary Unit", Flags: FieldFlags.ReadOnlyUI).LookupSource = "UnitOfMeasure";
         Lines.AddDecimal("SystemQuantity", Decimals: 4, Flags: FieldFlags.ReadOnlyUI).SetDefaultValue("0");
         Lines.AddDecimal("CountedQuantity", Decimals: 4).SetDefaultValue("0");

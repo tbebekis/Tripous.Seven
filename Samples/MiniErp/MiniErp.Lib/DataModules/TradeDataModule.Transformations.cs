@@ -53,11 +53,11 @@ public abstract partial class TradeDataModule
 
                 DataRow Line = tblLines.NewRow();
                 CopyDocumentFields(SourceLine, Line,
-                    ["ProductId", "Product__Code", "Product__Name", "Description", "UnitOfMeasureId", "UnitOfMeasureName", "UnitRatio", "LineTypeId", "UnitPrice", "DiscountPercent"]);
+                    ["ProductId", "ProductCode", "ProductName", "TaxProductGroupId", "Description", "UnitOfMeasureId", "UnitOfMeasureName", "UnitRatio", "LineTypeId", "UnitPrice", "DiscountPercent"]);
                 Line["SourceTradeLineId"] = SourceLine["Id"];
-            Line["SourceTradeLine__ProductCode"] = SourceLine["ProductCode"];
-            Line["SourceTradeLine__ProductName"] = SourceLine["ProductName"];
-            Line["SourceTradeLine__UnitOfMeasureName"] = SourceLine["UnitOfMeasureName"];
+                Line["SourceTradeLine__ProductCode"] = SourceLine["ProductCode"];
+                Line["SourceTradeLine__ProductName"] = SourceLine["ProductName"];
+                Line["SourceTradeLine__UnitOfMeasureName"] = SourceLine["UnitOfMeasureName"];
                 Line["WarehouseId"] = SourceLine.IsNull("WarehouseId") ? Source.CurrentRow["WarehouseId"] : SourceLine["WarehouseId"];
                 Line["Quantity"] = Quantity;
                 tblLines.Rows.Add(Line);

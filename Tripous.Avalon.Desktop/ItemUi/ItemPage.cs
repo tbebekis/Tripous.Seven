@@ -1036,8 +1036,25 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
     /// <returns>True if the command can execute; otherwise, false.</returns>
     public virtual bool CanExecute(ReferenceMenuCommandContext Context)
     {
-        if (IsReadOnly || Context == null || Context.Binding == null)
+        if (IsReadOnly || Context?.Binding == null ||
+            !ReferenceMenuCommandContext.IsAllowed(Context.Binding.LocatorDef, Context.ActionType))
+        {
             return false;
+        }
+
+        if (Context.Binding.LocatorDef != null && Context.ActionType != ReferenceMenuActionType.Clear)
+        {
+            FormDef Form = string.IsNullOrWhiteSpace(Context.FormName) ? null : DataFormContext.RegistryFinder.FindForm(Context.FormName);
+            if (Form == null || (Form.IsReadOnly && Context.ActionType is ReferenceMenuActionType.Add or ReferenceMenuActionType.Edit))
+            {
+                return false;
+            }
+            if (this.Context.DetailReferences == null &&
+                DataFormContext.RegistryFinder.FindModule(Form.Module)?.CanAccess(Module?.UserContext?.CurrentUser) != true)
+            {
+                return false;
+            }
+        }
 
         if (this.Context.DetailReferences != null)
         {
@@ -1053,13 +1070,13 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
                         || Context.Binding is ControlBinding { Control: ComboBox });
             }
 
-            if (Context.ActionType is ReferenceMenuActionType.ShowList or ReferenceMenuActionType.Edit or ReferenceMenuActionType.Add)
+            if (Context.ActionType is ReferenceMenuActionType.ShowList or ReferenceMenuActionType.View or ReferenceMenuActionType.Edit or ReferenceMenuActionType.Add)
             {
                 return (Context.Binding.LookupSource != null || Context.Binding.LocatorDef != null)
                     && DataFormContext.ReferenceDataSourceFactory != null
                     && !string.IsNullOrWhiteSpace(Context.FormName)
                     && DataFormContext.RegistryFinder.FindForm(Context.FormName) != null
-                    && (Context.ActionType != ReferenceMenuActionType.Edit || !Sys.IsNull(Context.RowId));
+                    && (Context.ActionType is not (ReferenceMenuActionType.Edit or ReferenceMenuActionType.View) || !Sys.IsNull(Context.RowId));
             }
 
             return Context.ActionType == ReferenceMenuActionType.Clear
@@ -1074,6 +1091,7 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
                 return !string.IsNullOrWhiteSpace(Context.FormName);
             case ReferenceMenuActionType.Reload:
                 return Context.Binding.LookupSource != null;
+            case ReferenceMenuActionType.View:
             case ReferenceMenuActionType.Edit:
                 return !string.IsNullOrWhiteSpace(Context.FormName) && !Sys.IsNull(Context.RowId);
             case ReferenceMenuActionType.Clear:
@@ -1098,6 +1116,10 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
                 return ExecuteReferenceShowList(Context);
             case ReferenceMenuActionType.Reload:
                 return ExecuteReferenceReload(Context);
+            case ReferenceMenuActionType.View:
+                return this.Context.DetailReferences != null
+                    ? ExecuteRemoteReferenceAsync(Context, DataFormAction.Edit)
+                    : ShowLocalReferenceFormAsync(Context, DataFormAction.Edit, Context.RowId);
             case ReferenceMenuActionType.Edit:
                 return ExecuteReferenceEdit(Context);
             case ReferenceMenuActionType.Add:
@@ -1235,6 +1257,7 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
         DataFormContext Dialog = DataFormContext.CreateWithDataSource(Command.FormName, Source, Command.Caller, Finder);
         Dialog.StartAction = Action;
         Dialog.RowId = RowId;
+        ApplyLocatorFormActions(Command, Dialog);
         return await AppFormDialog.ShowModalDataForm(Dialog);
     }
     /// <summary>
@@ -1246,9 +1269,10 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
         DataFormContext Dialog = DataFormContext.CreateWithDataSource(Command.FormName, Source, Command.Caller, DataFormContext.RegistryFinder);
         Dialog.StartAction = StartAction;
         Dialog.RowId = Command.RowId;
+        ApplyLocatorFormActions(Command, Dialog);
         Dialog.ReferenceDataSourceFactory = DataFormContext.ReferenceDataSourceFactory;
         Command.FormContext = await AppFormDialog.ShowModalDataForm(Dialog);
-        if (IsSuccessfulReferenceResult(Command))
+        if (Command.ActionType != ReferenceMenuActionType.View && IsSuccessfulReferenceResult(Command))
         {
             object Value = Command.FormContext.ResultData;
             if (Command.Binding.LocatorDef != null)
@@ -1268,6 +1292,38 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
 
         return Command.FormContext;
     }
+    /// <summary>
+    /// Applies locator restrictions to the opened reference form.
+    /// </summary>
+    static void ApplyLocatorFormActions(ReferenceMenuCommandContext Command, DataFormContext Dialog)
+    {
+        if (Command.Binding.LocatorDef is not LocatorDef Locator)
+        {
+            return;
+        }
+
+        if (!Locator.AllowedActions.HasFlag(LocatorActions.Add))
+        {
+            Dialog.InvalidActions |= DataFormAction.Insert;
+        }
+        if (!Locator.AllowedActions.HasFlag(LocatorActions.Edit))
+        {
+            Dialog.InvalidActions |= DataFormAction.Delete;
+            if (!Locator.AllowedActions.HasFlag(LocatorActions.View) ||
+                Locator.AllowedActions.HasFlag(LocatorActions.Add))
+            {
+                if (Command.ActionType != ReferenceMenuActionType.View)
+                {
+                    Dialog.InvalidActions |= DataFormAction.Edit;
+                }
+            }
+        }
+
+        Dialog.ForceReadOnly = Command.ActionType == ReferenceMenuActionType.View ||
+            (Command.ActionType == ReferenceMenuActionType.ShowList &&
+             (Locator.AllowedActions & (LocatorActions.Edit | LocatorActions.Add)) == LocatorActions.None);
+    }
+
     /// <summary>
     /// Resolves an accepted locator choice and updates the reference and its display fields.
     /// </summary>
