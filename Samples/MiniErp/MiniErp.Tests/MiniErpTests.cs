@@ -146,6 +146,77 @@ public sealed class MiniErpTests : IDisposable
         Assert.Equal(0m, Convert.ToDecimal(fStore.SelectResult("select Balance from FinanceBalance")));
     }
 
+    /// <summary>
+    /// Posts a full settlement, credits the settled invoice, and reverses the settlement.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CreditsFullySettledInvoiceAndReversesPayment(bool IsSale)
+    {
+        TradeDataModule Invoice = IsSale
+            ? OpenPostedInvoice(OpenPostedDelivery())
+            : OpenPostedPurchaseInvoice(OpenPostedPurchaseDelivery());
+        PaymentDataModule Payment = IsSale
+            ? ((SalesInvoiceDataModule)Invoice).CreateCustomerReceipt()
+            : ((PurchaseInvoiceDataModule)Invoice).CreateSupplierPayment();
+
+        const string PartnerBalanceSql = "select Balance from FinanceBalance where PersonId is not null";
+        const string BankBalanceSql = "select Balance from FinanceBalance where CompanyBankAccountId is not null";
+        decimal Amount = IsSale ? 359.72m : 33.90m;
+        decimal SignedAmount = IsSale ? Amount : -Amount;
+        Payment.Commit(true);
+        object PaymentId = Payment.Id;
+        Payment.Post();
+        Assert.True(Payment.Edit(PaymentId));
+        Assert.Equal(Amount, Payment.CurrentRow.Field<decimal>("SettledAmount"));
+        Assert.Equal(0m, Payment.CurrentRow.Field<decimal>("UnappliedAmount"));
+        Assert.Equal(0m, Convert.ToDecimal(fStore.SelectResult(PartnerBalanceSql)));
+        Assert.Equal(SignedAmount, Convert.ToDecimal(fStore.SelectResult(BankBalanceSql)));
+
+        TradeDataModule Credit = IsSale
+            ? ((SalesInvoiceDataModule)Invoice).CreateCreditNote()
+            : ((PurchaseInvoiceDataModule)Invoice).CreateCreditNote();
+        Credit.Commit(true);
+        Credit.Post();
+        Assert.Equal(-SignedAmount, Convert.ToDecimal(fStore.SelectResult(PartnerBalanceSql)));
+        Assert.Equal(SignedAmount, Convert.ToDecimal(fStore.SelectResult(BankBalanceSql)));
+
+        PaymentDataModule Cancellation = Payment.CreateCancellation();
+        Cancellation.Commit(true);
+        string Code = Cancellation.Post();
+        Assert.True(Payment.Edit(PaymentId));
+        Assert.Equal(TradeStatus.Cancelled, Payment.Status);
+        Assert.Equal(0m, Convert.ToDecimal(fStore.SelectResult(PartnerBalanceSql)));
+        Assert.Equal(0m, Convert.ToDecimal(fStore.SelectResult(BankBalanceSql)));
+        DataRow Journal = fStore.SelectResults(@"
+select TotalDebit, TotalCredit from JournalEntry where DocumentCode = :Code", new SqlParams().Add("Code", Code));
+        Assert.Equal(Amount, Convert.ToDecimal(Journal["TotalDebit"]));
+        Assert.Equal(Amount, Convert.ToDecimal(Journal["TotalCredit"]));
+    }
+
+    /// <summary>
+    /// Blocks manual invoice lines until a parent and its trading partner are available.
+    /// </summary>
+    [Fact]
+    public async Task RequiresPurchaseInvoiceHeaderBeforeAddingLine()
+    {
+        AppUser User = CreateFirstUser();
+        SampleData.Load(fConnection, User.Id);
+        DataModule Invoice = DataRegistry.CreateModule("PurchaseInvoice", new UserContext(User));
+        MemTable tblLines = Invoice.GetTable("TradeLine");
+        Assert.False(Invoice.CanAddDetailLine(tblLines));
+
+        Invoice.Insert();
+        Assert.False(Invoice.CanAddDetailLine(tblLines));
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await Invoice.AddDetailAsync(tblLines));
+        Assert.Empty(tblLines.Rows.Cast<DataRow>());
+
+        Invoice.CurrentRow["PersonId"] = fStore.SelectResult("select Id from Person where Code = 'SUP-HELIOS'");
+        Assert.True(Invoice.CanAddDetailLine(tblLines));
+        Assert.Same(await Invoice.AddDetailAsync(tblLines), Assert.Single(tblLines.Rows.Cast<DataRow>()));
+    }
+
     // ● constructors
     /// <summary>
     /// Registers the application descriptors once for this test class.
@@ -2432,6 +2503,20 @@ values ('test-main', 'TEST-Z', 'Stock Test Main', :CompanyId, :MainType),
         Assert.Equal(56.613m, Issue.CurrentRow.Field<decimal>("TotalCostAmount"));
         Assert.Equal(305m, GetBeansBalance(Main));
         Assert.Equal(2, fStore.IntegerResult("select count(*) from StockMovement where SourceModule = 'StockTrade'", 0));
+
+        StockTradeDataModule Cancellation = Issue.CreateCancellation();
+        Cancellation.Commit(true);
+        string CancellationCode = Cancellation.Post();
+        Assert.True(Issue.Edit(IssueId));
+        Assert.Equal(TradeStatus.Cancelled, Issue.Status);
+        Assert.Equal(310m, GetBeansBalance(Main));
+        Assert.Equal(3, fStore.IntegerResult("select count(*) from StockMovement where SourceModule = 'StockTrade'", 0));
+        DataRow Movement = fStore.SelectResults(@"
+select Direction, PrimaryQuantity, CostAmount from StockMovement where DocumentCode = :Code",
+            new SqlParams().Add("Code", CancellationCode));
+        Assert.Equal(1, Convert.ToInt32(Movement["Direction"]));
+        Assert.Equal(5m, Convert.ToDecimal(Movement["PrimaryQuantity"]));
+        Assert.Equal(56.613m, Convert.ToDecimal(Movement["CostAmount"]));
     }
 
     /// <summary>
