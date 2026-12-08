@@ -7,6 +7,14 @@ namespace MiniErp.Lib;
 public sealed class JournalEntryDataModule : DocumentDataModule
 {
     /// <summary>
+    /// Recalculates the debit and credit totals for a restored journal draft.
+    /// </summary>
+    protected override void RecalculateDraft(DataRow ChangedRow, string FieldName)
+    {
+        UpdateDraftTotals();
+    }
+
+    /// <summary>
     /// Sets the manual journal type and accounting date.
     /// </summary>
     protected override void SetDefaultValues()

@@ -11,25 +11,7 @@ public sealed class ProductDataModule : DataModule
     /// </summary>
     public HashSet<string> GetApplicableUnitIds()
     {
-        HashSet<string> Result = new(StringComparer.OrdinalIgnoreCase);
-        string PrimaryUnit = CurrentRow?.Field<string>("PrimaryUnitOfMeasureId");
-        if (!string.IsNullOrWhiteSpace(PrimaryUnit))
-        {
-            Result.Add(PrimaryUnit);
-        }
-
-        foreach (DataRow Row in GetTable("ProductUnitOfMeasure").Rows)
-        {
-            if (Row.RowState != DataRowState.Deleted
-                && !Row.IsNull("IsActive") && Convert.ToBoolean(Row["IsActive"])
-                && Row.Field<decimal?>("Ratio") > 0m
-                && Row.Field<string>("UnitId") is string UnitId)
-            {
-                Result.Add(UnitId);
-            }
-        }
-
-        return Result;
+        return ProductUnits.GetApplicableIds(CurrentRow, GetTable("ProductUnitOfMeasure").Rows.Cast<DataRow>());
     }
     /// <summary>
     /// Rejects default units that do not belong to the edited product.

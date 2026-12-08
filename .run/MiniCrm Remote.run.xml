@@ -1,7 +1,7 @@
 <component name="ProjectRunConfigurationManager">
   <configuration default="false" name="MiniCrm Remote" type="CompoundRunConfigurationType">
-    <toRun name="MiniCrm.RemApp" type="DotNetProject" />
     <toRun name="MiniCrm.WebApi" type="LaunchSettings" />
+    <toRun name="MiniCrm.RemApp" type="DotNetProject" />
     <method v="2" />
   </configuration>
 </component>

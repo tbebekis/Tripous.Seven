@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <AvaloniaXaml Include="../MiniErp.App/MainWindow.axaml" Link="MainWindow.axaml" />
+    <Compile Include="../MiniErp.App/MainWindow.axaml.cs" Link="MainWindow.axaml.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../Tripous.Avalon.Desktop/Tripous.Avalon.Desktop.csproj" />
+    <ProjectReference Include="../MiniErp.Common/MiniErp.Common.csproj" />
+    <ProjectReference Include="../../../Tripous.RemoteOps/Tripous.RemoteOps.csproj" />
+  </ItemGroup>
+</Project>

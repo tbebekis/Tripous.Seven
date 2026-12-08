@@ -16,6 +16,7 @@
                     <TextBlock Text="Scope" VerticalAlignment="Center"/>
                     <ComboBox Name="cboScope" Width="140"/>
                     <TextBlock Name="txtOwner" VerticalAlignment="Center"/>
+                    <Button Name="btnRemoteConnection" Content="Web API Address" IsVisible="False"/>
                 </StackPanel>
             </Border>
             <Border DockPanel.Dock="Bottom" Padding="0,8,0,0">

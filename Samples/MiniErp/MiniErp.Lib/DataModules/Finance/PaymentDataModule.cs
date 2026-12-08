@@ -6,6 +6,14 @@ namespace MiniErp.Lib;
 [TypeStore]
 public sealed partial class PaymentDataModule : DocumentDataModule
 {
+    /// <summary>
+    /// Recalculates the settled and unapplied amounts of a restored payment draft.
+    /// </summary>
+    protected override void RecalculateDraft(DataRow ChangedRow, string FieldName)
+    {
+        CalculateTotals();
+    }
+
     const string PostedSettlementSql = @"
 select sum(S.Amount)
 from PaymentSettlement S

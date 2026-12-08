@@ -1,0 +1,7 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="MiniErp Remote" type="CompoundRunConfigurationType">
+    <toRun name="MiniErp.WebApi" type="LaunchSettings" />
+    <toRun name="MiniErp.RemApp" type="DotNetProject" />
+    <method v="2" />
+  </configuration>
+</component>

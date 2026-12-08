@@ -248,7 +248,6 @@ CREATE TABLE {TableName} (
 ";
         Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
     }
-
     /// <summary>
     /// Registers the TradeTax table adapted from TinyERP.
     /// </summary>
@@ -277,7 +276,6 @@ CREATE TABLE {TableName} (
 ";
         Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
     }
-
     /// <summary>
     /// Registers the TradeLineTax table adapted from TinyERP.
     /// </summary>
@@ -315,7 +313,6 @@ CREATE TABLE {TableName} (
 ";
         Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
     }
-
     /// <summary>
     /// Registers the StockReservation table adapted from TinyERP.
     /// </summary>
@@ -347,7 +344,6 @@ CREATE TABLE {TableName} (
 ";
         Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
     }
-
     /// <summary>
     /// Registers the Account table adapted from TinyERP.
     /// </summary>
@@ -379,7 +375,6 @@ CREATE TABLE {TableName} (
 ";
         Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
     }
-
     /// <summary>
     /// Registers the Asset table adapted from TinyERP.
     /// </summary>
@@ -433,7 +428,6 @@ CREATE TABLE {TableName} (
 ";
         Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
     }
-
     /// <summary>
     /// Registers the StockTrade table adapted from TinyERP.
     /// </summary>
@@ -492,7 +486,6 @@ CREATE TABLE {TableName} (
 ";
         Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
     }
-
     /// <summary>
     /// Registers the StockMovement table adapted from TinyERP.
     /// </summary>
@@ -545,7 +538,6 @@ CREATE TABLE {TableName} (
 ";
         Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
     }
-
     /// <summary>
     /// Registers the StockCount table adapted from TinyERP.
     /// </summary>
@@ -585,7 +577,6 @@ CREATE TABLE {TableName} (
 ";
         Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
     }
-
     /// <summary>
     /// Registers the FinanceMovement table adapted from TinyERP.
     /// </summary>
@@ -645,7 +636,6 @@ CREATE TABLE {TableName} (
 ";
         Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
     }
-
     /// <summary>
     /// Registers the Payment table adapted from TinyERP.
     /// </summary>
@@ -722,7 +712,6 @@ CREATE TABLE {TableName} (
 ";
         Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
     }
-
     /// <summary>
     /// Registers the JournalEntry table adapted from TinyERP.
     /// </summary>
@@ -783,7 +772,6 @@ CREATE TABLE {TableName} (
 ";
         Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
     }
-
     /// <summary>
     /// Registers the StockBalance table adapted from TinyERP.
     /// </summary>
@@ -813,7 +801,6 @@ CREATE TABLE {TableName} (
 ";
         Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
     }
-
     /// <summary>
     /// Registers the StockCountLine table adapted from TinyERP.
     /// </summary>
@@ -850,7 +837,6 @@ CREATE TABLE {TableName} (
 ";
         Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
     }
-
     /// <summary>
     /// Registers the FinanceBalance table adapted from TinyERP.
     /// </summary>
@@ -887,7 +873,6 @@ CREATE TABLE {TableName} (
 ";
         Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
     }
-
     /// <summary>
     /// Registers the PaymentSettlement table adapted from TinyERP.
     /// </summary>
@@ -915,7 +900,6 @@ CREATE TABLE {TableName} (
 ";
         Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
     }
-
     /// <summary>
     /// Registers the JournalEntryLine table adapted from TinyERP.
     /// </summary>
@@ -955,7 +939,6 @@ CREATE TABLE {TableName} (
 ";
         Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
     }
-
     /// <summary>
     /// Registers the AssetDepreciationLine table adapted from TinyERP.
     /// </summary>
@@ -988,7 +971,6 @@ CREATE TABLE {TableName} (
 ";
         Version.Tables.Add(new SchemaItem { Name = TableName, SqlText = SqlText });
     }
-
     /// <summary>
     /// Registers the StockTradeLine table adapted from TinyERP.
     /// </summary>
@@ -1180,6 +1162,7 @@ select '39d544d5-936e-4852-9d8d-383b888269c3', 'STK-CNT', 'Stock Count', {(int)T
        Id, 'StockCount', 1, 1
 from {DbConfig.SysNumberSeriesTableName}
 where Code = 'StockCount'");
+        RegisterCommercialUnitDefaults(Version);
     }
 
     // ● properties

@@ -217,6 +217,38 @@ select TotalDebit, TotalCredit from JournalEntry where DocumentCode = :Code", ne
         Assert.Same(await Invoice.AddDetailAsync(tblLines), Assert.Single(tblLines.Rows.Cast<DataRow>()));
     }
 
+    /// <summary>
+    /// Recalculates a working sales order while preserving pending edits and the persisted draft.
+    /// </summary>
+    [Fact]
+    public void RecalculatesWorkingOrderWithoutSaving()
+    {
+        DataModule Order = OpenSampleOrder();
+        JsonDataModule Draft = Order.JsonInitialize();
+        JsonDataTable Header = Draft.Tables.Single(Table => Table.Name == "Trade");
+        JsonDataTable Lines = Draft.Tables.Single(Table => Table.Name == "TradeLine");
+        JsonDataRow Beans = Lines.Rows.Single(Row => Equals(Row.Data[Lines.Columns.FindIndex(Column => Column.Name == "ProductCode")], "000002"));
+        string RowKey = (string)Beans.Data[Lines.Columns.FindIndex(Column => Column.Name == "Id")];
+        int UnitPrice = Lines.Columns.FindIndex(Column => Column.Name == "UnitPrice");
+        int ExternalRef = Header.Columns.FindIndex(Column => Column.Name == "ExternalRef");
+        int TotalAmount = Header.Columns.FindIndex(Column => Column.Name == "TotalAmount");
+        Beans.Data[UnitPrice] = 30m;
+        Beans.State = (int)DataRowState.Modified;
+        Assert.Single(Header.Rows).Data[ExternalRef] = "Pending edit";
+        Assert.Single(Header.Rows).State = (int)DataRowState.Modified;
+
+        SalesOrderDataModule Preview = (SalesOrderDataModule)DataRegistry.CreateModule("SalesOrder", Order.UserContext);
+        JsonDataModule Calculated = Preview.JsonCalculate(Draft, "TradeLine", "UnitPrice", RowKey);
+        JsonDataRow CalculatedHeader = Assert.Single(Calculated.Tables.Single(Table => Table.Name == "Trade").Rows);
+        Assert.Equal("Pending edit", CalculatedHeader.Data[ExternalRef]);
+        Assert.Equal(377.80m, Convert.ToDecimal(CalculatedHeader.Data[TotalAmount]));
+        Assert.Equal((int)DataRowState.Modified, CalculatedHeader.State);
+
+        Assert.True(Order.Edit(Order.Id));
+        Assert.True(Order.CurrentRow.IsNull("ExternalRef"));
+        Assert.Equal(359.72m, Order.CurrentRow.Field<decimal>("TotalAmount"));
+    }
+
     // ● constructors
     /// <summary>
     /// Registers the application descriptors once for this test class.
@@ -281,6 +313,29 @@ select count(*) from pragma_table_info('ProductUnitOfMeasure')
 where name in ('IsSalesDefault', 'IsPurchaseDefault')")));
         Assert.True(fStore.TableExists("TradeLine"));
         Assert.Equal(1, Convert.ToInt32(fStore.SelectResult("select count(*) from DocumentType where ModuleName = 'SalesOrder'")));
+        Assert.Null(Schema.Find(3));
+        Assert.False(fStore.TableExists("AppUserSession"));
+    }
+
+    /// <summary>
+    /// Upgrades a desktop database with the API session schema and preserves its data.
+    /// </summary>
+    [Fact]
+    public void AddsWebApiSchemaToAnExistingDesktopDatabase()
+    {
+        DataModule Order = OpenSampleOrder();
+        object OrderId = Order.Id;
+        Assert.False(fStore.TableExists("AppUserSession"));
+        Assert.False(fStore.TableExists("DataProtectionKey"));
+
+        Schema Schema = Registry.RegisterSchemas(fConnection.Name, IncludeWebApi: true);
+        Schema.Execute();
+        Schema.Execute();
+
+        Assert.True(fStore.TableExists("AppUserSession"));
+        Assert.True(fStore.TableExists("DataProtectionKey"));
+        Assert.True(Order.Edit(OrderId));
+        Assert.Equal("DRAFT-SO-SAMPLE-001", Order.CurrentRow["Code"]);
     }
     /// <summary>
     /// Applies separate commercial unit defaults and preserves a manually supplied unit.

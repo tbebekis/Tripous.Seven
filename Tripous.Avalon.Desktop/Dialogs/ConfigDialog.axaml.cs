@@ -207,7 +207,7 @@ public partial class ConfigDialog : Window
         foreach (ConfigPropertyDef Def in Defs)
         {
             Grid Row = new();
-            Row.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(220)));
+            Row.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(300)));
             Row.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(1, GridUnitType.Star)));
             Row.Margin = new Thickness(0, 0, 0, 8);
             Row.Children.Add(CreateLabel(Def));
@@ -218,22 +218,27 @@ public partial class ConfigDialog : Window
             fControls[Def] = Control;
         }
     }
+    /// <summary>
+    /// Displays each settings group in its own collapsible section.
+    /// </summary>
     void AddScalarTab(List<ConfigPropertyDef> Defs)
     {
         StackPanel Panel = new();
         Panel.Margin = new Thickness(10);
-        Panel.Spacing = 0;
-        foreach (IGrouping<string, ConfigPropertyDef> Group in Defs.GroupBy(Def => Def.GroupName ?? string.Empty))
+        Panel.Spacing = 8;
+        foreach (IGrouping<string, ConfigPropertyDef> Group in Defs.GroupBy(
+            Def => string.IsNullOrWhiteSpace(Def.GroupName) ? string.Empty : Def.GroupName))
         {
-            if (!string.IsNullOrWhiteSpace(Group.Key))
+            StackPanel Rows = new();
+            AddScalarRows(Rows, Group);
+            Expander Section = new()
             {
-                TextBlock Header = new();
-                Header.Text = Group.Key;
-                Header.FontWeight = FontWeight.SemiBold;
-                Header.Margin = new Thickness(0, 6, 0, 8);
-                Panel.Children.Add(Header);
-            }
-            AddScalarRows(Panel, Group);
+                Header = Group.Key.Length == 0 ? "General" : Group.Key,
+                Content = Rows,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            };
+            Panel.Children.Add(Section);
         }
         ScrollViewer ScrollViewer = new();
         ScrollViewer.Content = Panel;
@@ -421,10 +426,24 @@ public partial class ConfigDialog : Window
     /// </summary>
     static public async Task ShowJsonModal(string Text, Func<string, Task> SaveJson, Control Caller)
     {
+        await ShowJsonModal(Text, SaveJson, Caller, null);
+    }
+
+    /// <summary>
+    /// Shows the settings packet and optionally allows editing the client's local API address.
+    /// </summary>
+    static public async Task ShowJsonModal(string Text, Func<string, Task> SaveJson, Control Caller,
+        Func<Window, Task> EditRemoteConnection)
+    {
         ArgumentNullException.ThrowIfNull(SaveJson);
         ConfigDialogPacket Packet = Json.Deserialize<ConfigDialogPacket>(Text)
             ?? throw new InvalidOperationException("The settings packet is empty.");
         ConfigDialog Dialog = new(null, false, Packet, SaveJson);
+        if (EditRemoteConnection != null)
+        {
+            Dialog.btnRemoteConnection.IsVisible = true;
+            Dialog.btnRemoteConnection.Click += async (_, _) => await EditRemoteConnection(Dialog);
+        }
         await Dialog.ShowDialog((Caller ?? Ui.MainWindow).GetOwnerWindow());
     }
     /// <summary>

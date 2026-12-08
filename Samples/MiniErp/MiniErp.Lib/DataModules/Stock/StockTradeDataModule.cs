@@ -9,6 +9,18 @@ public sealed partial class StockTradeDataModule : DocumentDataModule
     bool fUpdatingLine;
 
     /// <summary>
+    /// Recalculates quantities and costs for the restored stock transaction.
+    /// </summary>
+    protected override void RecalculateDraft(DataRow ChangedRow, string FieldName)
+    {
+        foreach (DataRow Line in ActiveLines())
+        {
+            CalculateLine(Line);
+        }
+        CalculateTotal();
+    }
+
+    /// <summary>
     /// Requires the stock operation and its warehouses before entering transaction lines.
     /// </summary>
     public override bool CanAddDetailLine(MemTable Detail)

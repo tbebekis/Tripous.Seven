@@ -162,6 +162,14 @@ public abstract partial class TradeDataModule : DocumentDataModule
 
     // ● protected
     /// <summary>
+    /// Recalculates the commercial totals for a restored draft.
+    /// </summary>
+    protected override void RecalculateDraft(DataRow ChangedRow, string FieldName)
+    {
+        RecalculateAmounts(ChangedRow, FieldName);
+    }
+
+    /// <summary>
     /// Recalculates the draft amounts after an edit to a commercial input.
     /// </summary>
     protected override void ColumnChanged(MemTable Table, DataColumnChangeEventArgs Args)

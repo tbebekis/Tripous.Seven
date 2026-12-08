@@ -12,7 +12,6 @@ static public partial class Registry
     public const string SchemaDomain = "MiniErp";
 
     // ● private fields
-    static readonly List<SchemaVersionDef> fSchemaVersionList = [];
     static readonly List<RegistryVersion> fRegistryVersionList = [];
 
     // ● constructor
@@ -21,10 +20,6 @@ static public partial class Registry
     /// </summary>
     static Registry()
     {
-        fSchemaVersionList.AddRange([
-            new SchemaVersion1(),
-            new SchemaVersion2()
-        ]);
         fRegistryVersionList.AddRange([
             new RegistryVersion1(),
             new RegistryVersion2()
@@ -33,14 +28,17 @@ static public partial class Registry
 
     // ● static public
     /// <summary>
-    /// Registers database schema versions.
+    /// Registers the application schemas and, for the API host, its session schema.
     /// </summary>
-    static public Schema RegisterSchemas(string ConnectionName)
+    static public Schema RegisterSchemas(string ConnectionName, bool IncludeWebApi = false)
     {
         Schema Schema = Schemas.FindOrAdd(SchemaDomain, ConnectionName);
-        foreach (SchemaVersionDef Version in fSchemaVersionList)
-            Version.Register(Schema);
-        new SchemaVersion3(Db.GetConnectionInfo(ConnectionName).GetSqlProvider()).Register(Schema);
+        new SchemaVersion1().Register(Schema);
+        new SchemaVersion2(Db.GetConnectionInfo(ConnectionName).GetSqlProvider()).Register(Schema);
+        if (IncludeWebApi)
+        {
+            new SchemaVersion3().Register(Schema);
+        }
         return Schema;
     }
     /// <summary>

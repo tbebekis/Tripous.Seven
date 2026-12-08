@@ -1,0 +1,326 @@
+namespace MiniErp.WebApi;
+
+/// <summary>
+/// Issues protected tokens and checks session state against the shared database.
+/// </summary>
+internal sealed class ApiSessions
+{
+    // ● private fields
+    static readonly TimeSpan fAccessLifetime = TimeSpan.FromMinutes(15);
+    static readonly TimeSpan fSessionLifetime = TimeSpan.FromHours(8);
+    readonly IDataProtector fAccess;
+    readonly IDataProtector fRefresh;
+    readonly SqlStore fStore;
+    readonly string fUserTable = DbConfig.SysAppUserTableName;
+
+    // ● constructor
+    /// <summary>
+    /// Creates the token protectors and the session store.
+    /// </summary>
+    public ApiSessions(DbConnectionInfo Connection, IDataProtectionProvider Protection)
+    {
+        fAccess = Protection.CreateProtector("MiniErp.Access.v1");
+        fRefresh = Protection.CreateProtector("MiniErp.Refresh.v1");
+        fStore = new(Connection);
+    }
+
+    // ● private
+    /// <summary>
+    /// Protects a new pair of tokens within the original session lifetime.
+    /// </summary>
+    TokenResponse Issue(SessionToken Session, DateTime UtcNow)
+    {
+        DateTime AccessExpiry = UtcNow.Add(fAccessLifetime);
+        if (AccessExpiry > Session.ExpiresAt)
+        {
+            AccessExpiry = Session.ExpiresAt;
+        }
+
+        SessionToken AccessSession = Session with
+        {
+            ExpiresAt = AccessExpiry
+        };
+        string AccessJson = JsonSerializer.Serialize(AccessSession);
+        string AccessToken = fAccess.Protect(AccessJson);
+
+        string RefreshJson = JsonSerializer.Serialize(Session);
+        string RefreshToken = fRefresh.Protect(RefreshJson);
+
+        int ExpiresIn = (int)(AccessExpiry - UtcNow).TotalSeconds;
+        return new TokenResponse(AccessToken, RefreshToken, ExpiresIn);
+    }
+    /// <summary>
+    /// Reads an unexpired token for the specified purpose.
+    /// </summary>
+    static SessionToken Read(IDataProtector Protector, string Token, DateTime UtcNow)
+    {
+        if (string.IsNullOrWhiteSpace(Token) || Token.Length > 4096)
+        {
+            return null;
+        }
+
+        try
+        {
+            SessionToken Value = JsonSerializer.Deserialize<SessionToken>(Protector.Unprotect(Token));
+            if (Value == null || Value.ExpiresAt <= UtcNow)
+            {
+                return null;
+            }
+
+            return Value;
+        }
+        catch (CryptographicException)
+        {
+            return null;
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+    /// <summary>
+    /// Supplies the identity and current time for session queries.
+    /// </summary>
+    static SqlParams Parameters(SessionToken Token, DateTime Now)
+    {
+        return new SqlParams()
+            .Add("Id", Token.SessionId)
+            .Add("AppUserId", Token.UserId)
+            .Add("Now", Now);
+    }
+
+    // ● public
+    /// <summary>
+    /// Creates one session for an authenticated account.
+    /// <para>The session is saved to the database.</para>
+    /// </summary>
+    public TokenResponse CreateSession(AppUser User)
+    {
+        DateTime Now = DateTime.UtcNow;
+        SessionToken Session = new(Guid.NewGuid().ToString(), User.Id, Now.Add(fSessionLifetime), 1);
+        TokenResponse Tokens = Issue(Session, Now);
+        string SqlText = @"
+insert into AppUserSession (
+    Id, AppUserId, CreatedAt, ExpiresAt, RefreshTokenVersion
+)
+values (
+    :Id, :AppUserId, :Now, :ExpiresAt, :Version
+)";
+        SqlParams Params = Parameters(Session, Now)
+            .Add("ExpiresAt", Session.ExpiresAt)
+            .Add("Version", Session.Version);
+        fStore.ExecSql(SqlText, Params);
+        return Tokens;
+    }
+    /// <summary>
+    /// Validates an access token and loads the session's current user and permissions from the database.
+    /// </summary>
+    public SessionToken Authenticate(string AccessToken, out UserContext UserContext)
+    {
+        UserContext = null;
+        DateTime Now = DateTime.UtcNow;
+        SessionToken Token = Read(fAccess, AccessToken, Now);
+        if (Token == null)
+        {
+            return null;
+        }
+
+        string SqlText = $@"
+select U.Id, U.UserName, U.FullName, U.UserLevelId, U.CultureCode
+from AppUserSession S
+join {fUserTable} U on U.Id = S.AppUserId
+where S.Id = :Id
+    and S.AppUserId = :AppUserId
+    and S.ExpiresAt > :Now
+    and S.RevokedAt is null
+    and U.IsActive = 1
+";
+        using (DataTable tblUsers = fStore.Select(SqlText, Parameters(Token, Now)))
+        {
+            if (tblUsers.Rows.Count != 1)
+            {
+                return null;
+            }
+
+            DataRow Row = tblUsers.Rows[0];
+            UserContext = new(new AppUser
+            {
+                Id = Row.Field<string>("Id"),
+                UserName = Row.Field<string>("UserName"),
+                FullName = Row.Field<string>("FullName"),
+                UserLevel = (UserLevel)Convert.ToInt32(Row["UserLevelId"]),
+                CultureCode = Row.Field<string>("CultureCode"),
+                IsActive = true,
+            })
+            {
+                CompanyId = SystemSchema.DefaultCompanyId,
+                SessionId = Token.SessionId,
+            };
+            return Token;
+        }
+    }
+    /// <summary>
+    /// Atomically rotates the current refresh token or revokes a session on replay.
+    /// <para>Updates the user session table in the database.</para>
+    /// </summary>
+    public TokenResponse Refresh(string RefreshToken)
+    {
+        DateTime UtcNow = DateTime.UtcNow;
+        SessionToken Token = Read(fRefresh, RefreshToken, UtcNow);
+        if (Token == null)
+        {
+            return null;
+        }
+
+        TokenResponse Tokens = Issue(Token with { Version = checked(Token.Version + 1) }, UtcNow);
+        SqlParams Params = Parameters(Token, UtcNow).Add("Version", Token.Version);
+        using (SqlTransactionContext Context = fStore.BeginTransactionContext())
+        {
+            string RotateSql = $@"
+update AppUserSession
+set RefreshTokenVersion = RefreshTokenVersion + 1
+where Id = :Id
+    and AppUserId = :AppUserId
+    and ExpiresAt > :Now
+    and RevokedAt is null
+    and RefreshTokenVersion = :Version
+    and exists (
+        select 1
+        from {fUserTable} U
+        where U.Id = AppUserSession.AppUserId
+            and U.IsActive = 1
+    )
+";
+            int Updated = fStore.ExecSql(Context.Transaction, RotateSql, Params);
+            if (Updated == 0)
+            {
+                string RevokeSql = @"
+update AppUserSession
+set RevokedAt = :Now
+where Id = :Id
+    and AppUserId = :AppUserId
+    and ExpiresAt > :Now
+    and RevokedAt is null
+    and RefreshTokenVersion > :Version
+";
+                fStore.ExecSql(Context.Transaction, RevokeSql, Params);
+            }
+
+            Context.Commit();
+            if (Updated == 1)
+            {
+                return Tokens;
+            }
+
+            return null;
+        }
+    }
+    /// <summary>
+    /// Revokes the authenticated session by updating the user session table in the database.
+    /// </summary>
+    public void Revoke(SessionToken Token)
+    {
+        string SqlText = @"
+update AppUserSession
+set RevokedAt = :Now
+where Id = :Id
+    and AppUserId = :AppUserId
+    and RevokedAt is null
+";
+        fStore.ExecSql(SqlText, Parameters(Token, DateTime.UtcNow));
+    }
+
+    /// <summary>
+    /// Identifies the session represented by a protected token.
+    /// </summary>
+    internal sealed record SessionToken
+    {
+        // ● constructor
+        /// <summary>
+        /// Initializes a new SessionToken instance.
+        /// </summary>
+        public SessionToken(string SessionId, string UserId, DateTime ExpiresAt, long Version)
+        {
+            this.SessionId = SessionId;
+            this.UserId = UserId;
+            this.ExpiresAt = ExpiresAt;
+            this.Version = Version;
+        }
+
+        // ● public
+        /// <summary>
+        /// Returns the values in constructor order.
+        /// </summary>
+        public void Deconstruct(out string SessionId, out string UserId, out DateTime ExpiresAt, out long Version)
+        {
+            SessionId = this.SessionId;
+            UserId = this.UserId;
+            ExpiresAt = this.ExpiresAt;
+            Version = this.Version;
+        }
+
+        // ● properties
+        /// <summary>
+        /// Gets the session id.
+        /// </summary>
+        public string SessionId { get; init; }
+        /// <summary>
+        /// Gets the user id.
+        /// </summary>
+        public string UserId { get; init; }
+        /// <summary>
+        /// Gets the expires at.
+        /// </summary>
+        public DateTime ExpiresAt { get; init; }
+        /// <summary>
+        /// Gets the version.
+        /// </summary>
+        public long Version { get; init; }
+    }
+}
+
+/// <summary>
+/// Returns the current access and refresh credentials to the client.
+/// </summary>
+internal sealed record TokenResponse
+{
+    // ● constructor
+    /// <summary>
+    /// Initializes a new TokenResponse instance.
+    /// </summary>
+    public TokenResponse(string AccessToken, string RefreshToken, int ExpiresIn)
+    {
+        this.AccessToken = AccessToken;
+        this.RefreshToken = RefreshToken;
+        this.ExpiresIn = ExpiresIn;
+    }
+
+    // ● public
+    /// <summary>
+    /// Returns the values in constructor order.
+    /// </summary>
+    public void Deconstruct(out string AccessToken, out string RefreshToken, out int ExpiresIn)
+    {
+        AccessToken = this.AccessToken;
+        RefreshToken = this.RefreshToken;
+        ExpiresIn = this.ExpiresIn;
+    }
+
+    // ● properties
+    /// <summary>
+    /// Gets the access token.
+    /// </summary>
+    public string AccessToken { get; init; }
+    /// <summary>
+    /// Gets the refresh token.
+    /// </summary>
+    public string RefreshToken { get; init; }
+    /// <summary>
+    /// Gets the expires in.
+    /// </summary>
+    public int ExpiresIn { get; init; }
+}

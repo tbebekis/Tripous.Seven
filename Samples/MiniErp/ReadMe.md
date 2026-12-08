@@ -1,0 +1,87 @@
+# MiniErp samples
+
+MiniErp is a Tripous sample for sales, purchases, inventory, finance, accounting
+and fixed assets. It has desktop and browser clients, each with a direct and
+a remote version.
+
+| Project | Role |
+| --- | --- |
+| MiniErp.Common | Business types and rules shared by the hosts and clients. |
+| MiniErp.Lib | Database schemas, sample data, data modules and business logic. |
+| MiniErp.Desktop | Avalonia forms and commands for the direct desktop app. |
+| MiniErp.App | Avalonia desktop app with a direct database connection. |
+| MiniErp.WebApp | ASP.NET Core MVC app with a direct database connection and a TripousJS workspace. |
+| MiniErp.WebApi | HTTPS host for sign-in and remote data operations. Only the API host needs the database connection for the remote clients. |
+| [MiniErp.RemApp](MiniErp.RemApp/ReadMe.md) | Avalonia desktop client that connects to MiniErp.WebApi. |
+| MiniErp.WebRemApp | ASP.NET Core MVC client that connects to MiniErp.WebApi and uses the WebApp workspace assets. |
+| MiniErp.Tests | Tests for the schema and business workflows. |
+
+## TripousJS
+
+Clone [TripousJS](https://github.com/tbebekis/TripousJS) into the same
+parent folder as `Tripous.Seven`. Run this from that parent folder:
+
+```bash
+git clone https://github.com/tbebekis/TripousJS.git
+```
+
+The two repositories should sit side by side:
+
+```text
+parent/
+├── Tripous.Seven/
+└── TripousJS/
+```
+
+TripousJS supplies the browser controls and data binding for the web
+workspace, including editable grids, forms and dialogs. Both
+`MiniErp.WebApp` and `MiniErp.WebRemApp` reference the sibling
+`TripousJS.Assets` project, which provides the JavaScript, CSS, fonts and
+images served under `/_content/TripousJS/`.
+
+## Run the samples in development
+
+1. Install the .NET 10 SDK and open `Tripous.Seven.slnx` in Rider.
+2. For the browser clients, set up the [TripousJS](#tripousjs) sibling
+   repository.
+3. For HTTPS, run `dotnet dev-certs https --trust` once. The desktop client,
+   browser and web host must trust the certificate used by the endpoint
+   they connect to. On Linux, if the trust command reports that OpenSSL
+   needs `SSL_CERT_DIR`, the shared desktop Rider configuration already
+   includes the certificate directory. For a terminal launch, set it in
+   that terminal:
+
+   ```bash
+   export SSL_CERT_DIR="$HOME/.aspnet/dev-certs/trust:/usr/lib/ssl/certs"
+   ```
+
+### Direct desktop and web
+
+1. Run **MiniErp.App** for the desktop client, or run the **MiniErp.WebApp**
+   launch profile and open `https://localhost:7550/` in a browser.
+2. On the first run, follow the prompts to configure or prepare the database
+   and create the first account. Load the sample data when prompted to try
+   the demo workflows. Sign in with an existing account on later runs.
+
+### Remote desktop and web
+
+1. Run **MiniErp.WebApi**. Its Development launch profile listens at
+   `https://localhost:7543/`. For a desktop-only run, **MiniErp Remote**
+   starts both the API and **MiniErp.RemApp** in Rider. When no connection
+   is configured, the API profile creates its own SQLite sample database
+   in the API's local application data folder.
+2. In **MiniErp.RemApp**, accept the suggested API address or enter your
+   own. If the local sample database is empty, create the first account
+   in **First Application Run**. The API loads the demo data and signs you
+   in. The desktop client saves the address after the first successful
+   sign-in in its per-user `connection.json`. Use **Change Server** at
+   login or **System → Application Settings → Web API Address** to change it.
+3. For the browser client, leave the API running, launch
+   **MiniErp.WebRemApp**, and open `https://localhost:7552/`. Its
+   `appsettings.json` sets `MiniErpApi:BaseUrl` to the development API.
+   Update that key for a different endpoint. On a local Development API,
+   the startup page can create the first account. If the API starts after
+   the page opens, click **Try Again**.
+
+Once signed in with the sample data loaded, open **Sales Orders** and use
+the demonstration draft to try the order-to-receipt workflow.

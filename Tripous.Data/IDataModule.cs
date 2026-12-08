@@ -14,6 +14,15 @@ public interface IDataModule
     /// </summary>
     MemTable ItemTable { get; }
     /// <summary>
+    /// Gets a working item table by name, including nested detail tables.
+    /// </summary>
+    MemTable GetTable(string TableName)
+    {
+        return ItemTable.GetTreeAsFlatList().FirstOrDefault(Table =>
+            string.Equals(Table.TableName, TableName, StringComparison.OrdinalIgnoreCase))
+            ?? throw new KeyNotFoundException($"Table not found: {TableName}");
+    }
+    /// <summary>
     /// Gets the key returned by the last successful commit.
     /// </summary>
     object LastCommittedId { get; }

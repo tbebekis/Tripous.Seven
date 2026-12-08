@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>Tripous.Seven.MiniErp.WebApi</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../MiniErp.Lib/MiniErp.Lib.csproj" />
+    <ProjectReference Include="../../../Tripous.RemoteOps/Tripous.RemoteOps.csproj" />
+  </ItemGroup>
+</Project>

@@ -41,12 +41,19 @@ public partial class LoginDialog : DialogWindow
     {
         btnOK.Click += AnyClick;
         btnCancel.Click += AnyClick;
+        btnChangeServer.Click += (_, _) =>
+        {
+            BoxData.ChangeServerRequested = true;
+            this.ModalResult = ModalResult.Cancel;
+        };
         
         btnOK.IsDefault = true;
         btnCancel.IsCancel = true;
  
         BoxData = InputData as LoginBoxData;
         ResultData = BoxData;
+        BoxData.ChangeServerRequested = false;
+        btnChangeServer.IsVisible = BoxData.CanChangeServer;
  
         edtUserName.Focus();
         edtUserName.SelectAll();
@@ -137,6 +144,14 @@ public class LoginBoxData
     /// Gets or sets the dialog message.
     /// </summary>
     public string Message { get; set; } = string.Empty;
+    /// <summary>
+    /// Enables the Change Server action for remote clients.
+    /// </summary>
+    public bool CanChangeServer { get; set; }
+    /// <summary>
+    /// Gets whether the user left login to select another server.
+    /// </summary>
+    public bool ChangeServerRequested { get; internal set; }
     /// <summary>
     /// Gets the dialog information.
     /// </summary>

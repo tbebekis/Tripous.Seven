@@ -8,6 +8,7 @@ internal sealed class RemoteFormDataModule : IDataModule, IDetailReferenceSource
     // ● private fields
     readonly DataModuleRemClient fClient;
     readonly string fModuleName;
+    readonly TableList fTables = new();
     readonly Dictionary<FieldDef, LookupSource> fLookups = new();
     JsonDataModule fItemPacket;
 
@@ -15,9 +16,10 @@ internal sealed class RemoteFormDataModule : IDataModule, IDetailReferenceSource
     /// <summary>
     /// Creates a working item table and attaches its detail tables.
     /// </summary>
-    static MemTable CreateItemTree(TableDef Definition)
+    MemTable CreateItemTree(TableDef Definition)
     {
         MemTable Table = Definition.CreateWorkingTable();
+        fTables.Add(Table);
         foreach (TableDef Detail in Definition.Details)
         {
             Table.AddDetail(CreateItemTree(Detail));
@@ -30,9 +32,8 @@ internal sealed class RemoteFormDataModule : IDataModule, IDetailReferenceSource
     /// </summary>
     void LoadItem(JsonDataModule Packet)
     {
-        List<MemTable> Tables = ItemTable.GetTreeAsFlatList();
         Dictionary<string, JsonDataTable> Packets = Packet.Tables.ToDictionary(Table => Table.Name);
-        foreach (MemTable Table in Tables)
+        foreach (MemTable Table in fTables)
         {
             JsonDataTable Incoming = Packets[Table.TableName];
             if (!Incoming.Columns.Select(Column => Column.Name).SequenceEqual(
@@ -48,7 +49,7 @@ internal sealed class RemoteFormDataModule : IDataModule, IDetailReferenceSource
         }
 
         ItemTable.ClearAll();
-        foreach (MemTable Table in Tables)
+        foreach (MemTable Table in fTables)
         {
             Packets[Table.TableName].RowsTo(Table);
             Table.UpdateCurrentRow();
@@ -77,7 +78,7 @@ internal sealed class RemoteFormDataModule : IDataModule, IDetailReferenceSource
             Packet = Json.Deserialize<JsonDataModule>(Json.Serialize(fItemPacket));
         }
 
-        foreach (MemTable Table in ItemTable.GetTreeAsFlatList())
+        foreach (MemTable Table in fTables)
         {
             if (Empty)
             {
@@ -113,6 +114,14 @@ internal sealed class RemoteFormDataModule : IDataModule, IDetailReferenceSource
         ListTable = new MemTable(Definition.Name);
         ItemTable = CreateItemTree(Definition.Table);
         ItemTable.DetailsActive = true;
+    }
+
+    /// <summary>
+    /// Finds a working table anywhere in the item tree.
+    /// </summary>
+    public MemTable GetTable(string TableName)
+    {
+        return fTables.Get(TableName);
     }
 
     // ● public

@@ -1,65 +1,39 @@
 namespace MiniErp.Lib;
 
 /// <summary>
-/// Moves commercial unit defaults from alternate unit rows to the product.
+/// Adds API sessions and the shared Data Protection key ring.
 /// </summary>
-public sealed class SchemaVersion3 : SchemaVersionDef
+public class SchemaVersion3 : SchemaVersionDef
 {
-    readonly SqlProvider fProvider;
-
-    // ● private
+    // ● overridables
     /// <summary>
-    /// Matches the identifier casing of the unquoted legacy DDL.
-    /// </summary>
-    string StorageName(string Name)
-    {
-        return fProvider switch
-        {
-            SqlProviderPostgreSql => Name.ToLowerInvariant(),
-            SqlProviderOracle or SqlProviderFirebird => Name.ToUpperInvariant(),
-            _ => Name
-        };
-    }
-
-    // ● constructor
-    /// <summary>
-    /// Creates the migration for the configured database provider.
-    /// </summary>
-    public SchemaVersion3(SqlProvider Provider)
-    {
-        fProvider = Provider;
-    }
-
-    // ● protected
-    /// <summary>
-    /// Adds and populates the new fields before dropping the legacy flags.
+    /// Registers authentication storage and indexes for account lookup and session cleanup.
     /// </summary>
     protected override void RegisterInternal(SchemaVersion Version)
     {
-        foreach ((string Field, string Flag) in new[]
-                 {
-                     ("SalesUnitOfMeasureId", "IsSalesDefault"),
-                     ("PurchaseUnitOfMeasureId", "IsPurchaseDefault")
-                 })
-        {
-            Version.StatementsAfter.Add(fProvider.AddColumnSql(StorageName("Product"), $"{fProvider.QuoteName(StorageName(Field))} @NVARCHAR(40) @NULL"));
-            Version.StatementsAfter.Add($@"
-update Product
-set {Field} = (
-    select U.UnitId
-    from ProductUnitOfMeasure U
-    where U.Id = (
-        select min(D.Id)
-        from ProductUnitOfMeasure D
-        where D.ProductId = Product.Id and D.{Flag} = 1 and D.IsActive = 1 and D.Ratio > 0
-    )
-)");
-            if (fProvider is SqlProviderMsSql)
-            {
-                Version.StatementsAfter.Add(fProvider.DropColumnDefaultSql("ProductUnitOfMeasure", Flag));
-            }
-            Version.StatementsAfter.Add(fProvider.DropColumnSql(StorageName("ProductUnitOfMeasure"), StorageName(Flag)));
-        }
+        string UserTableName = DbConfig.SysAppUserTableName;
+        DataTableDef.ValidateIdentifier(UserTableName);
+        Version.Tables.Add(new SchemaItem { Name = "AppUserSession", SqlText = $@"
+CREATE TABLE AppUserSession (
+   Id @NVARCHAR(40) @NOT_NULL primary key,
+   AppUserId @NVARCHAR(40) @NOT_NULL,
+   CreatedAt @DATE_TIME @NOT_NULL,
+   ExpiresAt @DATE_TIME @NOT_NULL,
+   RevokedAt @DATE_TIME @NULL,
+   RefreshTokenVersion @INT64 @NOT_NULL,
+   CONSTRAINT FK_AppUserSession_AppUser
+      FOREIGN KEY (AppUserId) REFERENCES {UserTableName} (Id)
+)" });
+        Version.Tables.Add(new SchemaItem { Name = "DataProtectionKey", SqlText = @"
+CREATE TABLE DataProtectionKey (
+   Id @NVARCHAR(40) @NOT_NULL primary key,
+   FriendlyName @NVARCHAR(256) @NOT_NULL,
+   Xml @NBLOB_TEXT @NOT_NULL
+)" });
+
+        Version.StatementsAfter.Add("CREATE INDEX IX_AppUserSession_AppUserId ON AppUserSession (AppUserId)");
+        Version.StatementsAfter.Add("CREATE INDEX IX_AppUserSession_ExpiresAt ON AppUserSession (ExpiresAt)");
+        Version.StatementsAfter.Add("CREATE INDEX IX_AppUserSession_RevokedAt ON AppUserSession (RevokedAt)");
     }
 
     // ● properties

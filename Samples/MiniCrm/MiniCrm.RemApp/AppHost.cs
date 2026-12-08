@@ -19,68 +19,39 @@ static internal class AppHost
     static bool fSigningOut;
 
     // ● private
+    static readonly RemoteConnectionSettings ConnectionSettings = new("https://localhost:7443/");
+
     /// <summary>
-    /// Waits briefly for the API and leaves the startup window open if a connection fails.
+    /// Connects to the selected API and loads its startup state.
     /// </summary>
-    static async Task<StartupInfo> ConnectAsync(StartupMainWindow Owner, CancellationToken Cancellation)
+    static async Task<StartupInfo> ConnectAsync(StartupMainWindow Owner, Uri Address, CancellationToken Cancellation)
     {
-        while (!Cancellation.IsCancellationRequested)
-        {
-            Owner.SetStatus("Waiting to connect to the Mini CRM API…");
-            using (CancellationTokenSource Attempt = CancellationTokenSource.CreateLinkedTokenSource(Cancellation))
-            {
-                Attempt.CancelAfter(TimeSpan.FromSeconds(10));
-                try
-                {
-                    await Api.WaitUntilReadyAsync(TimeSpan.FromSeconds(10), Attempt.Token);
-                    StartupInfo Info = await Api.GetStartupInfo(false, Attempt.Token);
-                    Owner.SetStatus("Connected to the Mini CRM API.");
-                    return Info;
-                }
-                catch (OperationCanceledException) when (Cancellation.IsCancellationRequested)
-                {
-                    return null;
-                }
-                catch (Exception Error) when (Error is HttpRequestException or TimeoutException or OperationCanceledException
-                    or JsonException or InvalidOperationException)
-                {
-                    Owner.SetStatus("Could not connect to the Mini CRM API. Start the API and try again.");
-                }
-            }
-
-            try
-            {
-                await Owner.WaitForRetryAsync(Cancellation);
-            }
-            catch (OperationCanceledException) when (Cancellation.IsCancellationRequested)
-            {
-                return null;
-            }
-        }
-
-        return null;
-    }
-    /// <summary>
-    /// Prompts for credentials and signs in to the configured HTTPS endpoint.
-    /// </summary>
-    static async Task SignInAsync(IClassicDesktopStyleApplicationLifetime Desktop, StartupMainWindow Owner, CancellationToken Cancellation)
-    {
-        string Address = Environment.GetEnvironmentVariable("MINICRM_API_URL") ?? "https://localhost:7443/";
-        if (!Uri.TryCreate(Address, UriKind.Absolute, out Uri ApiAddress) || ApiAddress.Scheme != Uri.UriSchemeHttps)
-        {
-            Owner.SetStatus("The Mini CRM API address is invalid.");
-            await MessageBox.Error("Configure an HTTPS API address in MINICRM_API_URL.", Owner);
-            Owner.Close();
-            return;
-        }
-
-        HttpClientHandler Handler = new() { AllowAutoRedirect = false };
-        fHttp = new HttpClient(Handler) { BaseAddress = new Uri(ApiAddress.AbsoluteUri.TrimEnd('/') + "/") };
+        Owner.SetStatus("Waiting to connect to the Mini CRM API…");
+        fHttp?.Dispose();
+        fHttp = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = Address };
         Api = new WebApiClient(fHttp, Statement => LogBox.AppendLine(Statement));
-        StartupInfo Info = await ConnectAsync(Owner, Cancellation);
+        using (CancellationTokenSource Attempt = CancellationTokenSource.CreateLinkedTokenSource(Cancellation))
+        {
+            Attempt.CancelAfter(TimeSpan.FromSeconds(10));
+            await Api.WaitUntilReadyAsync(TimeSpan.FromSeconds(10), Attempt.Token);
+            StartupInfo Info = await Api.GetStartupInfo(false, Attempt.Token);
+            Owner.SetStatus("Connected to the Mini CRM API.");
+            return Info;
+        }
+    }
+
+    /// <summary>
+    /// Signs in or returns a different address selected before login.
+    /// </summary>
+    static async Task<Uri> SignInAsync(IClassicDesktopStyleApplicationLifetime Desktop, StartupMainWindow Owner,
+        CancellationToken Cancellation, Uri SelectedAddress)
+    {
+        (Uri ApiAddress, StartupInfo Info) = await ConnectionSettings.ConnectAsync(Owner,
+            Address => ConnectAsync(Owner, Address, Cancellation), SelectedAddress, Cancellation);
         if (Info == null || Cancellation.IsCancellationRequested)
         {
-            return;
+            Owner.Close();
+            return null;
         }
 
         while (Info.Step == StartupStep.RequiresConnectionSetup && Info.CanSetUpDatabase && ApiAddress.IsLoopback)
@@ -88,7 +59,7 @@ static internal class AppHost
             if (!await ConfirmDatabaseSetup(Owner, Info, Cancellation))
             {
                 Owner.Close();
-                return;
+                return null;
             }
 
             try
@@ -97,17 +68,17 @@ static internal class AppHost
             }
             catch (OperationCanceledException) when (Cancellation.IsCancellationRequested)
             {
-                return;
+                return null;
             }
             catch (Exception Error) when (Error is HttpRequestException or OperationCanceledException or JsonException or InvalidOperationException)
             {
                 await MessageBox.Error("Could not load startup information from the Mini CRM API.", Owner);
                 Owner.Close();
-                return;
+                return null;
             }
         }
 
-        LoginBoxData Login = new();
+        LoginBoxData Login = new() { CanChangeServer = true };
         bool SignedIn = false;
         if (Info.Step == StartupStep.RequiresFirstRun && Info.CanCreateFirstAccount && ApiAddress.IsLoopback)
         {
@@ -116,7 +87,7 @@ static internal class AppHost
             if (!FirstRun.Result)
             {
                 Owner.Close();
-                return;
+                return null;
             }
 
             try
@@ -131,13 +102,13 @@ static internal class AppHost
             }
             catch (OperationCanceledException) when (Cancellation.IsCancellationRequested)
             {
-                return;
+                return null;
             }
             catch (Exception Error) when (Error is HttpRequestException or OperationCanceledException or JsonException or InvalidOperationException)
             {
                 await MessageBox.Error("Could not complete first-run setup on the Mini CRM API.", Owner);
                 Owner.Close();
-                return;
+                return null;
             }
             finally
             {
@@ -149,7 +120,7 @@ static internal class AppHost
         {
             await MessageBox.Error("Complete first-run setup on the Mini CRM API host.", Owner);
             Owner.Close();
-            return;
+            return null;
         }
 
         if (!SignedIn)
@@ -163,10 +134,20 @@ static internal class AppHost
             if (!SignedIn)
             {
                 Login = await LoginDialog.ShowModal(Login, Owner);
+                if (Login.ChangeServerRequested)
+                {
+                    Uri Address = await ConnectionSettings.PromptAsync(Owner, ApiAddress);
+                    if (Address != null)
+                    {
+                        return Address;
+                    }
+                    continue;
+                }
+
                 if (!Login.Result)
                 {
                     Owner.Close();
-                    return;
+                    return null;
                 }
 
                 try
@@ -190,7 +171,7 @@ static internal class AppHost
 
             if (Cancellation.IsCancellationRequested)
             {
-                return;
+                return null;
             }
 
             if (SignedIn)
@@ -211,15 +192,16 @@ static internal class AppHost
                 }
                 catch (OperationCanceledException) when (Cancellation.IsCancellationRequested)
                 {
-                    return;
+                    return null;
                 }
                 catch (Exception Error)
                 {
                     await MessageBox.Error(Error, Owner);
                     Owner.Close();
-                    return;
+                    return null;
                 }
 
+                ConnectionSettings.Remember(ApiAddress);
                 fSignedIn = true;
                 MainWindow Main = new()
                 {
@@ -233,9 +215,10 @@ static internal class AppHost
                 Ui.MainWindow = Main;
                 Main.Show();
                 Owner.Close();
-                return;
+                return null;
             }
         }
+        return null;
     }
 
     /// <summary>
@@ -671,7 +654,7 @@ static internal class AppHost
             await SaveSettingsJsonAsync(Changes);
             ApplyStartupSettings(await LoadSettingsJsonAsync());
             Main.SetThemeSelection(fTheme);
-        }, Main);
+        }, Main, Dialog => ConnectionSettings.EditAsync(Dialog, fHttp.BaseAddress));
     }
 
     /// <summary>
@@ -837,7 +820,12 @@ static internal class AppHost
                 Owner.Closed += CancelStartup;
                 try
                 {
-                    await SignInAsync(Desktop, Owner, Startup.Token);
+                    Uri Address = null;
+                    do
+                    {
+                        Address = await SignInAsync(Desktop, Owner, Startup.Token, Address);
+                    }
+                    while (Address != null && !Startup.IsCancellationRequested);
                 }
                 finally
                 {

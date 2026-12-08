@@ -149,4 +149,53 @@ public class DataModuleSelectListTests
                 File.Delete(FilePath);
         }
     }
+
+    /// <summary>
+    /// Returns typed metadata on the first empty SQLite list request.
+    /// </summary>
+    [Fact]
+    public void SelectListUsesDeclaredTypeForEmptySqliteExpression()
+    {
+        string Name = $"RemoteList_{Guid.NewGuid():N}";
+        string FilePath = Path.Combine(Path.GetTempPath(), $"{Name}.db");
+        ModuleDef Definition = new() { Name = Name, ConnectionName = Name, ClassName = typeof(ListSqlModule).AssemblyQualifiedName };
+        Definition.Table.Name = "Customer";
+        Definition.Table.Fields.Add(new FieldDef { Name = "Id" });
+        Definition.SelectList.Add("First", "SELECT Id, CASE WHEN IsActive = 1 THEN 'Active' ELSE 'Inactive' END AS Status, Payload FROM Customer");
+        Definition.SelectList[0].ColumnTypes["Status"] = DataColumnType.Text;
+        try
+        {
+            Db.Connections.Add(new DbConnectionInfo { Name = Name, ConnectionString = $"Data Source={FilePath};Pooling=False" });
+            DataRegistry.Modules.Add(Definition);
+            SqlStore Store = SqlStores.CreateSqlStore(Name);
+            Store.ExecSql("CREATE TABLE Customer (Id TEXT PRIMARY KEY, IsActive INTEGER, Payload BLOB)");
+
+            RemOp.Initialize();
+            RemoteRequest Request = new() { Id = Guid.NewGuid().ToString(), OperationName = "DataModule.SelectList" };
+            Request.Params["ModuleName"] = Name;
+            RemoteResponse Empty = RemoteOperations.Execute(Request);
+            Assert.True(Empty.IsSuccess, Empty.ErrorText);
+            JsonDataTable Packet = Assert.IsType<JsonDataTable>(Empty["Table"]);
+            Assert.Empty(Packet.Rows);
+            Assert.Equal((int)DataFieldType.String, Packet.Columns.Single(Column => Column.Name == "Status").DataType);
+            Assert.Equal((int)DataFieldType.Blob, Packet.Columns.Single(Column => Column.Name == "Payload").DataType);
+
+            Store.ExecSql("INSERT INTO Customer VALUES ('C1', 1, X'01')");
+            Request.Id = Guid.NewGuid().ToString();
+            RemoteResponse Populated = RemoteOperations.Execute(Request);
+            Assert.True(Populated.IsSuccess, Populated.ErrorText);
+            Packet = Assert.IsType<JsonDataTable>(Populated["Table"]);
+            Assert.Equal("Active", Assert.Single(Packet.Rows).Data[1]);
+        }
+        finally
+        {
+            DataRegistry.Modules.Remove(Definition);
+            Db.Connections.Remove(Name);
+            if (File.Exists(FilePath))
+            {
+                File.Delete(FilePath);
+            }
+        }
+    }
+
 }

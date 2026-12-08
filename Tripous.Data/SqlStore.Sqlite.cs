@@ -10,7 +10,7 @@ namespace Tripous.Data;
 
 public partial class SqlStore
 {
-    const string ProvisionalListColumnType = "Tripous.ProvisionalListColumnType";
+    internal const string ProvisionalListColumnType = "Tripous.ProvisionalListColumnType";
 
     /// <summary>
     /// Loads a SQLite list while preserving known types when expression metadata is ambiguous.

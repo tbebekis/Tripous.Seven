@@ -7,6 +7,18 @@ namespace MiniErp.Lib;
 public sealed class StockCountDataModule : DocumentDataModule
 {
     /// <summary>
+    /// Recalculates stock count differences using the draft's snapshots.
+    /// </summary>
+    protected override void RecalculateDraft(DataRow ChangedRow, string FieldName)
+    {
+        foreach (DataRow Line in ActiveLines())
+        {
+            EnsureStockSnapshot(Line);
+            CalculateDifference(Line);
+        }
+    }
+
+    /// <summary>
     /// Requires the warehouse whose inventory is being counted.
     /// </summary>
     public override bool CanAddDetailLine(MemTable Detail)
@@ -105,6 +117,17 @@ where P.Id = :ProductId", new SqlParams().Add("WarehouseId", CurrentRow["Warehou
     }
 
     /// <summary>
+    /// Initializes a missing snapshot for a count line entered through a remote client.
+    /// </summary>
+    void EnsureStockSnapshot(DataRow Line)
+    {
+        if (Line.IsNull("UnitOfMeasureId") && !CurrentRow.IsNull("WarehouseId"))
+        {
+            LoadStockSnapshot(Line);
+        }
+    }
+
+    /// <summary>
     /// Calculates the signed draft quantity and cost differences.
     /// </summary>
     static void CalculateDifference(DataRow Line)
@@ -138,6 +161,7 @@ where P.Id = :ProductId", new SqlParams().Add("WarehouseId", CurrentRow["Warehou
         int DisplayOrder = 0;
         foreach (DataRow Line in Lines)
         {
+            EnsureStockSnapshot(Line);
             string Product = Line.Field<string>("ProductId");
             if (string.IsNullOrEmpty(Product) || !Products.Add(Product) || Line.IsNull("UnitOfMeasureId") ||
                 Line.Field<decimal>("CountedQuantity") < 0m || Line.Field<decimal>("UnitCost") < 0m)

@@ -15,7 +15,7 @@ public class UiItemContext
 {
     DataModule fModule;
     ModuleDef fModuleDef;
-    IRowProviderHost fRowProviderHost;
+    IDataModule fDataSource;
     int fColumnCount = 2;
 
     // ● construction
@@ -31,7 +31,11 @@ public class UiItemContext
     /// <summary>
     /// Returns the row provider of a table.
     /// </summary>
-    public IRowProvider GetRowProvider(TableDef TableDef) => RowProviderHost.GetRowProvider(TableDef.Name);
+    public IRowProvider GetRowProvider(TableDef TableDef)
+    {
+        IDataModule Source = Module ?? fDataSource;
+        return Source.GetTable(TableDef.Name);
+    }
     /// <summary>
     /// Creates a binder for a one-to-one detail table.
     /// </summary>
@@ -50,8 +54,8 @@ public class UiItemContext
     {
         fModuleDef = Definition;
         DetailReferences = DataSource as IDetailReferenceSource;
-        fRowProviderHost = DataSource.ItemTable;
-        TopTableUiInfo = UiItemInfo.CreateTopTableUiInfo(Definition.Table, Name => (MemTable)fRowProviderHost.GetRowProvider(Name));
+        fDataSource = DataSource;
+        TopTableUiInfo = UiItemInfo.CreateTopTableUiInfo(Definition.Table, DataSource.GetTable);
         ItemBinder.RowProvider = GetRowProvider(Definition.Table);
         ItemBinder.TableInfo = TopTableUiInfo;
     }
@@ -106,7 +110,7 @@ public class UiItemContext
     /// Provides access to multiple <see cref="IRowProvider"/>.
     /// <para>Useful when multiple tables are in a one-to-one relationship, such as a Trade, a StoreTrade and a FinTrade table.</para>
     /// </summary>
-    public IRowProviderHost RowProviderHost => Module?.RowProviderHost ?? fRowProviderHost;
+    public IRowProviderHost RowProviderHost => Module?.RowProviderHost ?? fDataSource?.ItemTable;
     /// <summary>
     /// The control that receives the generated item page content.
     /// </summary>

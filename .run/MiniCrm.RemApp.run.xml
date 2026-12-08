@@ -5,7 +5,6 @@
     <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/Samples/MiniCrm/MiniCrm.RemApp/bin/Debug/net10.0" />
     <option name="PASS_PARENT_ENVS" value="1" />
     <envs>
-      <env name="MINICRM_API_URL" value="https://localhost:7443/" />
       <env name="MINICRM_RIDER_SIGN_IN" value="false" />
       <env name="SSL_CERT_DIR" value="$USER_HOME$/.aspnet/dev-certs/trust:/usr/lib/ssl/certs" />
     </envs>

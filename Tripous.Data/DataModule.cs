@@ -269,7 +269,7 @@ public class DataModule : IDataModule
     /// <summary>
     /// Restores the item tree from a packet without saving it.
     /// </summary>
-    void RestoreJsonItemTree(JsonDataModule Source)
+    protected void RestoreJsonItemTree(JsonDataModule Source)
     {
         State = (DataMode)Source.State;
         ItemTable.EventsDisabled = true;
@@ -1102,19 +1102,16 @@ public class DataModule : IDataModule
         return new JsonDataModule(this);
     }
     /// <summary>
-    /// Prepares a new top or detail row in the supplied working tree and returns only that row.
-    /// The module must be a fresh instance; this method does not save the tree.
+    /// Checks that a packet belongs to this module and describes the complete item tree in column order.
     /// </summary>
-    public JsonDataTable JsonGetRowDefaults(string TableName, string ParentId, JsonDataModule Source)
+    protected void ValidateJsonItemTree(JsonDataModule Source)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(TableName);
         ArgumentNullException.ThrowIfNull(Source);
         if (!string.Equals(Source.Name, Name, StringComparison.OrdinalIgnoreCase))
         {
             throw new ArgumentException("The packet does not belong to the requested module.", nameof(Source));
         }
 
-        MemTable Target = GetTable(TableName);
         List<MemTable> Tree = ItemTable.GetTreeAsFlatList();
         if (Source.Tables == null || Source.Tables.Count != Tree.Count)
         {
@@ -1131,6 +1128,17 @@ public class DataModule : IDataModule
                 throw new ArgumentException($"The packet columns do not match table '{Table.TableName}'.", nameof(Source));
             }
         }
+    }
+
+    /// <summary>
+    /// Prepares a new top or detail row in the supplied working tree and returns only that row.
+    /// The module must be a fresh instance; this method does not save the tree.
+    /// </summary>
+    public JsonDataTable JsonGetRowDefaults(string TableName, string ParentId, JsonDataModule Source)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(TableName);
+        ValidateJsonItemTree(Source);
+        MemTable Target = GetTable(TableName);
 
         DataRow Row;
         if (Target == ItemTable)

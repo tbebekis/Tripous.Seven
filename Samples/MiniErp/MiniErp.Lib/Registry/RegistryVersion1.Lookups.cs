@@ -28,11 +28,11 @@ public partial class RegistryVersion1
         RegisterTableLookup("TaxRate");
         RegisterTableLookup("TaxRule");
         TypeStore.Register(typeof(TradeType));
-        DataRegistry.AddLookup(nameof(TradeType)).EnumTypeName = typeof(TradeType).FullName;
+        DataRegistry.AddLookup(nameof(TradeType)).EnumTypeName = typeof(TradeType).AssemblyQualifiedName;
         TypeStore.Register(typeof(TaxType));
-        DataRegistry.AddLookup(nameof(TaxType)).EnumTypeName = typeof(TaxType).FullName;
+        DataRegistry.AddLookup(nameof(TaxType)).EnumTypeName = typeof(TaxType).AssemblyQualifiedName;
         TypeStore.Register(typeof(TaxCalculationType));
-        DataRegistry.AddLookup(nameof(TaxCalculationType)).EnumTypeName = typeof(TaxCalculationType).FullName;
+        DataRegistry.AddLookup(nameof(TaxCalculationType)).EnumTypeName = typeof(TaxCalculationType).AssemblyQualifiedName;
         RegisterTableLookup("Carrier");
         RegisterTableLookup("DiscountCategory");
         RegisterTableLookup("ExpenseCategory");
@@ -46,18 +46,18 @@ public partial class RegistryVersion1
         RegisterTableLookup("TaxProductGroup");
         RegisterTableLookup("Category");
         RegisterTableLookup("UnitOfMeasure");
-        DataRegistry.AddLookup(nameof(ProductType)).EnumTypeName = typeof(ProductType).FullName;
+        DataRegistry.AddLookup(nameof(ProductType)).EnumTypeName = typeof(ProductType).AssemblyQualifiedName;
         RegisterTableLookup("TaxOffice");
         RegisterTableLookup("TaxBusinessGroup");
         RegisterTableLookup("PersonRoleType");
         RegisterTableLookup("ContactType");
         RegisterTableLookup("Person");
         RegisterTableLookup(DbConfig.SysLangTableName, "SysLang");
-        DataRegistry.AddLookup(nameof(AddressType)).EnumTypeName = typeof(AddressType).FullName;
+        DataRegistry.AddLookup(nameof(AddressType)).EnumTypeName = typeof(AddressType).AssemblyQualifiedName;
         RegisterTableLookup("Bank");
         RegisterTableLookup("ProductGroup");
         RegisterTableLookup("ProductAttributeGroup");
-        DataRegistry.AddLookup(nameof(ProductAttributeType)).EnumTypeName = typeof(ProductAttributeType).FullName;
+        DataRegistry.AddLookup(nameof(ProductAttributeType)).EnumTypeName = typeof(ProductAttributeType).AssemblyQualifiedName;
         RegisterTableLookup("Company");
         RegisterTableLookup("CompanyBranch", string.Empty);
         RegisterTableLookup("Warehouse");
@@ -67,8 +67,8 @@ public partial class RegistryVersion1
         RegisterTableLookup("Project");
         RegisterTableLookup("PriceListType");
         RegisterTableLookup("TaxJurisdiction");
-        DataRegistry.AddLookup(nameof(ProjectStatus)).EnumTypeName = typeof(ProjectStatus).FullName;
-        DataRegistry.AddLookup(nameof(TaxJurisdictionType)).EnumTypeName = typeof(TaxJurisdictionType).FullName;
-        DataRegistry.AddLookup(nameof(WarehouseType)).EnumTypeName = typeof(WarehouseType).FullName;
+        DataRegistry.AddLookup(nameof(ProjectStatus)).EnumTypeName = typeof(ProjectStatus).AssemblyQualifiedName;
+        DataRegistry.AddLookup(nameof(TaxJurisdictionType)).EnumTypeName = typeof(TaxJurisdictionType).AssemblyQualifiedName;
+        DataRegistry.AddLookup(nameof(WarehouseType)).EnumTypeName = typeof(WarehouseType).AssemblyQualifiedName;
     }
 }

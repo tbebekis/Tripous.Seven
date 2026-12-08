@@ -84,6 +84,28 @@ public class JsonDataTable
         return Row;
     }
 
+    /// <summary>
+    /// Resolves an ambiguous SQLite expression from its registered list column type.
+    /// </summary>
+    static DataFieldType? GetProvisionalType(DataColumn Column, DataColumnType ColumnType)
+    {
+        if (Column.DataType != typeof(object) || Column.ExtendedProperties[SqlStore.ProvisionalListColumnType] is not true)
+        {
+            return null;
+        }
+
+        return ColumnType switch
+        {
+            DataColumnType.Text or DataColumnType.Memo => DataFieldType.String,
+            DataColumnType.Boolean => DataFieldType.Boolean,
+            DataColumnType.Integer => DataFieldType.Int64,
+            DataColumnType.Decimal or DataColumnType.Currency => DataFieldType.Decimal,
+            DataColumnType.Date => DataFieldType.Date,
+            DataColumnType.DateTime => DataFieldType.DateTime,
+            _ => null,
+        };
+    }
+
     // ● constructor
     /// <summary>
     /// Creates an empty table packet.
@@ -123,7 +145,9 @@ public class JsonDataTable
         {
             FieldDef Field = Definition?.FindColumnField(Column.ColumnName);
             bool IsJoinColumn = Field != null && !ReferenceEquals(Definition.FindField(Column.ColumnName), Field);
-            JsonDataColumn Packet = new(Column, Field, IncludeDefault: !IsJoinColumn);
+            DataColumnType ColumnType = DataColumnType.None;
+            bool HasColumnType = Select?.ColumnTypes?.TryGetValue(Column.ColumnName, out ColumnType) == true;
+            JsonDataColumn Packet = new(Column, Field, IncludeDefault: !IsJoinColumn, GetProvisionalType(Column, ColumnType));
             if (IsJoinColumn)
                 Packet.IsNullable = true;
             if (Select?.DisplayLabels?.TryGetValue(Column.ColumnName, out string TitleKey) == true)
@@ -131,7 +155,7 @@ public class JsonDataTable
                 Packet.TitleKey = TitleKey;
                 Packet.Title = Texts.L(TitleKey);
             }
-            if (Select?.ColumnTypes?.TryGetValue(Column.ColumnName, out DataColumnType ColumnType) == true)
+            if (HasColumnType)
                 Packet.ColumnType = (int)ColumnType;
             Columns.Add(Packet);
         }

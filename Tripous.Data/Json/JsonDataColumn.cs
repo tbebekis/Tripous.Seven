@@ -59,11 +59,19 @@ public class JsonDataColumn
     /// Creates a column packet, preferring the logical type declared by the field definition.
     /// </summary>
     public JsonDataColumn(DataColumn Column, FieldDef Field = null, bool IncludeDefault = true)
+        : this(Column, Field, IncludeDefault, null)
+    {
+    }
+
+    /// <summary>
+    /// Creates a column packet with a fallback type for a provisional list column.
+    /// </summary>
+    internal JsonDataColumn(DataColumn Column, FieldDef Field, bool IncludeDefault, DataFieldType? ProvisionalType)
     {
         ArgumentNullException.ThrowIfNull(Column);
         Name = Column.ColumnName;
         Title = Field != null ? Field.Title : Column.Caption;
-        DataType = (int)(Field?.IsBoolean == true ? DataFieldType.Boolean : Field?.DataType ?? GetDataType(Column));
+        DataType = (int)(Field?.IsBoolean == true ? DataFieldType.Boolean : Field?.DataType ?? ProvisionalType ?? GetDataType(Column));
         Alias = Field == null ? "" : !IncludeDefault ? Name : (string.IsNullOrWhiteSpace(Field.Alias) ? Name : Field.Alias);
         TitleKey = Field?.TitleKey ?? "";
         Decimals = Field?.Decimals ?? -1;

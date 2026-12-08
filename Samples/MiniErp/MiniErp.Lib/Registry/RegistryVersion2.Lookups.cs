@@ -9,9 +9,9 @@ public partial class RegistryVersion2
     public override void RegisterLookups()
     {
         TypeStore.Register(typeof(TradeStatus));
-        DataRegistry.AddLookup(nameof(TradeStatus)).EnumTypeName = typeof(TradeStatus).FullName;
+        DataRegistry.AddLookup(nameof(TradeStatus)).EnumTypeName = typeof(TradeStatus).AssemblyQualifiedName;
         TypeStore.Register(typeof(TradeLineType));
-        DataRegistry.AddLookup(nameof(TradeLineType)).EnumTypeName = typeof(TradeLineType).FullName;
+        DataRegistry.AddLookup(nameof(TradeLineType)).EnumTypeName = typeof(TradeLineType).AssemblyQualifiedName;
 
         LookupDef AuditUsers = DataRegistry.AddLookup(DbConfig.SysAppUserTableName);
         AuditUsers.TableName = DbConfig.SysAppUserTableName;
@@ -19,12 +19,12 @@ public partial class RegistryVersion2
         AuditUsers.DisplayField = "UserName";
 
         TypeStore.Register(typeof(StockTradeOperation));
-        DataRegistry.AddLookup(nameof(StockTradeOperation)).EnumTypeName = typeof(StockTradeOperation).FullName;
+        DataRegistry.AddLookup(nameof(StockTradeOperation)).EnumTypeName = typeof(StockTradeOperation).AssemblyQualifiedName;
 
         TypeStore.Register(typeof(AccountType));
-        DataRegistry.AddLookup(nameof(AccountType)).EnumTypeName = typeof(AccountType).FullName;
+        DataRegistry.AddLookup(nameof(AccountType)).EnumTypeName = typeof(AccountType).AssemblyQualifiedName;
         TypeStore.Register(typeof(NormalBalance));
-        DataRegistry.AddLookup(nameof(NormalBalance)).EnumTypeName = typeof(NormalBalance).FullName;
+        DataRegistry.AddLookup(nameof(NormalBalance)).EnumTypeName = typeof(NormalBalance).AssemblyQualifiedName;
 
         LookupDef DocumentTypes = DataRegistry.AddLookup("DocumentType");
         DocumentTypes.TableName = "DocumentType";
@@ -41,7 +41,7 @@ public partial class RegistryVersion2
         DataRegistry.AddLookup("ModuleName").ClassName = typeof(DocumentModuleLookupSource).FullName;
 
         TypeStore.Register(typeof(AssetStatus));
-        DataRegistry.AddLookup(nameof(AssetStatus)).EnumTypeName = typeof(AssetStatus).FullName;
+        DataRegistry.AddLookup(nameof(AssetStatus)).EnumTypeName = typeof(AssetStatus).AssemblyQualifiedName;
 
         LookupDef AssetSuppliers = DataRegistry.AddLookup("AssetProductSupplier");
         AssetSuppliers.SqlText = @"

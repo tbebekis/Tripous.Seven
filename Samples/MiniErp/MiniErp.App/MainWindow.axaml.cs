@@ -8,6 +8,7 @@ public partial class MainWindow : Window
     // ● private fields
     private bool fIsWindowInitialized;
     private GridLength fSidebarWidth;
+    private GridLength fLogHeight;
     private ToolBar fToolBar;
     Action fInitializeUi;
 
@@ -97,16 +98,15 @@ public partial class MainWindow : Window
     /// </summary>
     public void ToggleLog()
     {
-        if (edtLog.IsVisible)
+        bool Show = !edtLog.IsVisible;
+        if (!Show)
         {
-            edtLog.IsVisible = false;
-            Splitter2.IsVisible = false;
+            fLogHeight = pnlRight.RowDefinitions[2].Height;
         }
-        else
-        {
-            Splitter2.IsVisible = true;
-            edtLog.IsVisible = true;
-        }
+        pnlRight.RowDefinitions[1].Height = new GridLength(Show ? 4 : 0);
+        pnlRight.RowDefinitions[2].Height = Show ? fLogHeight : new GridLength(0);
+        edtLog.IsVisible = Show;
+        Splitter2.IsVisible = Show;
     }
     /// <summary>
     /// Toggles the left sidebar while preserving its width.

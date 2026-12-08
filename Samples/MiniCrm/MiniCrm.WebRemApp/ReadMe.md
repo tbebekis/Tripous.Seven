@@ -13,7 +13,7 @@ MiniCrm.RemApp.
    to one of its contacts.
 
 The remote client defaults to `https://localhost:7443/` for the API.
-Set `MINICRM_API_URL` to use another HTTPS address. The WebRemApp host
+Set `MiniCrmApi:BaseUrl` in `appsettings.json` to use another HTTPS address. The WebRemApp host
 must trust the API's TLS certificate.
 
 API credentials are held in memory on the WebRemApp server. The browser

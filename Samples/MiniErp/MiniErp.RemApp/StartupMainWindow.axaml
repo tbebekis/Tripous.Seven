@@ -1,0 +1,14 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="MiniErp.RemApp.StartupMainWindow"
+        Title="Mini ERP Remote"
+        Width="1000" Height="700"
+        WindowState="Maximized"
+        WindowStartupLocation="CenterScreen">
+  <StackPanel Margin="24,48,24,24" Spacing="16">
+    <TextBlock Text="Mini ERP" TextAlignment="Center"
+               TextWrapping="Wrap" Classes="StartupTitle" />
+    <TextBlock x:Name="lblStatus" Text="Starting…"
+               TextAlignment="Center" TextWrapping="Wrap" Classes="StartupMessage" />
+  </StackPanel>
+</Window>

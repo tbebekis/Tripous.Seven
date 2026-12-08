@@ -14,32 +14,70 @@ It has desktop and browser clients, each with a direct and a remote version.
 | [MiniCrm.RemApp](MiniCrm.RemApp/ReadMe.md) | Avalonia desktop client that connects to MiniCrm.WebApi. |
 | [MiniCrm.WebRemApp](MiniCrm.WebRemApp/ReadMe.md) | ASP.NET Core MVC client that connects to MiniCrm.WebApi and uses the WebApp workspace assets. |
 
-## Direct clients
+## TripousJS
 
-Open `Tripous.Seven.slnx` in Rider. Run **MiniCrm.App** by itself for the
-desktop version, or run the **MiniCrm.WebApp** launch profile and open
-`https://localhost:7450/` for the browser version. Follow the first-run
-prompts to prepare a database and create the first account.
+Clone [TripousJS](https://github.com/tbebekis/TripousJS) into the same
+parent folder as `Tripous.Seven`. Run this from that parent folder:
 
-## Remote clients
+```bash
+git clone https://github.com/tbebekis/TripousJS.git
+```
 
-1. Run **MiniCrm.WebApi** first. The shared Rider configuration serves
-   `https://localhost:7443/` in Development.
-2. Run **MiniCrm.RemApp** for the desktop version. The **MiniCrm Remote**
-   compound configuration can start the API and desktop client together.
-   For a fresh local Development API, RemApp offers database setup
-   and creation of the first account.
-3. For the browser version, leave the API running and launch
-   **MiniCrm.WebRemApp**, then open `https://localhost:7452/`. If the API
-   becomes available after the startup page opens, click **Try Again**.
-   WebRemApp can also prepare the configured or suggested database and
-   first account on a local Development API. RemApp offers **Try Again**
-   and **Exit** if it cannot connect.
+The two repositories should sit side by side:
 
-Both remote clients default to `https://localhost:7443/`. Set
-`MINICRM_API_URL` to connect to another HTTPS API address. The client
-machine or WebRemApp host must trust the API's HTTPS certificate.
+```text
+parent/
+├── Tripous.Seven/
+└── TripousJS/
+```
 
-The browser projects expect the **TripousJS** repository next to
-**Tripous.Seven**. Once signed in, open **Customers** and edit a contact
-to try the same workflow in the direct and remote clients.
+TripousJS supplies the browser controls and data binding for the web
+workspace, including editable grids, forms and dialogs. Both
+`MiniCrm.WebApp` and `MiniCrm.WebRemApp` reference the sibling
+`TripousJS.Assets` project, which provides the JavaScript, CSS, fonts and
+images served under `/_content/TripousJS/`.
+
+## Run the samples in development
+
+1. Install the .NET 10 SDK and open `Tripous.Seven.slnx` in Rider.
+2. For the browser clients, set up the [TripousJS](#tripousjs) sibling
+   repository.
+3. For HTTPS, run `dotnet dev-certs https --trust` once. The desktop client,
+   browser and web host must trust the certificate used by the endpoint
+   they connect to. On Linux, if the trust command reports that OpenSSL
+   needs `SSL_CERT_DIR`, the shared desktop Rider configuration already
+   includes the certificate directory. For a terminal launch, set it in
+   that terminal:
+
+   ```bash
+   export SSL_CERT_DIR="$HOME/.aspnet/dev-certs/trust:/usr/lib/ssl/certs"
+   ```
+
+### Direct desktop and web
+
+1. Run **MiniCrm.App** for the desktop client, or run the **MiniCrm.WebApp**
+   launch profile and open `https://localhost:7450/` in a browser.
+2. On the first run, follow the prompts to configure or prepare the
+   database and create the first account. Sign in with an existing
+   account on later runs.
+
+### Remote desktop and web
+
+1. Run **MiniCrm.WebApi**. Its Development launch profile listens at
+   `https://localhost:7443/`. For a desktop-only run, **MiniCrm Remote**
+   starts both the API and **MiniCrm.RemApp** in Rider.
+2. In **MiniCrm.RemApp**, accept the suggested API address or enter your
+   own. If the local Development API needs a database or its first
+   account, follow the prompts. The desktop client saves the address
+   after the first successful sign-in in its per-user `connection.json`.
+   Use **Change Server** at login or **System → Application Settings →
+   Web API Address** to change it.
+3. For the browser client, leave the API running, launch
+   **MiniCrm.WebRemApp**, and open `https://localhost:7452/`. Its
+   `appsettings.json` sets `MiniCrmApi:BaseUrl` to the development API.
+   Update that key for a different endpoint. On a local Development API,
+   the startup page can also prepare the database and create the first
+   account. If the API starts after the page opens, click **Try Again**.
+
+Once signed in, open **Customers** and edit a contact to try the same
+workflow in the direct and remote clients.

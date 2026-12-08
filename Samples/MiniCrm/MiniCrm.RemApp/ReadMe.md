@@ -4,16 +4,18 @@ Avalonia desktop client for MiniCrm.WebApi.
 
 Start the API over HTTPS using its [README](../MiniCrm.WebApi/ReadMe.md).
 Run `dotnet run` from this directory and sign in with an active MiniCrm
-account. The client defaults to `https://localhost:7443/`. Set
-`MINICRM_API_URL` to use another HTTPS address. The API certificate must be
-trusted by the machine running the client.
+account. On first startup, accept the suggested API address
+`https://localhost:7443/` or enter another HTTPS address. The client saves
+the address in its local `connection.json` after sign-in. Use **Change
+Server** at login or **Web API Address** under **Application Settings** to
+change it. The client machine must trust the API certificate.
 
 ## Run both projects in Rider
 
 Open `Tripous.Seven.slnx` and select the shared **MiniCrm Remote** compound
 configuration. It starts the API on `https://localhost:7443` and the desktop
 client waits up to ten seconds on each connection attempt before showing first-run setup or login.
-If the API is unavailable, the startup window offers **Try Again** and **Exit**.
+If the API is unavailable, the address dialog lets you retry or change the address.
 While waiting, the RemApp displays a connection status at the top of its window.
 On first setup, the API profile suggests `MiniCrm.WebApi/bin/mini-crm-rider.db3`,
 the SQLite file used by **MiniCrm.App (Shared Database)**, and installs the demo

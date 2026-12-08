@@ -37,6 +37,7 @@
             </Grid>
 
             <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                <Button x:Name="btnChangeServer" Content="Change Server" IsVisible="False"/>
                 <Button x:Name="btnOK" Content="OK" IsDefault="True"/>
                 <Button x:Name="btnCancel" Content="Cancel" IsCancel="True"/>
             </StackPanel>

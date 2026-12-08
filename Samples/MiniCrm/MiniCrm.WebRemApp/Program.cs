@@ -11,10 +11,12 @@ static internal class Program
     static public void Main(string[] Args)
     {
         WebApplicationBuilder Builder = WebApplication.CreateBuilder(Args);
-        string Address = Builder.Configuration["MINICRM_API_URL"] ?? "https://localhost:7443/";
-        if (!Uri.TryCreate(Address, UriKind.Absolute, out Uri ApiAddress) || ApiAddress.Scheme != Uri.UriSchemeHttps)
+        string Address = Builder.Configuration["MiniCrmApi:BaseUrl"];
+        if (!Uri.TryCreate(Address, UriKind.Absolute, out Uri ApiAddress) || ApiAddress.Scheme != Uri.UriSchemeHttps ||
+            string.IsNullOrEmpty(ApiAddress.Host) || !string.IsNullOrEmpty(ApiAddress.UserInfo) ||
+            !string.IsNullOrEmpty(ApiAddress.Query) || !string.IsNullOrEmpty(ApiAddress.Fragment))
         {
-            throw new InvalidOperationException("Configure an HTTPS API address in MINICRM_API_URL.");
+            throw new InvalidOperationException("Configure an HTTPS address for MiniCrmApi:BaseUrl in appsettings.json.");
         }
 
         Builder.Services.AddHttpClient("MiniCrm", Http =>
