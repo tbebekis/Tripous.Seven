@@ -50,7 +50,7 @@ public abstract partial class TradeDataModule
                 "ShippingName", "ShippingAddressLine1", "ShippingAddressLine2", "ShippingCity", "ShippingRegion", "ShippingPostalCode", "ShippingCountryId"],
             ["ExchangeRate", "LinesAmount", "DiscountPercent", "DiscountAmount", "ChargesAmount", "NetAmount", "TaxAmount", "TotalAmount"]);
 
-        ReleaseInvoicedQuantities(Transaction, SourceId);
+        ReleaseInvoicedQuantities(Transaction, Invoice);
         Store.ExecSql(Transaction, @"
 update Trade
 set TradeStatusId = :Status, IsCancelled = 1, CancelledByTradeId = :CancellationId,
@@ -62,8 +62,9 @@ where Id = :Id", new SqlParams().Add("Id", SourceId).Add("Status", (int)TradeSta
     /// <summary>
     /// Checks that every source line is reversed in full and releases its delivery quantity.
     /// </summary>
-    void ReleaseInvoicedQuantities(DbTransaction Transaction, object InvoiceId)
+    void ReleaseInvoicedQuantities(DbTransaction Transaction, DataRow Invoice)
     {
+        object InvoiceId = Invoice["Id"];
         int Count = Convert.ToInt32(Store.SelectResult(Transaction, "select count(*) from TradeLine where TradeId = :Id", 0,
             new SqlParams().Add("Id", InvoiceId)));
         DataRow[] Lines = GetTable("TradeLine").Rows.Cast<DataRow>().ToArray();
@@ -80,7 +81,14 @@ where Id = :Id", new SqlParams().Add("Id", SourceId).Add("Status", (int)TradeSta
             {
                 throw new InvalidOperationException("The cancellation requires matching invoice lines without posted credits.");
             }
-            CheckValues(Source, Line, ["ProductId", "TaxProductGroupId", "WarehouseId", "UnitOfMeasureId"],
+            // A blank line warehouse inherits the warehouse of its document.
+            string SourceWarehouse = Source.Field<string>("WarehouseId") ?? Invoice.Field<string>("WarehouseId");
+            string TargetWarehouse = Line.Field<string>("WarehouseId") ?? CurrentRow.Field<string>("WarehouseId");
+            if (!string.Equals(SourceWarehouse, TargetWarehouse, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("The cancellation must preserve the invoice value for WarehouseId.");
+            }
+            CheckValues(Source, Line, ["ProductId", "TaxProductGroupId", "UnitOfMeasureId"],
                 ["Quantity", "UnitRatio", "UnitPrice", "DiscountPercent", "DiscountAmount", "NetAmount",
                     "DocumentDiscountAmount", "TaxAmount", "TotalAmount"]);
             if (Source.Field<string>("SourceTradeLineId") is string DeliveryLineId)

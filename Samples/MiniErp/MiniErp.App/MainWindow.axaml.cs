@@ -35,7 +35,12 @@ public partial class MainWindow : Window
             fToolBar = new ToolBar { Panel = pnlToolBar };
             fToolBar.AddRange(Commands, CanExecute, Execute);
             InitializeTheme(cboTheme);
-            InitializeNavigation(new AppFormPagerHandler(pagerSideBar), new AppFormPagerHandler(pagerContent));
+            AppFormPagerHandler ContentPager = new(pagerContent)
+            {
+                CanUserReorderTabs = true,
+                IsTabHeaderContextMenuVisible = true,
+            };
+            InitializeNavigation(new AppFormPagerHandler(pagerSideBar), ContentPager);
             lblStatus.Text = "Ready";
         };
     }

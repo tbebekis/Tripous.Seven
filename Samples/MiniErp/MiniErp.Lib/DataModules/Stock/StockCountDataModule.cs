@@ -7,6 +7,15 @@ namespace MiniErp.Lib;
 public sealed class StockCountDataModule : DocumentDataModule
 {
     /// <summary>
+    /// Requires the warehouse whose inventory is being counted.
+    /// </summary>
+    public override bool CanAddDetailLine(MemTable Detail)
+    {
+        return base.CanAddDetailLine(Detail) && (Detail.TableName != "StockCountLine" ||
+            !Detail.Master.CurrentRow.IsNull("WarehouseId"));
+    }
+
+    /// <summary>
     /// Defaults the count date and the company's primary warehouse.
     /// </summary>
     protected override void SetDefaultValues()

@@ -31,7 +31,7 @@ public static class DesktopFormRegistry
         TypeStore.Register(typeof(SalesCancellationForm));
         TypeStore.Register(typeof(SalesReturnForm));
 
-        SystemFormDefs.RegisterAppUsers(DataRegistry.Modules.Get("SysAppUsers")).Group = "Setup";
+        SystemFormDefs.RegisterAppUsers(DataRegistry.Modules.Get("SysAppUsers")).Group = "System";
         SystemFormDefs.RegisterLanguages(DataRegistry.Modules.Get("SysLang"));
         SystemFormDefs.RegisterSysLog(DataRegistry.Modules.Get("SysLog"));
         SystemFormDefs.RegisterNumberSeries(DataRegistry.Modules.Get("SysNumberSeries"));
@@ -127,7 +127,7 @@ public static class DesktopFormRegistry
         DesktopRegistry.AddForm("TaxClause", TitleKey: "Tax Clauses", Module: "TaxClause", Group: "Accounting");
         DesktopRegistry.AddForm("TaxRate", TitleKey: "Tax Rates", Module: "TaxRate", Group: "Setup", IsReadOnly: false);
         DesktopRegistry.AddForm("TaxRule", TitleKey: "Tax Rules", Module: "TaxRule", Group: "Accounting", IsReadOnly: false);
-        DesktopRegistry.AddForm("DocumentType", TitleKey: "Document Types", Module: "DocumentType", Group: "Documents", IsReadOnly: false);
+        DesktopRegistry.AddForm("DocumentType", TitleKey: "Document Types", Module: "DocumentType", Group: "Setup", IsReadOnly: false);
         DesktopRegistry.AddForm("Account", TitleKey: "Accounts", Module: "Account", Group: "Accounting", IsReadOnly: false);
         DesktopRegistry.AddForm("JournalEntry", TitleKey: "Journal Entries", Module: "JournalEntry",
             ClassName: typeof(JournalEntryForm).FullName, Group: "Accounting", IsReadOnly: false);

@@ -70,6 +70,15 @@ where S.FinanceMovementId = :MovementId and P.StatusId = :Status and P.IsCancell
     }
 
     /// <summary>
+    /// Requires a trading partner and currency before entering settlements.
+    /// </summary>
+    public override bool CanAddDetailLine(MemTable Detail)
+    {
+        return base.CanAddDetailLine(Detail) && (Detail.TableName != "PaymentSettlement" ||
+            (!IsCancellation && !Detail.Master.CurrentRow.IsNull("PersonId") && !Detail.Master.CurrentRow.IsNull("CurrencyId")));
+    }
+
+    /// <summary>
     /// Initializes a customer receipt with the default account and currency.
     /// </summary>
     protected override void SetDefaultValues()

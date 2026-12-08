@@ -52,12 +52,13 @@ public class AppFormPagerHandler
     /// Creates a menu item.
     /// </summary>
     /// <param name="Header">The menu item header.</param>
-    /// <param name="Action">The menu item action.</param>
+    /// <param name="Tabs">The tabs selected by the command.</param>
     /// <returns>The created menu item.</returns>
-    MenuItem CreateMenuItem(string Header, Action Action)
+    MenuItem CreateCloseMenuItem(string Header, IEnumerable<TabItem> Tabs)
     {
-        MenuItem Result = new MenuItem { Header = Header };
-        Result.Click += (Sender, Args) => Action();
+        TabItem[] Targets = Tabs.Where(Tab => GetForm(Tab)?.ClosableByUser == true).ToArray();
+        MenuItem Result = new MenuItem { Header = Header, IsEnabled = Targets.Length > 0 };
+        Result.Click += async (Sender, Args) => await CloseTabsAsync(Targets);
         return Result;
     }
     /// <summary>
@@ -68,10 +69,13 @@ public class AppFormPagerHandler
     ContextMenu CreateTabHeaderContextMenu(TabItem TabPage)
     {
         ContextMenu Result = new ContextMenu();
-        Result.Items.Add(CreateMenuItem("Close", () => CloseTab(TabPage)));
-        Result.Items.Add(CreateMenuItem("Close Others", () => CloseOtherTabs(TabPage)));
-        Result.Items.Add(CreateMenuItem("Close All", CloseAllTabs));
-        Result.Items.Add(CreateMenuItem("Close All Right", () => CloseTabsRight(TabPage)));
+        TabItem[] Tabs = Pager.Items.OfType<TabItem>().ToArray();
+        int Index = Array.IndexOf(Tabs, TabPage);
+        Result.Items.Add(CreateCloseMenuItem("Close", [TabPage]));
+        Result.Items.Add(CreateCloseMenuItem("Close Other Tabs", Tabs.Where(Tab => Tab != TabPage)));
+        Result.Items.Add(CreateCloseMenuItem("Close All", Tabs));
+        Result.Items.Add(CreateCloseMenuItem("Close Tabs to the Left", Tabs.Take(Index)));
+        Result.Items.Add(CreateCloseMenuItem("Close Tabs to the Right", Tabs.Skip(Index + 1)));
         return Result;
     }
     /// <summary>
@@ -87,47 +91,29 @@ public class AppFormPagerHandler
         TabPage.ContextMenu.Open(TabPage);
     }
     /// <summary>
-    /// Closes a tab page.
+    /// Closes the selected tabs in order, stopping when a form declines to close.
     /// </summary>
-    /// <param name="TabPage">The tab page.</param>
-    void CloseTab(TabItem TabPage)
+    /// <param name="Tabs">A snapshot of the tabs to close.</param>
+    async Task CloseTabsAsync(IEnumerable<TabItem> Tabs)
     {
-        AppForm Form = GetForm(TabPage);
-        if (Form != null)
-            Form.CloseForm();
-    }
-    /// <summary>
-    /// Closes all tab pages except a specified tab page.
-    /// </summary>
-    /// <param name="TabPage">The tab page to keep open.</param>
-    void CloseOtherTabs(TabItem TabPage)
-    {
-        foreach (TabItem Item in Pager.Items.Cast<TabItem>().ToList())
+        foreach (TabItem Tab in Tabs)
         {
-            if (!ReferenceEquals(Item, TabPage))
-                CloseTab(Item);
-        }
-    }
-    /// <summary>
-    /// Closes all tab pages.
-    /// </summary>
-    void CloseAllTabs()
-    {
-        foreach (TabItem Item in Pager.Items.Cast<TabItem>().ToList())
-            CloseTab(Item);
-    }
-    /// <summary>
-    /// Closes all tab pages to the right of a specified tab page.
-    /// </summary>
-    /// <param name="TabPage">The reference tab page.</param>
-    void CloseTabsRight(TabItem TabPage)
-    {
-        int Index = Pager.Items.IndexOf(TabPage);
-        if (Index < 0)
-            return;
+            AppForm Form = GetForm(Tab);
+            if (!Pager.Items.Contains(Tab) || Form?.ClosableByUser != true)
+            {
+                continue;
+            }
 
-        foreach (TabItem Item in Pager.Items.Cast<TabItem>().Skip(Index + 1).ToList())
-            CloseTab(Item);
+            if (Form is DataForm Data && !await Data.ConfirmTabCloseAsync())
+            {
+                return;
+            }
+            Form.CloseForm();
+            if (Pager.Items.Contains(Tab))
+            {
+                return;
+            }
+        }
     }
     /// <summary>
     /// Returns the form assigned to a tab item.
@@ -333,16 +319,16 @@ public class AppFormPagerHandler
     /// </summary>
     void WirePager()
     {
-        Pager.AddHandler(InputElement.PointerPressedEvent, Pager_PointerPressed, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
-        Pager.AddHandler(InputElement.PointerMovedEvent, Pager_PointerMoved, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
-        Pager.AddHandler(InputElement.PointerReleasedEvent, Pager_PointerReleased, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
+        Pager.AddHandler(InputElement.PointerPressedEvent, Pager_PointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        Pager.AddHandler(InputElement.PointerMovedEvent, Pager_PointerMoved, RoutingStrategies.Tunnel, handledEventsToo: true);
+        Pager.AddHandler(InputElement.PointerReleasedEvent, Pager_PointerReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
     }
     /// <summary>
     /// Handles pointer press events on the pager.
     /// </summary>
     /// <param name="sender">The event sender.</param>
     /// <param name="e">The pointer event arguments.</param>
-    void Pager_PointerPressed(object sender, PointerPressedEventArgs e)
+    async void Pager_PointerPressed(object sender, PointerPressedEventArgs e)
     {
         TabItem TabPage = GetTabItemAt(e.GetPosition(Pager));
         if (TabPage == null)
@@ -353,8 +339,8 @@ public class AppFormPagerHandler
             AppForm Form = GetForm(TabPage);
             if ((Form != null) && Form.ClosableByUser)
             {
-                Form.CloseForm();
                 e.Handled = true;
+                await CloseTabsAsync([TabPage]);
             }
         }
         else if (IsTabHeaderContextMenuVisible && e.GetCurrentPoint(null).Properties.PointerUpdateKind == PointerUpdateKind.RightButtonPressed)

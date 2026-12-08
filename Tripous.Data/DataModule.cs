@@ -534,10 +534,23 @@ public class DataModule : IDataModule
         return Task.CompletedTask;
     }
     /// <summary>
+    /// Determines whether a detail line can be added for the current parent row.
+    /// Overrides can require additional values from the parent before allowing the addition.
+    /// </summary>
+    public virtual bool CanAddDetailLine(MemTable Detail)
+    {
+        return Detail?.Master?.CurrentRow is DataRow Parent && Parent.RowState != DataRowState.Deleted;
+    }
+    /// <summary>
     /// Adds a detail row and applies the local module's defaults.
     /// </summary>
     public Task<DataRow> AddDetailAsync(MemTable Table)
     {
+        if (!CanAddDetailLine(Table))
+        {
+            throw new InvalidOperationException("A detail line cannot be added for the current parent row.");
+        }
+
         return Task.FromResult(Table.AddNewRow());
     }
     /// <summary>

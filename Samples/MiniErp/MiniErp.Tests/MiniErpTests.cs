@@ -103,6 +103,49 @@ public sealed class MiniErpTests : IDisposable
         return Invoice;
     }
 
+    /// <summary>
+    /// Cancels a direct invoice whose line inherits the warehouse from the header.
+    /// </summary>
+    [Theory]
+    [InlineData("SalesInvoice", "CUST-ACME")]
+    [InlineData("PurchaseInvoice", "SUP-HELIOS")]
+    public void CancelsDirectInvoiceWithInheritedWarehouse(string ModuleName, string PersonCode)
+    {
+        AppUser User = CreateFirstUser();
+        SampleData.Load(fConnection, User.Id);
+        TradeDataModule Invoice = (TradeDataModule)DataRegistry.Modules.Get(ModuleName).Create(new UserContext(User));
+        Invoice.Insert();
+        Invoice.CurrentRow["PersonId"] = fStore.SelectResult("select Id from Person where Code = :Code", null,
+            new SqlParams().Add("Code", PersonCode));
+        MemTable tblLines = Invoice.GetTable("TradeLine");
+        DataRow Line = tblLines.NewRow();
+        Line["ProductId"] = fStore.SelectResult("select Id from Product where Name = 'Espresso Beans'");
+        Line["Quantity"] = 1m;
+        Line["UnitPrice"] = 15m;
+        tblLines.Rows.Add(Line);
+        Invoice.Commit(true);
+        object InvoiceId = Invoice.Id;
+        Invoice.Post();
+        Assert.True(Invoice.Edit(InvoiceId));
+        Assert.False(Invoice.CurrentRow.IsNull("WarehouseId"));
+        Assert.True(Assert.Single(tblLines.Rows.Cast<DataRow>()).IsNull("WarehouseId"));
+
+        TradeDataModule Cancellation = Invoice switch
+        {
+            SalesInvoiceDataModule Sale => Sale.CreateCancellation(),
+            PurchaseInvoiceDataModule Purchase => Purchase.CreateCancellation(),
+            _ => throw new InvalidOperationException(ModuleName)
+        };
+        DataRow CancellationLine = Assert.Single(Cancellation.GetTable("TradeLine").Rows.Cast<DataRow>());
+        Assert.Equal(Invoice.CurrentRow["WarehouseId"], CancellationLine["WarehouseId"]);
+        Cancellation.Commit(true);
+        Cancellation.Post();
+
+        Assert.True(Invoice.Edit(InvoiceId));
+        Assert.Equal(TradeStatus.Cancelled, Invoice.Status);
+        Assert.Equal(0m, Convert.ToDecimal(fStore.SelectResult("select Balance from FinanceBalance")));
+    }
+
     // ● constructors
     /// <summary>
     /// Registers the application descriptors once for this test class.

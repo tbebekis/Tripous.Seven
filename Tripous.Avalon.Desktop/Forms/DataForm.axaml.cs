@@ -39,6 +39,11 @@ namespace Tripous.Avalon.Desktop;
 /// </summary>
 public partial class DataForm : AppForm
 {
+    /// <summary>
+    /// Indicates that the startup action or another form action is still running.
+    /// </summary>
+    bool fActionInProgress;
+
     // ● protected fields
     /// <summary>
     /// The current form state.
@@ -254,13 +259,57 @@ public partial class DataForm : AppForm
     {
         base.OnAttachedToVisualTree(e);
 
-        if (!Design.IsDesignMode && !IsFormInitialized)
+        if (Design.IsDesignMode)
+        {
+            return;
+        }
+
+        bool Initialize = !IsFormInitialized;
+        if (Initialize)
         {
             FormInitializing();
             FormInitialize();
             this.IsFormInitialized = true;
             FormInitialized();
+        }
+        if (DataFormContext?.DataSource?.ItemTable is MemTable ItemTable)
+        {
+            foreach (MemTable Table in ItemTable.GetTreeAsFlatList())
+            {
+                Table.RowChanged += ItemRowChanged;
+                Table.RowDeleted += ItemRowChanged;
+            }
+        }
+        if (Initialize)
+        {
             await Start();
+        }
+    }
+
+    /// <summary>
+    /// Stops observing item changes when the form leaves the visual tree.
+    /// </summary>
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        if (!Design.IsDesignMode && DataFormContext?.DataSource?.ItemTable is MemTable ItemTable)
+        {
+            foreach (MemTable Table in ItemTable.GetTreeAsFlatList())
+            {
+                Table.RowChanged -= ItemRowChanged;
+                Table.RowDeleted -= ItemRowChanged;
+            }
+        }
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    /// <summary>
+    /// Rechecks Insert after a header or detail row changes.
+    /// </summary>
+    void ItemRowChanged(object Sender, DataRowChangeEventArgs Args)
+    {
+        if (btnInsert != null && !fActionInProgress && FormState == DataFormState.Edit)
+        {
+            btnInsert.IsEnabled = CanExecuteInsert();
         }
     }
  
@@ -284,7 +333,17 @@ public partial class DataForm : AppForm
         {
             if (StartAction == DataFormAction.List)
                 SelectedSelectChanged();
-            await ExecuteStartAction();
+            fActionInProgress = true;
+            btnInsert.IsEnabled = false;
+            try
+            {
+                await ExecuteStartAction();
+            }
+            finally
+            {
+                fActionInProgress = false;
+                UpdateUi();
+            }
         }
 
         
@@ -352,7 +411,7 @@ public partial class DataForm : AppForm
             return;
         }
 
-        await Execute(StartAction);
+        await ExecuteCore(StartAction);
     }
     /// <summary>
     /// Executes a form action.
@@ -360,26 +419,40 @@ public partial class DataForm : AppForm
     /// <param name="Value">The action to execute.</param>
     protected virtual async Task Execute(DataFormAction Value)
     {
-        if (Module != null)
-        {
-            await ExecuteCore(Value);
-            return;
-        }
-
-        if (!IsEnabled || Value.In(InvalidActions))
+        if (fActionInProgress || !IsEnabled || Value.In(InvalidActions) ||
+            (Value == DataFormAction.Insert && !CanExecuteInsert()))
         {
             return;
         }
 
-        IsEnabled = false;
+        fActionInProgress = true;
+        btnInsert.IsEnabled = false;
+        bool IsRemote = Module == null;
+        if (IsRemote)
+        {
+            IsEnabled = false;
+        }
         try
         {
             await ExecuteCore(Value);
         }
         finally
         {
-            IsEnabled = true;
+            fActionInProgress = false;
+            if (IsRemote)
+            {
+                IsEnabled = true;
+            }
+            UpdateUi();
         }
+    }
+    /// <summary>
+    /// Determines whether Insert is available from the current form state.
+    /// </summary>
+    bool CanExecuteInsert()
+    {
+        return !fActionInProgress && IsEditableForm && !DataFormAction.Insert.In(InvalidActions) &&
+            FormState.In(DataFormState.List | DataFormState.Edit) && !HasChanges();
     }
     /// <summary>
     /// Dispatches a form action and updates the controls on completion.
@@ -445,7 +518,6 @@ public partial class DataForm : AppForm
             }
 
             Executed(Value);
-            UpdateUi();
         }
 
     }
@@ -805,6 +877,15 @@ public partial class DataForm : AppForm
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Confirms closing a tab when it contains unsaved changes.
+    /// </summary>
+    internal async Task<bool> ConfirmTabCloseAsync()
+    {
+        return !fActionInProgress &&
+            (!HasChanges() || await MessageBox.YesNo($"Close “{TitleText}” and discard its unsaved changes?", this));
     }
  
     // ● list
@@ -1240,7 +1321,7 @@ public partial class DataForm : AppForm
         btnFind.IsEnabled = !DataFormAction.Find.In(InvalidActions) && FormState == DataFormState.List;
         btnToggleIds.IsEnabled = true;
         
-        btnInsert.IsEnabled = IsEditableForm && !DataFormAction.Insert.In(InvalidActions) && FormState.In(DataFormState.List | DataFormState.Edit);
+        btnInsert.IsEnabled = CanExecuteInsert();
         btnEdit.IsEnabled = !DataFormAction.Edit.In(InvalidActions) && FormState.In(DataFormState.List) && !IsListEmpty;
         btnDelete.IsEnabled = IsEditableForm && !DataFormAction.Delete.In(InvalidActions) && FormState.In(DataFormState.List) && !IsListEmpty;
         btnRefresh.IsEnabled = !DataFormAction.Refresh.In(InvalidActions) && FormState == DataFormState.Edit && CurrentRow != null;

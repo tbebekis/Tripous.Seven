@@ -113,7 +113,8 @@ static public partial class AppHost
                 _ => 3,
             })
             .ThenBy(Group => Group.Key, StringComparer.OrdinalIgnoreCase)
-            .Select(Group => fCommands.CreateGroup(Group.Key, Group.Key, CommandPlace.TreeView, fCommandContext, Group.ToArray()))
+            .Select(Group => fCommands.CreateGroup(Group.Key, Group.Key, CommandPlace.TreeView, fCommandContext,
+                Group.OrderBy(Definition => Definition.Name == "Logout" ? 0 : 1).ToArray()))
             .ToArray();
         ToolBarCommands = Available.Where(Definition => Definition.PlaceIn.HasFlag(CommandPlace.ToolBar)).ToArray();
     }

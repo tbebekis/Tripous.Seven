@@ -1540,7 +1540,8 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
         switch (Context.Command.ActionType)
         {
             case GridActionType.Add:
-                return !DataFormAction.Insert.In(InvalidActions);
+                return !DataFormAction.Insert.In(InvalidActions) &&
+                    (Module?.CanAddDetailLine(Context.Table) ?? Context.Table.Master?.CurrentRow != null);
             case GridActionType.Delete:
                 return !DataFormAction.Delete.In(InvalidActions) && Context.Grid.CurrentRow is DataRowView;
         }

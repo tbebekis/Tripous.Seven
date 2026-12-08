@@ -151,6 +151,15 @@ public abstract partial class TradeDataModule : DocumentDataModule
         }
     }
 
+    /// <summary>
+    /// Requires a trading partner and currency before entering commercial lines.
+    /// </summary>
+    public override bool CanAddDetailLine(MemTable Detail)
+    {
+        return base.CanAddDetailLine(Detail) && (Detail.TableName != "TradeLine" ||
+            (!Detail.Master.CurrentRow.IsNull("PersonId") && !Detail.Master.CurrentRow.IsNull("CurrencyId")));
+    }
+
     // ● protected
     /// <summary>
     /// Recalculates the draft amounts after an edit to a commercial input.

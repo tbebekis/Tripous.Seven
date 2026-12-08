@@ -343,21 +343,31 @@ static public class UiItemPage
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch
         };
-        Root.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-        Root.RowDefinitions.Add(new RowDefinition(new GridLength(1, GridUnitType.Star)));
         ScrollViewer TopScrollViewer = UiFactory.CreateScrollViewer();
         StackPanel TopPanel = UiFactory.CreateStackPanel();
         TopScrollViewer.Content = TopPanel;
         CreateFieldGroups(context, TopPanel, context.TopTableUiInfo, context.ItemBinder, context.ColumnCount);
         UiItemDetails.CreateOneToOneDetails(context, TopPanel, context.TopTableUiInfo.TableDef);
         Control DetailControl = UiItemDetails.CreateFirstLevelDetails(context);
+        if (DetailControl == null)
+        {
+            return TopScrollViewer;
+        }
+
+        Root.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+        Root.RowDefinitions.Add(new RowDefinition(new GridLength(1, GridUnitType.Star)));
+        // An Auto row otherwise measures the scroll viewer at its full content height.
+        // Leave part of the viewport for the detail pane when the field groups grow.
+        Root.SizeChanged += (Sender, Args) =>
+        {
+            double Height = Args.NewSize.Height;
+            double DetailHeight = Math.Min(Height / 2, Ui.Settings.DetailGridMinHeight + 48);
+            TopScrollViewer.MaxHeight = Height - DetailHeight;
+        };
         Avalonia.Controls.Grid.SetRow(TopScrollViewer, 0);
         Root.Children.Add(TopScrollViewer);
-        if (DetailControl != null)
-        {
-            Avalonia.Controls.Grid.SetRow(DetailControl, 1);
-            Root.Children.Add(DetailControl);
-        }
+        Avalonia.Controls.Grid.SetRow(DetailControl, 1);
+        Root.Children.Add(DetailControl);
         return Root;
     }
     

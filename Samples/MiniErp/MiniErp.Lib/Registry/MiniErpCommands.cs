@@ -18,7 +18,7 @@ static public class MiniErpCommands
             Result.Add(CreateCommand("ShowAppFolder", "Show App Folder", "folder.png", Both));
         }
         Result.Add(CreateCommand("ApplicationSettings", "Application Settings", "setting_tools.png", Both,
-            IsAsync: true, Form: "ApplicationSettingsDialog", DisplayMode: CommandDisplayMode.Dialog));
+            IsAsync: true, Group: "System", Form: "ApplicationSettingsDialog", DisplayMode: CommandDisplayMode.Dialog));
         Result.Add(CreateCommand("ChangePassword", "Change Password", "change_password.png", CommandPlace.TreeView,
             IsAsync: true, Form: "ChangePasswordDialog", DisplayMode: CommandDisplayMode.Dialog));
         Result.Add(CreateCommand("ToggleLog", "Log", "file_extension_log.png", CommandPlace.ToolBar));
@@ -28,9 +28,9 @@ static public class MiniErpCommands
             SecurityLevel: UserLevel.Admin, IsToggle: true));
         Result.Add(CreateCommand("Logout", Desktop ? "Exit" : "Logout", "door_out.png", Both));
         Result.Add(CreateCommand("StringResources", "String Resources", "language.png", CommandPlace.TreeView,
-            SecurityLevel: UserLevel.Admin, Form: "StringResources"));
+            Group: "System", SecurityLevel: UserLevel.Admin, Form: "StringResources"));
         Result.Add(CreateCommand("ConnectionInfo", "Connection Info", "database_edit.png", CommandPlace.TreeView,
-            IsAsync: true, SecurityLevel: UserLevel.Admin,
+            IsAsync: true, Group: "System", SecurityLevel: UserLevel.Admin,
             Form: "ConnectionInfoDialog", DisplayMode: CommandDisplayMode.Dialog));
         return Result;
     }

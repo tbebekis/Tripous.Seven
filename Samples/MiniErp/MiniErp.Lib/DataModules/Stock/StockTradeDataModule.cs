@@ -9,6 +9,31 @@ public sealed partial class StockTradeDataModule : DocumentDataModule
     bool fUpdatingLine;
 
     /// <summary>
+    /// Requires the stock operation and its warehouses before entering transaction lines.
+    /// </summary>
+    public override bool CanAddDetailLine(MemTable Detail)
+    {
+        if (!base.CanAddDetailLine(Detail))
+        {
+            return false;
+        }
+        if (Detail.TableName != "StockTradeLine")
+        {
+            return true;
+        }
+
+        string Warehouse = CurrentRow.Field<string>("WarehouseId");
+        string Destination = CurrentRow.Field<string>("ToWarehouseId");
+        return !string.IsNullOrEmpty(Warehouse) && Operation switch
+        {
+            StockTradeOperation.Transfer => !string.IsNullOrEmpty(Destination) &&
+                !string.Equals(Warehouse, Destination, StringComparison.OrdinalIgnoreCase),
+            StockTradeOperation.Receipt or StockTradeOperation.Issue => string.IsNullOrEmpty(Destination),
+            _ => false
+        };
+    }
+
+    /// <summary>
     /// Defaults a draft to a transfer from an active warehouse of the selected company.
     /// </summary>
     protected override void SetDefaultValues()
