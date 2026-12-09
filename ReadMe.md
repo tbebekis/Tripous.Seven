@@ -1,3 +1,205 @@
 # Tripous.Seven
 
-This repository contains the companion source code for the forthcoming book **Data Entry and Business Applications - Beyond CRUD**.
+> This repository contains the companion source code for the forthcoming book **Data Entry and Business Applications - Beyond CRUD**.
+
+Tripous.Seven is a largely **declarative .NET framework** for data-entry and business applications.
+
+Developers describe tables, relationships, list queries, forms and reference selectors with descriptors. Tripous uses those declarations to build standard data-entry screens and generate the SQL that loads and saves a record and its details. Application code supplies business rules such as validation, pricing and document posting.
+
+The data layer uses **provider-neutral SQL without an ORM** and supports six relational database engines. Avalonia desktop clients, ASP.NET Core web clients and HTTPS services can share the same application schema and business logic.
+
+## What Can You Build With Tripous?
+
+Tripous is designed for business applications where users work with related records and take them through a workflow. You can deliver the same application as an Avalonia desktop app or a desktop-style browser app, with business rules shared across both.
+
+- **ERP and CRM systems** for customers, suppliers, products and day-to-day operations.
+- **Sales and purchasing applications** for orders, deliveries, invoices, returns and credit notes.
+- **Inventory and warehouse applications** for stock movements, reservations, transfers and counts.
+- **Accounting and finance applications** for journal entries, receipts, payments and reconciliation.
+- **Back-office applications** for master data, reference lists, settings and administrative work.
+- **Reporting and inquiry tools** for filtering, grouping and exploring business data.
+
+## MiniErp
+
+MiniErp is the largest sample in the repository. It covers sales, purchases, inventory, finance, accounting and fixed assets. Its workflows include transforming orders into deliveries and invoices, posting and reversing documents, recording receipts and payments, and reconciling stock.
+
+| Client | Direct database connection | Remote through HTTPS |
+| --- | --- | --- |
+| Avalonia desktop | [MiniErp.App](Samples/MiniErp/MiniErp.App/ReadMe.md) | [MiniErp.RemApp](Samples/MiniErp/MiniErp.RemApp/ReadMe.md) |
+| ASP.NET Core and TripousJS | [MiniErp.WebApp](Samples/MiniErp/MiniErp.WebApp/ReadMe.md) | [MiniErp.WebRemApp](Samples/MiniErp/MiniErp.WebRemApp/ReadMe.md) |
+
+The two remote clients use [MiniErp.WebApi](Samples/MiniErp/MiniErp.WebApi/ReadMe.md). The [MiniErp guide](Samples/MiniErp/ReadMe.md) explains first-run setup, the optional SQLite sample data and how to start each host.
+
+### Browser
+
+![MiniErp running in the browser](MiniErpWeb.jpg)
+
+### Desktop
+
+![MiniErp running as an Avalonia desktop application](MiniErpDesktop.jpg)
+
+## How Tripous applications are built
+
+A Tripous module describes what users see in the list and what they edit in a single item. A customer item, for example, can contain its customer record and several contacts. The list can use a separate query and filters. The item descriptor defines the key, fields and relationships that the runtime uses to load and save that customer and its contacts.
+
+### Declare the module and fields
+
+This abbreviated declaration follows the [MiniCrm Customer module](Samples/MiniCrm/MiniCrm.Lib/Registry/RegistryVersion1.Modules.cs). It declares the list SQL, the editable customer fields and a detail relationship through `Contact.CustomerId`. A standard form uses the descriptors to choose field editors and present the contacts as detail rows.
+
+```csharp
+ModuleDef Module = DataRegistry.AddModule("Customer", TitleKey: "Customers",
+    ListSelectSql: @"select Id, Code, Name from Customer order by Name");
+
+TableDef Customer = Module.Table;
+Customer.Name = "Customer";
+Customer.AddId();
+Customer.AddString("Code", 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyEdit);
+Customer.AddString("Name", 128, Flags: FieldFlags.Required);
+
+TableDef Contact = Customer.AddDetail("Contact", "Id", "CustomerId");
+Contact.AddId();
+Contact.AddString("CustomerId", 40, Flags: FieldFlags.Required | FieldFlags.Hidden);
+Contact.AddString("FirstName", 64);
+Contact.AddString("LastName", 64);
+```
+
+Write descriptors directly in C# or generate them from annotated SQL with [RegBuilder](#regbuilder). Both paths use the same runtime model.
+
+### Generate item SQL and keep control of list queries
+
+Tripous generates parameterized **SELECT by key, INSERT, UPDATE and DELETE** statements from table and field descriptors. The generated item queries follow the master-detail relationships. The data module manages the in-memory rows and saves changes to the item tree through a transaction.
+
+Write list SELECTs when a screen needs particular columns, joins or sorting. A module can expose multiple list queries and declare filters for each one. The database provider handles dialect-specific details such as list row limits.
+
+### Target six relational databases
+
+The data layer includes providers for **SQLite, Microsoft SQL Server, MySQL, PostgreSQL, Firebird and Oracle**. Versioned schemas and provider-neutral tokens such as `@NVARCHAR(96)`, `@DATE_TIME` and `@BOOL` let one declaration target different engines. Each provider translates the tokens and adapts generated SQL to its database dialect.
+
+### Keep business rules in the data module
+
+Data modules provide hooks for defaults, validation and application-specific behavior. A desktop or web host can use standard forms built from the descriptors or supply custom Avalonia forms, Razor views and JavaScript. In a remote deployment the HTTPS API runs the same data modules and checks permissions with the signed-in user's context.
+
+## Framework libraries
+
+| Project | Responsibility |
+| --- | --- |
+| [Tripous](Tripous/ReadMe.md) | Core types, registries, commands, localization, security and configuration helpers. |
+| [Tripous.Data](Tripous.Data/ReadMe.md) | Database providers, schema execution, data modules, in-memory table trees and data descriptors. |
+| [Tripous.Logging](Tripous.Logging/ReadMe.md) | Logging and listeners. |
+| [Tripous.RemoteOps](Tripous.RemoteOps/ReadMe.md) | Transport-neutral operation handlers and request and response contracts. |
+| [Tripous.Avalon.Desktop](Tripous.Avalon.Desktop/ReadMe.md) | Avalonia forms, bindings, dialogs, commands and desktop workspace infrastructure. |
+| [Tripous.Avalon.Controls](Tripous.Avalon.Controls/ReadMe.md) | GroupGrid, PivotGrid and ChartControl for Avalonia applications. |
+| [Tripous.Web](Tripous.Web/ReadMe.md) | ASP.NET Core integration and WebDesk form and workspace infrastructure. |
+
+## Avalonia controls
+
+The controls library can be used in Avalonia applications independently of the Tripous data layer. The [controls guide](Tripous.Avalon.Controls/ReadMe.md) links to the design notes, demos and tests.
+
+### GroupGrid
+
+A business data grid with grouping, sorting, filters, summaries and in-place editing.
+
+![GroupGrid with grouped rows and summaries](Tripous.Avalon.Controls/Docs/Images/GroupGrid.png)
+
+### PivotGrid
+
+A pivot grid for row and column axes, measures and aggregates.
+
+![PivotGrid with rows, columns and measures](Tripous.Avalon.Controls/Docs/Images/PivotGrid.png)
+
+### ChartControl
+
+A chart control for flat result sets with category and series grouping and aggregation.
+
+![ChartControl in an Avalonia application](Tripous.Avalon.Controls/Docs/Images/ChartControl.png)
+
+## Samples and templates
+
+- [Desktop Demos](Desktop%20Demos/ReadMe.md) starts with a window and progresses through SQLite data entry, filters, lookups and application settings.
+- [MiniCrm](Samples/MiniCrm/ReadMe.md) demonstrates master-detail forms for customers, contacts and activities in direct and remote desktop and web clients.
+- [MiniErp](Samples/MiniErp/ReadMe.md) demonstrates document workflows and business modules spanning sales, purchases, inventory and accounting.
+- [Application templates](Template%20Apps/ReadMe.md) provide four client starters, a shared application library and a Web API starter for the remote clients.
+
+## RegBuilder
+
+RegBuilder turns annotated `CREATE TABLE` statements into C# schema versions and registry files. The **Data** target generates modules, lookups, locators and code providers. The **Desktop** and **Web** targets generate form registrations for Avalonia and WebDesk.
+
+Run it from the terminal with a settings file, open a settings file in the desktop UI, or paste SQL into the editor to preview and copy the output. See the [user guide](Tools/RegBuilder/ReadMe.md) and [syntax reference](Tools/RegBuilder/RegBuilderSyntax.md).
+
+### Resource Reservations sample
+
+[RegBuilder.Sample](Tools/RegBuilder.Sample/ReadMe.md) is a Tripous Avalonia application for booking rooms, laptops and projectors. It demonstrates generated forms, a reservation with detail lines, a resource locator and a snapshot of the selected resource name.
+
+The declarations live in [Schema1.sql](Tools/RegBuilder.Sample/Schema1.sql). Edit that file and regenerate the C# in `Registry/` when a declaration changes. Run the sample from the repository root.
+
+```bash
+dotnet run --project Tools/RegBuilder.Sample
+```
+
+## Repository layout
+
+```text
+Tripous.Seven/
+├── Tripous/                   Core framework
+├── Tripous.Data/              Schemas, providers and data modules
+├── Tripous.Logging/           Logging and listeners
+├── Tripous.RemoteOps/         Remote operation handlers
+├── Tripous.Avalon.Desktop/    Avalonia desktop infrastructure
+├── Tripous.Avalon.Controls/   GroupGrid, PivotGrid and ChartControl
+│   ├── Docs/
+│   ├── Demos/
+│   └── Tests/
+├── Tripous.Web/               ASP.NET Core and WebDesk
+├── Tripous.Tests/             Framework tests
+├── Desktop Demos/             Small runnable desktop examples
+├── Samples/
+│   ├── MiniCrm/
+│   └── MiniErp/
+├── Template Apps/             Direct and remote application starters
+├── Tools/
+│   ├── RegBuilder/
+│   ├── RegBuilder.Lib/
+│   ├── RegBuilder.Sample/
+│   └── RegBuilder.Tests/
+└── Tripous.Seven.slnx
+```
+
+## TripousJS
+
+[TripousJS](https://github.com/tbebekis/TripousJS) is a standalone JavaScript and CSS library for desktop-style data entry in the browser. It provides data binding, editable grids, form controls, lookups, menus and dialogs.
+
+[Explore the interactive TripousJS demos](https://tbebekis.github.io/TripousJS/) to try the controls and data binding in the browser.
+
+Tripous.Seven supplies the .NET side of a web application. Its WebDesk layer prepares the workspace and form definitions and runs data operations on the server. TripousJS renders the interactive workspace in the browser and binds the controls to the records the server supplies. Both the direct web hosts and the remote web clients use it.
+
+The web projects reference the sibling `TripousJS.Assets` project, which supplies the JavaScript bundles, styles, fonts and images served under `/_content/TripousJS/`. Clone [TripousJS](https://github.com/tbebekis/TripousJS) into the same parent folder as Tripous.Seven when building the web projects from source.
+
+```text
+parent/
+├── Tripous.Seven/
+└── TripousJS/
+```
+
+## Getting started
+
+Install the .NET 10 SDK and open [Tripous.Seven.slnx](Tripous.Seven.slnx), or run a project from the repository root.
+
+```bash
+dotnet run --project "Desktop Demos/01-hello-tripous"
+```
+
+For the browser applications, set up the [sibling TripousJS repository](#tripousjs) first.
+
+The [MiniCrm](Samples/MiniCrm/ReadMe.md#run-the-samples-in-development) and [MiniErp](Samples/MiniErp/ReadMe.md#run-the-samples-in-development) guides cover HTTPS and the launch profiles for direct and remote clients.
+
+### Automated tests
+
+```bash
+dotnet test Tripous.Tests
+dotnet test Samples/MiniErp/MiniErp.Tests
+dotnet test Tools/RegBuilder.Tests
+```
+
+## License
+
+Tripous.Seven is distributed under the [MIT License](LICENSE).
