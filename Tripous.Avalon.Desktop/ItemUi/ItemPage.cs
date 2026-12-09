@@ -289,7 +289,7 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
     /// <returns>True when the current user is an administrator.</returns>
     protected virtual bool CanShowDataFactBox()
     {
-        AppUser User = Module?.UserContext?.CurrentUser;
+        AppUser User = Module?.UserContext?.CurrentUser ?? DataFormContext.UserContext?.CurrentUser;
         return User != null && (User.IsAdmin || User.IsGod);
     }
     /// <summary>
@@ -1270,6 +1270,7 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
         Dialog.StartAction = StartAction;
         Dialog.RowId = Command.RowId;
         ApplyLocatorFormActions(Command, Dialog);
+        Dialog.UserContext = DataFormContext.UserContext;
         Dialog.ReferenceDataSourceFactory = DataFormContext.ReferenceDataSourceFactory;
         Command.FormContext = await AppFormDialog.ShowModalDataForm(Dialog);
         if (Command.ActionType != ReferenceMenuActionType.View && IsSuccessfulReferenceResult(Command))

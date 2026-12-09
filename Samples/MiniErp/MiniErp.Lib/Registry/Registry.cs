@@ -56,6 +56,21 @@ static public partial class Registry
             Version.RegisterModules();
         }
 
+        // Web clients use this provider to render the same Structure section as the desktop Info tab.
+        TypeStore.Register(typeof(DataModuleStructureFactBoxProvider));
+        foreach (ModuleDef Module in DataRegistry.Modules)
+        {
+            if (Module.FactBoxes.Find("Structure") == null)
+            {
+                Module.FactBoxes.Add(new ItemFactBoxDef
+                {
+                    Name = "Structure",
+                    TitleKey = "Structure",
+                    ProviderClassName = typeof(DataModuleStructureFactBoxProvider).FullName
+                });
+            }
+        }
+
         SystemDefs.RegisterAppUsersModule();
         SystemDefs.RegisterLanguagesModule();
         SystemDefs.RegisterSysLogModule();

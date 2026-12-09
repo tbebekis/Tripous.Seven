@@ -175,7 +175,15 @@ static internal partial class AppHost
         DesktopSessionRegistry Registry = DesktopSessionRegistry.LoadJson(Response["Registry"].ToJsonString());
         foreach (FormDef Definition in Registry.Forms)
         {
-            string TableName = Registry.FindModule(Definition.Module).Table.Name;
+            ModuleDef Module = Registry.FindModule(Definition.Module);
+            ItemFactBoxDef Structure = Module.FactBoxes.Find("Structure");
+            if (Structure != null)
+            {
+                // The API omits provider class names. Avalonia renders Structure inside its standard Info tab.
+                Structure.ProviderClassName = typeof(DataModuleStructureFactBoxProvider).FullName;
+            }
+
+            string TableName = Module.Table.Name;
             bool IsDocument = TableName is "Trade" or "Payment" or "StockTrade" or "StockCount" or "JournalEntry";
             Type FormType = Definition.Module switch
             {
@@ -228,6 +236,7 @@ static internal partial class AppHost
             {
                 IDataModule Source = await CreateSourceAsync(Definition.Name);
                 DataFormContext Context = DataFormContext.CreateWithDataSource(Definition.Name, Source, Owner, Registry);
+                Context.UserContext = Session;
                 Context.ReferenceDataSourceFactory = CreateSourceAsync;
                 Context.Tag = Api;
                 if (Owner.IsVisible)
