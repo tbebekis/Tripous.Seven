@@ -4,7 +4,7 @@ Manage tasks and their statuses in SQLite. The task module adds list filters, a 
 
 ## Run
 
-From the CSharp directory, run:
+From the repository root with the .NET 10 SDK, run:
 
 ```bash
 dotnet run --project "Desktop Demos/03-todo"

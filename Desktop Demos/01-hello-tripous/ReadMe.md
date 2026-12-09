@@ -4,7 +4,7 @@ Start with an Avalonia window, the Tripous toolbar and log, and an owned modal d
 
 ## Run
 
-From the CSharp directory, run:
+From the repository root with the .NET 10 SDK, run:
 
 ```bash
 dotnet run --project "Desktop Demos/01-hello-tripous"

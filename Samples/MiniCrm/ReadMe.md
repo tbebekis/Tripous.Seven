@@ -10,7 +10,7 @@ It has desktop and browser clients, each with a direct and a remote version.
 | [MiniCrm.App](MiniCrm.App/ReadMe.md) | Avalonia desktop app with a direct database connection. |
 | [MiniCrm.WebApp](MiniCrm.WebApp/ReadMe.md) | ASP.NET Core MVC app with a direct database connection and a TripousJS workspace. |
 | [MiniCrm.WebApi](MiniCrm.WebApi/ReadMe.md) | HTTPS host for sign-in and remote data operations. Only the API host needs the database connection for the remote clients. |
-| MiniCrm.RemClient | Shared .NET HTTP client for the two remote clients, including token refresh and remote operations. |
+| [MiniCrm.RemClient](MiniCrm.RemClient/ReadMe.md) | Shared .NET HTTP client for the two remote clients, including token refresh and remote operations. |
 | [MiniCrm.RemApp](MiniCrm.RemApp/ReadMe.md) | Avalonia desktop client that connects to MiniCrm.WebApi. |
 | [MiniCrm.WebRemApp](MiniCrm.WebRemApp/ReadMe.md) | ASP.NET Core MVC client that connects to MiniCrm.WebApi and uses the WebApp workspace assets. |
 

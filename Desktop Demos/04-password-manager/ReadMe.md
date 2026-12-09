@@ -4,7 +4,7 @@ Create a test vault and add fake credentials. This example covers the master pas
 
 ## Run
 
-From the CSharp directory, run:
+From the repository root with the .NET 10 SDK, run:
 
 ```bash
 dotnet run --project "Desktop Demos/04-password-manager"

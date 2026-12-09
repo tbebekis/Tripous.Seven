@@ -31,8 +31,11 @@ Startup advertises the available setup steps. The first-account request issues
 the God account's session after creation.
 
 Configure an HTTPS endpoint in Kestrel. For local development with a trusted ASP.NET
-Core development certificate, run `dotnet run --urls https://localhost:7443` from
-the project directory.
+Core development certificate, run the named profile from the repository root:
+
+```bash
+dotnet run --project "Samples/MiniCrm/MiniCrm.WebApi" --launch-profile MiniCrm.WebApi
+```
 
 ## API
 

@@ -4,7 +4,7 @@ MiniCrm.App is a classic desktop client-server application. The Avalonia client 
 
 ## Run
 
-From the CSharp directory, run:
+From the repository root, run:
 
 ```bash
 dotnet run --project "Samples/MiniCrm/MiniCrm.App"
@@ -41,7 +41,7 @@ Open **Customers**, select a sample customer and inspect its **Contact** and **A
 | Date and time | Activities show separate date and time controls and columns. Both use the same `ActivityDate` field, including in the Customer detail grid. |
 | List filters | Customers can be filtered by code, name, city or active status. Contacts have customer, surname and primary-contact filters. Activities offer customer, contact, date, type and closed-status filters. |
 
-In [RegistryVersion1.cs](../MiniCrm.Lib/Registry/RegistryVersion1.cs), compare the locator result fields with the target `TableDef.AddJoin` definitions. The target reference field stores the selected ID. The projected joined fields supply names and codes to the locator editor. Follow the customer details from the customer module's table definition to the separate Contact and Activity list modules. [MiniCrmDataModule.cs](../MiniCrm.Lib/DataModules/MiniCrmDataModule.cs) contains row defaults, including the configured activity type.
+In [RegistryVersion1.cs](../MiniCrm.Lib/Registry/RegistryVersion1.cs), compare the locator result fields with the target `TableDef.AddJoin` definitions. The target reference field stores the selected ID. The projected joined fields supply names and codes to the locator editor. Follow the customer details from the customer module's table definition to the separate Contact and Activity list modules. [AppDataModule.cs](../MiniCrm.Lib/DataModules/AppDataModule.cs) contains row defaults, including the configured activity type.
 
 ## Shell, settings and language
 
@@ -77,3 +77,7 @@ The command registry checks these roles when building the sidebar and authorizin
 3. Add an activity, use the customer or contact locator, and select an activity type. Save, reopen and verify the references and details.
 4. Try a list filter. Update the default activity type in Config and check the next activity.
 5. Restart using the saved connection. Verify that the sample rows appear only once, then test sign-in with login enabled.
+
+## Other MiniCrm hosts
+
+See the [sample guide](../ReadMe.md#run-the-samples-in-development) for direct web and remote startup. To run the desktop and remote hosts against the same sample data, follow the [shared-database setup](../MiniCrm.RemApp/ReadMe.md#run-both-projects-in-rider).

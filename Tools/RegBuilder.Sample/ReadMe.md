@@ -32,3 +32,10 @@ The sample keeps application behavior in handwritten code. [ReservationDataModul
 For an existing database, use a new schema version for schema changes that must be applied to that database. Editing the SQL for version 1 and regenerating its C# files does not rerun version 1 on a database where it has already been applied.
 
 See the [RegBuilder user guide](../RegBuilder/ReadMe.md) and [syntax reference](../RegBuilder/RegBuilderSyntax.md).
+
+## Try a reservation
+
+- Open **Resource Categories** and **Resources** to inspect the seeded catalog.
+- In **Reservations**, create a draft, fill in Purpose and the schedule, and add a resource line.
+- Select a resource with the locator. Check that the line displays its copied resource name and defaults the assigned user to the requester.
+- Save and reopen the draft to check those values.

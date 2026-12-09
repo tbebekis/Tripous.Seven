@@ -113,3 +113,11 @@ Treat generated files as build inputs that can be replaced. Change the SQL decla
 | Several projects generate the same output file | Give successive versions distinct version numbers or choose separate output folders. |
 | Generation succeeds but an existing database still has the old schema | Register a new schema version and apply it through the application's schema startup. |
 | **Open output folder** is disabled | Select an artifact generated from a settings file. Literal SQL preview keeps its output in memory. |
+
+## Generator library and tests
+
+The [generator library](../RegBuilder.Lib/ReadMe.md) documents the entry points shared by desktop and terminal mode. Run its [regression tests](../RegBuilder.Tests/ReadMe.md) after changing the parser, descriptor emitters or settings workflow.
+
+```bash
+dotnet test Tools/RegBuilder.Tests
+```

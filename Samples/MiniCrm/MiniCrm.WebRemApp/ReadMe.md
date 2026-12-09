@@ -28,3 +28,13 @@ For local Development over loopback HTTPS, WebRemApp can confirm the
 API's configured database or its suggested SQLite database, then create the
 first God account. To use a different connection, configure it on the API
 host before starting the browser. Production provisioning is a follow-up.
+
+## Terminal launch
+
+From the repository root with the .NET 10 SDK:
+
+```bash
+dotnet run --project "Samples/MiniCrm/MiniCrm.WebRemApp" --launch-profile MiniCrm.WebRemApp
+```
+
+Set up the [sibling TripousJS repository](../ReadMe.md#tripousjs) and start the [API](../MiniCrm.WebApi/ReadMe.md#run-locally) before launching this host.

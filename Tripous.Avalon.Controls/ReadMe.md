@@ -20,6 +20,16 @@ The library currently contains:
 
 The controls are clean Avalonia controls that can later be adapted by external frameworks, but the library itself remains framework-neutral.
 
+## Projects
+
+| Control | Interactive demo | Regression tests |
+| --- | --- | --- |
+| GroupGrid | [GroupGrid demo](Demos/GroupGrid-Demo-00/ReadMe.md) | [GroupGrid tests](Tests/GroupGrid-Tests/ReadMe.md) |
+| PivotGrid | [PivotGrid demo](Demos/PivotGrid-Demo-00/ReadMe.md) | [PivotGrid tests](Tests/PivotGrid-Tests/ReadMe.md) |
+| Chart Control | [Charts demo](Demos/Charts-Demo-00/ReadMe.md) | [Charts tests](Tests/Charts-Tests/ReadMe.md) |
+
+The [control library](Tripous.Avalon.Controls/ReadMe.md) is the project to reference from an Avalonia application.
+
 ## Documentation
 
 - [GroupGrid Concepts](Docs/GroupGrid-Concepts.md)

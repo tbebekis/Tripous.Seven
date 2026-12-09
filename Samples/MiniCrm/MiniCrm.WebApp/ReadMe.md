@@ -9,8 +9,7 @@ ASP.NET Core MVC host for the direct MiniCrm web sample. It references
 The browser opens `Home/Startup` through the default route. This dedicated
 page is the web equivalent of the desktop `StartupMainWindow`. It presents
 the application title and startup status, and opens TripousJS dialogs for
-Database Connection, First Application Run and Login. The
-same convention will apply to `MiniCrm.WebRemApp`.
+Database Connection, First Application Run and Login. [MiniCrm.WebRemApp](../MiniCrm.WebRemApp/ReadMe.md) uses the same startup convention for the remote browser workflow.
 
 The web host and desktop clients use the same `StartupInfo` contract.
 `GET /Home/GetStartupInfo` returns the next startup step as PascalCase JSON.
@@ -75,3 +74,13 @@ The shared `WebDeskAjaxController` receives browser requests at
 `AjaxOperationAttribute` from the framework and application assemblies.
 The framework's `App.GetWebForm` renders a registered form, and its data
 operations call the existing RemoteOps.
+
+## Terminal launch
+
+From the repository root with the .NET 10 SDK:
+
+```bash
+dotnet run --project "Samples/MiniCrm/MiniCrm.WebApp" --launch-profile MiniCrm.WebApp
+```
+
+Follow [TripousJS setup](../ReadMe.md#tripousjs), then open `https://localhost:7450/`.

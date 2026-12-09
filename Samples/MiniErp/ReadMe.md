@@ -6,15 +6,15 @@ a remote version.
 
 | Project | Role |
 | --- | --- |
-| MiniErp.Common | Business types and rules shared by the hosts and clients. |
-| MiniErp.Lib | Database schemas, sample data, data modules and business logic. |
-| MiniErp.Desktop | Avalonia forms and commands for the direct desktop app. |
-| MiniErp.App | Avalonia desktop app with a direct database connection. |
-| MiniErp.WebApp | ASP.NET Core MVC app with a direct database connection and a TripousJS workspace. |
-| MiniErp.WebApi | HTTPS host for sign-in and remote data operations. Only the API host needs the database connection for the remote clients. |
+| [MiniErp.Common](MiniErp.Common/ReadMe.md) | Business types and rules shared by the hosts and clients. |
+| [MiniErp.Lib](MiniErp.Lib/ReadMe.md) | Database schemas, sample data, data modules and business logic. |
+| [MiniErp.Desktop](MiniErp.Desktop/ReadMe.md) | Avalonia forms and commands for the direct desktop app. |
+| [MiniErp.App](MiniErp.App/ReadMe.md) | Avalonia desktop app with a direct database connection. |
+| [MiniErp.WebApp](MiniErp.WebApp/ReadMe.md) | ASP.NET Core MVC app with a direct database connection and a TripousJS workspace. |
+| [MiniErp.WebApi](MiniErp.WebApi/ReadMe.md) | HTTPS host for sign-in and remote data operations. Only the API host needs the database connection for the remote clients. |
 | [MiniErp.RemApp](MiniErp.RemApp/ReadMe.md) | Avalonia desktop client that connects to MiniErp.WebApi. |
-| MiniErp.WebRemApp | ASP.NET Core MVC client that connects to MiniErp.WebApi and uses the WebApp workspace assets. |
-| MiniErp.Tests | Tests for the schema and business workflows. |
+| [MiniErp.WebRemApp](MiniErp.WebRemApp/ReadMe.md) | ASP.NET Core MVC client that connects to MiniErp.WebApi and uses the WebApp workspace assets. |
+| [MiniErp.Tests](MiniErp.Tests/ReadMe.md) | Tests for the schema and business workflows. |
 
 ## TripousJS
 
@@ -85,3 +85,11 @@ images served under `/_content/TripousJS/`.
 
 Once signed in with the sample data loaded, open **Sales Orders** and use
 the demonstration draft to try the order-to-receipt workflow.
+
+## Regression tests
+
+```bash
+dotnet test Samples/MiniErp/MiniErp.Tests
+```
+
+The [test project](MiniErp.Tests/ReadMe.md) provisions its own databases.

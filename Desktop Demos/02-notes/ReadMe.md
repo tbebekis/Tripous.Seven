@@ -4,7 +4,7 @@ Create, edit, pin and filter notes. The sample provisions a local SQLite databas
 
 ## Run
 
-From the CSharp directory, run:
+From the repository root with the .NET 10 SDK, run:
 
 ```bash
 dotnet run --project "Desktop Demos/02-notes"

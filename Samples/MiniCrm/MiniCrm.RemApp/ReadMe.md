@@ -127,3 +127,13 @@ Use Clear in a Contact reference cell to remove the association.
 
 Open the FactBox pane on a saved Customer to see the Structure tab. The
 client retrieves its data from `DataModule.GetFactBoxes` through the API.
+
+## Terminal launch
+
+From the repository root with the .NET 10 SDK:
+
+```bash
+dotnet run --project "Samples/MiniCrm/MiniCrm.RemApp"
+```
+
+Start the [API](../MiniCrm.WebApi/ReadMe.md#run-locally) first. See the [shared HTTP client](../MiniCrm.RemClient/ReadMe.md) when tracing requests from the desktop host.

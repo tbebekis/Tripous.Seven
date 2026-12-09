@@ -19,3 +19,13 @@ HTTPS address. The client stores the address in `connection.json` in its
 per-user settings folder after signing in. Use **Change Server** at login
 or **System → Application Settings → Web API Address** to change it.
 A change made in Application Settings takes effect at the next startup.
+
+## Terminal launch
+
+From the repository root with the .NET 10 SDK:
+
+```bash
+dotnet run --project "Samples/MiniErp/MiniErp.RemApp"
+```
+
+Start [MiniErp.WebApi](../MiniErp.WebApi/ReadMe.md) first. See the [sample guide](../ReadMe.md#remote-desktop-and-web) for HTTPS trust and the remote browser alternative.
