@@ -1,0 +1,43 @@
+@model Tripous.AppUser
+
+@{
+    ViewData["Title"] = "RemoteWebTemplateApp";
+}
+
+<main id="Workspace" class="app-workspace" data-operations-url="@Url.Action("Execute", "Ajax")" data-can-show-data-fact-box="@((Model.IsAdmin || Model.IsGod) ? "true" : "false")" data-log-sql="@((bool)ViewData["LogSql"] ? "true" : "false")" data-icons-url="@Url.Content("~/images/toolbar/")">
+    <header class="app-workspace-header">
+        <strong>RemoteWebTemplateApp</strong>
+    </header>
+    <div id="ApplicationToolBar" class="app-workspace-toolbar" role="toolbar" aria-label="Application toolbar"></div>
+    <template id="ThemeSelector">
+        <select id="WorkspaceTheme" aria-label="Theme" title="Theme">
+            @foreach (string Theme in RemoteWebTemplateApp.RemoteWorkspaceOperations.Themes)
+            {
+                <option selected="@(Theme.Equals(ViewData["Theme"]))" value="@Theme">@Theme</option>
+            }
+        </select>
+    </template>
+    <form id="LogoutForm" asp-action="Logout" method="post" hidden></form>
+    <div class="app-workspace-body">
+        <aside id="CommandsSidebar" class="app-command-sidebar" aria-labelledby="CommandsTitle">
+            <h1 id="CommandsTitle">Commands</h1>
+            <nav aria-label="Application commands">
+                <div id="CommandTreeToolBar" class="app-command-tree-toolbar" role="toolbar" aria-label="Command tree toolbar"></div>
+                <div id="WorkspaceCommands"></div>
+            </nav>
+        </aside>
+        <div id="CommandsSplitter" class="app-workspace-splitter"></div>
+        <section class="app-workspace-content" aria-label="Open forms">
+            <div id="WorkspaceTabs"></div>
+            <div id="LogSplitter" class="app-workspace-splitter"></div>
+            <textarea id="WorkspaceLog" aria-label="Application log" readonly></textarea>
+        </section>
+    </div>
+    <footer id="WorkspaceStatus" class="app-workspace-status"
+            data-application="RemoteWebTemplateApp v@(ViewData["ApplicationVersion"])"
+            data-connection="@(ViewData["ConnectionDisplay"])" data-user="@Model.UserName"
+            data-role-name="@Model.UserLevel" data-language="@Model.CultureCode"></footer>
+    <partial name="~/Views/WebForms/CreateUserFormTemplate.cshtml" />
+</main>
+<script defer src="~/js/workspace-commands.js" asp-append-version="true"></script>
+<script defer src="~/js/workspace.js" asp-append-version="true"></script>

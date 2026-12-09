@@ -1,0 +1,13 @@
+{
+  "profiles": {
+    "TemplateWebApi": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "launchUrl": "https://localhost:7643/",
+      "applicationUrl": "https://localhost:7643",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}

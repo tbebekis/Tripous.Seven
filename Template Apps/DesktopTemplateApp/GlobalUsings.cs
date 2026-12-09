@@ -8,3 +8,4 @@ global using Tripous.Avalon.Desktop;
 global using Tripous.Data;
 global using Microsoft.Data.Sqlite;
 global using Tripous.Logging;
+global using TemplateLib;

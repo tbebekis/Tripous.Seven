@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "WebTemplateApp": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "applicationUrl": "https://localhost:7650;http://localhost:7651",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}

@@ -42,6 +42,11 @@
   </Folder>
   <Folder Name="/Template Apps/">
     <Project Path="Template Apps/DesktopTemplateApp/DesktopTemplateApp.csproj" />
+    <Project Path="Template Apps/RemoteDesktopTemplateApp/RemoteDesktopTemplateApp.csproj" />
+    <Project Path="Template Apps/RemoteWebTemplateApp/RemoteWebTemplateApp.csproj" />
+    <Project Path="Template Apps/TemplateLib/TemplateLib.csproj" />
+    <Project Path="Template Apps/TemplateWebApi/TemplateWebApi.csproj" />
+    <Project Path="Template Apps/WebTemplateApp/WebTemplateApp.csproj" />
   </Folder>
   <Folder Name="/Tools/">
     <Project Path="Tools/RegBuilder/RegBuilder.csproj" />

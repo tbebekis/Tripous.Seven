@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "RemoteWebTemplateApp": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "applicationUrl": "https://localhost:7652;http://localhost:7653",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}

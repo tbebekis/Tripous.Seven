@@ -1,0 +1,35 @@
+@model Tripous.WebDesk.WebFormDef
+
+@{
+    string JsFormClassType = string.IsNullOrWhiteSpace(Model.JsFormClassType) ? "tp.WebDataForm" : Model.JsFormClassType;
+    string Setup = Tripous.Json.Serialize(new
+    {
+        WebFormName = Model.Name,
+        ModuleName = Model.Module,
+        Model.IsReadOnly,
+        JsFormClassType,
+        Model.JsDataModuleClassType,
+    });
+}
+<div class="tp-WebDataForm" data-setup="@Setup">
+    <div data-role="toolbar"></div>
+    <div class="tp-WebDataForm-Body" data-role="body">
+        <aside class="tp-WebDataForm-FilterPane" data-role="filters" hidden>
+            <div data-role="select-bar"></div>
+            <div data-role="filter-panel-list"></div>
+        </aside>
+        <div class="tp-Splitter" data-role="filter-splitter" hidden></div>
+        <section class="tp-WebDataForm-WorkPane" data-role="work-pane">
+            <section class="tp-WebDataForm-ListPage" data-role="list-page">
+                <div data-role="list-grid"></div>
+            </section>
+            <section class="tp-WebDataForm-ItemPage" data-role="item-page" hidden>
+                <div class="tp-WebDataForm-ItemPageMain" data-role="item-page-main"></div>
+                <div class="app-factbox-splitter" data-role="factbox-splitter" hidden></div>
+                <aside class="app-factbox-pane" data-role="factbox-pane" aria-label="FactBox" hidden>
+                    <div data-role="factbox-tabs"></div>
+                </aside>
+            </section>
+        </section>
+    </div>
+</div>

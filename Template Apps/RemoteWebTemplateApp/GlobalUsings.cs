@@ -1,0 +1,17 @@
+global using System.Net;
+global using System.Net.Http.Headers;
+global using System.Net.Http.Json;
+global using System.Security.Claims;
+global using System.Text.Json;
+global using System.Text.Json.Nodes;
+global using Microsoft.Data.Sqlite;
+global using Microsoft.AspNetCore.Authentication;
+global using Microsoft.AspNetCore.Authentication.Cookies;
+global using Microsoft.AspNetCore.Authorization;
+global using Microsoft.AspNetCore.Mvc;
+global using Microsoft.Extensions.Caching.Memory;
+global using Tripous;
+global using Tripous.Data;
+global using Tripous.RemoteOps;
+global using Tripous.Web;
+global using Tripous.WebDesk;

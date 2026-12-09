@@ -1,0 +1,106 @@
+.app-settings-window {
+    max-width: 100vw;
+    max-height: 100dvh;
+}
+
+.app-settings-window .tp-WindowCaption {
+    border-color: var(--app-border);
+    background-color: var(--app-surface);
+}
+
+.app-settings-window .tp-WindowContentContainer {
+    overflow: hidden;
+}
+
+.app-settings-window .tp-WindowContentContainer > div {
+    display: flex;
+    width: 100%;
+    min-height: 0;
+}
+
+.app-settings-form {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.app-settings-form fieldset {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: .8rem;
+    border: 0;
+}
+
+.app-settings-scope {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    margin-bottom: .8rem;
+}
+
+#ApplicationSettingsScope {
+    width: 140px;
+}
+
+#ApplicationSettingsFields {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: .55rem;
+    min-height: 0;
+    overflow: auto;
+    padding: .6rem;
+    border: var(--Border);
+}
+
+#ApplicationSettingsFields label {
+    display: grid;
+    grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+    gap: .6rem;
+    align-items: center;
+}
+
+#ApplicationSettingsFields input[type="checkbox"] {
+    justify-self: start;
+}
+
+.app-settings-form :is(select, button, input:not([type="checkbox"])) {
+    min-height: 1.8rem;
+    border: var(--Border);
+    background-color: var(--app-form);
+    color: inherit;
+}
+
+.app-settings-form footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: .5rem;
+    padding: .45rem .8rem;
+    border-top: var(--Border);
+    background-color: var(--app-surface);
+}
+
+#ApplicationSettingsMessage {
+    margin: 0 auto 0 0;
+}
+
+.app-settings-form footer button {
+    min-width: 5.625rem;
+}
+
+.app-settings-window .tp-WindowCaptionButton:hover,
+.app-settings-form button:not(:disabled):hover {
+    background-color: var(--app-hover);
+}
+
+.app-settings-window :focus-visible {
+    outline: 2px solid var(--app-accent);
+    outline-offset: -2px;
+}

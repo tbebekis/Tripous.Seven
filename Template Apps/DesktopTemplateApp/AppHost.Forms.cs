@@ -8,7 +8,7 @@ static public partial class AppHost
     /// </summary>
     static void RegisterDataDescriptors()
     {
-        // Register application modules, lookups, locators and any optional system modules here.
+        Registry.RegisterDescriptors();
     }
     /// <summary>
     /// Registers the desktop forms after their data modules are available.

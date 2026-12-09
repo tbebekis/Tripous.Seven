@@ -1,4 +1,4 @@
-namespace DesktopTemplateApp;
+namespace TemplateLib;
 
 /// <summary>
 /// Defines the first schema version for the application tables in Schema.sql.

@@ -1,0 +1,90 @@
+.app-connection-info-window .tp-WindowCaption {
+    padding-inline: .8rem;
+    border-color: var(--app-border);
+    background-color: var(--app-surface);
+}
+
+.app-connection-info-window .tp-WindowContentContainer {
+    display: flex;
+}
+
+.app-connection-info-window .tp-WindowContentContainer > div {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+}
+
+.app-connection-info {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.app-connection-info fieldset {
+    display: grid;
+    grid-template-columns: minmax(0, 10.5rem) minmax(0, 1fr);
+    align-items: center;
+    gap: .55rem .8rem;
+    min-width: 0;
+    margin: .8rem 1rem;
+    padding: .65rem .8rem .8rem;
+    border: 1px solid var(--app-border);
+    border-radius: .25rem;
+}
+
+.app-connection-info legend {
+    padding-inline: .35rem;
+}
+
+.app-connection-info :is(input, button) {
+    min-height: 1.85rem;
+    border: 1px solid var(--app-border);
+    border-radius: .2rem;
+    color: inherit;
+    background-color: var(--app-form);
+}
+
+.app-connection-info input {
+    width: 100%;
+    min-width: 0;
+    padding-inline: .5rem;
+    background-color: var(--app-window);
+}
+
+.app-connection-info [role="status"] {
+    margin: 0 1rem .5rem;
+}
+
+.app-connection-info [role="status"]:empty {
+    display: none;
+}
+
+.app-connection-info footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: .5rem;
+    margin-top: auto;
+    padding: .6rem 1rem;
+    border-top: 1px solid var(--app-border);
+    background-color: var(--app-surface);
+}
+
+.app-connection-info footer button {
+    min-width: 5rem;
+}
+
+.app-connection-info footer button:disabled {
+    opacity: .5;
+}
+
+.app-connection-info [data-close]:hover,
+.app-connection-info [data-close]:focus-visible {
+    background-color: var(--app-hover);
+}
+
+@media (max-width: 420px) {
+    .app-connection-info fieldset {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+}

@@ -33,7 +33,7 @@ static public partial class AppHost
     /// </summary>
     static void ApplyApplicationSchema(string ConnectionName)
     {
-        // Once SchemaVersion1 defines tables, register it on Schemas.FindOrAdd and execute that schema.
+        Registry.RegisterSchemas(ConnectionName).Execute();
     }
     /// <summary>
     /// Saves the selected connection while preserving other configured connections.
