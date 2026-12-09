@@ -1,0 +1,59 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="RegBuilder.Sample.MainWindow"
+        Title="Resource Reservations"
+        Width="960"
+        Height="640"
+        MinWidth="760"
+        MinHeight="480"
+        WindowState="Maximized"
+        WindowStartupLocation="CenterScreen">
+  <DockPanel>
+    <!-- ToolBar -->
+    <Border DockPanel.Dock="Top" Classes="ToolbarContainer">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Name="pnlToolBar" Classes="ToolBar" />
+        <ComboBox Name="cboTheme" Grid.Column="1" Margin="4,0" MinWidth="110" />
+      </Grid>
+    </Border>
+
+    <!-- StatusBar -->
+    <Border DockPanel.Dock="Bottom" Classes="StatusBar ShellStatusBar" Height="28">
+      <Grid ColumnDefinitions="Auto,4,Auto,4,Auto,4,Auto,4,Auto,4,*">
+        <Grid.Styles>
+          <Style Selector="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="12,0" />
+            <Setter Property="FontSize" Value="11" />
+          </Style>
+        </Grid.Styles>
+        <TextBlock x:Name="lblApplication" FontSize="13" />
+        <Rectangle Grid.Column="1" Width="3" Margin="0,2" />
+        <TextBlock x:Name="lblConnection" Grid.Column="2" TextAlignment="Center" />
+        <Rectangle Grid.Column="3" Width="3" Margin="0,2" />
+        <TextBlock x:Name="lblUser" Grid.Column="4" TextAlignment="Center" />
+        <Rectangle Grid.Column="5" Width="3" Margin="0,2" />
+        <TextBlock x:Name="lblUserRole" Grid.Column="6" TextAlignment="Center" />
+        <Rectangle Grid.Column="7" Width="3" Margin="0,2" />
+        <TextBlock x:Name="lblLanguage" Grid.Column="8" TextAlignment="Center" />
+        <Rectangle Grid.Column="9" Width="3" Margin="0,2" />
+        <TextBlock x:Name="lblStatus" Grid.Column="10" Text="Ready" />
+      </Grid>
+    </Border>
+
+    <!-- Body -->
+    <Grid Name="pnlBody" ColumnDefinitions="220,4,*">
+      <TabControl Name="pagerSideBar" Grid.Column="0" />
+      <GridSplitter Name="Splitter" Grid.Column="1" ResizeDirection="Columns" />
+      <Grid Name="pnlRight" Grid.Column="2" RowDefinitions="*,4,90">
+        <TabControl Name="pagerContent" Grid.Row="0" />
+        <GridSplitter Name="Splitter2" Grid.Row="1" ResizeDirection="Rows" />
+        <TextBox Name="edtLog" Classes="ShellLog" Grid.Row="2"
+                 IsReadOnly="True"
+                 TextWrapping="Wrap"
+                 AcceptsReturn="True"
+                 VerticalContentAlignment="Top" />
+      </Grid>
+    </Grid>
+  </DockPanel>
+</Window>

@@ -66,7 +66,8 @@ static public class GroupGridBinder
     {
         if (!string.IsNullOrWhiteSpace(Header))
         {
-            List<string> WordList = Header.SplitToWordList();
+            List<string> WordList = Header.SplitToWordList()
+                .Select(Word => Word.Trim()).Where(Word => Word.Length > 0).ToList();
             if (WordList.Count == 1)
             {
                 Header = WordList[0];

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../RegBuilder.Lib/RegBuilder.Lib.csproj" />
+    <ProjectReference Include="../../Tripous.Avalon.Desktop/Tripous.Avalon.Desktop.csproj" />
+  </ItemGroup>
+</Project>

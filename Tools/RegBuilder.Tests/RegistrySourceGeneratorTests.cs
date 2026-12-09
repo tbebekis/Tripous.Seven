@@ -1,0 +1,179 @@
+using RegBuilder.Lib;
+using Xunit;
+
+namespace RegBuilder.Tests;
+
+/// <summary>
+/// Tests the registration files emitted for the Seven registry.
+/// </summary>
+public sealed class RegistrySourceGeneratorTests
+{
+    /// <summary>
+    /// Registers the same three code providers that the sample schema seeds.
+    /// </summary>
+    [Fact]
+    public void GeneratesSampleCodeProviderRegistrations()
+    {
+        string Sql = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Schema1.sql"));
+        string Source = RegistrySourceGenerator.GenerateCodeProviders(Sql, "RegBuilder.Sample", 1);
+
+        Assert.Contains("public partial class RegistryVersion1", Source);
+        Assert.Contains("AddOrUpdateCodeProvider(@\"Resource\")", Source);
+        Assert.Contains("AddOrUpdateCodeProvider(@\"Reservation\")", Source);
+        Assert.Contains("AddOrUpdateCodeProvider(@\"DRAFT-Reservation\")", Source);
+        Assert.DoesNotContain("DRAFT-Resource", Source);
+    }
+
+    /// <summary>
+    /// Generates reservation modules, typed fields, the detail relationship, snapshot and list filters.
+    /// </summary>
+    [Fact]
+    public void GeneratesSampleModuleDescriptors()
+    {
+        string Sql = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Schema1.sql"));
+        string Source = RegistrySourceGenerator.GenerateModules(Sql, "RegBuilder.Sample", 1);
+
+        Assert.Contains("DataRegistry.AddModule(@\"ResourceCategory\",", Source);
+        Assert.Contains("DataRegistry.AddModule(@\"Resource\",", Source);
+        Assert.Contains("DataRegistry.AddModule(@\"Reservation\",", Source);
+        Assert.DoesNotContain("DataRegistry.AddModule(@\"ReservationLine\",", Source);
+        Assert.DoesNotContain("DataRegistry.AddModule(@\"SYS_APP_USER\",", Source);
+        Assert.Contains("Module.CodeProvider = @\"DRAFT-Reservation\";", Source);
+        Assert.Contains("Table.AddDetail(@\"ReservationLine\", @\"Id\", @\"ReservationId\")", Source);
+        Assert.Contains("AddJoin(@\"ResourceId\", @\"Resource\", @\"Resource\", @\"Id\")", Source);
+        Assert.Contains(".SetSnapshotOf(@\"Resource.Name\")", Source);
+        Assert.Contains("AddField(@\"ResourceName\", DataFieldType.String, MaxLength: 96", Source);
+        Assert.Contains("AddFilter(@\"ResourceCategory__Name\", FilterDataType: DataFieldType.String)", Source);
+        Assert.Contains("ColumnTypes[@\"RequiresApproval\"] = DataColumnType.Boolean", Source);
+        Assert.Contains("ColumnTypes[@\"IsActive\"] = DataColumnType.Boolean", Source);
+        Assert.Contains("DisplayLabels[@\"SYS_APP_USER__UserName\"] = @\"Requested By User Name\"", Source);
+        Assert.Contains("DisplayLabels[@\"SYS_APP_USER__FullName\"] = @\"Requested By Full Name\"", Source);
+    }
+
+    /// <summary>
+    /// Keeps a multi-digit numeric default intact when generating a field descriptor.
+    /// </summary>
+    [Fact]
+    public void PreservesNumericDefaults()
+    {
+        const string Sql = @"
+/* Module: Sample */
+CREATE TABLE Sample (Id int PRIMARY KEY, Quantity @DECIMAL_(12,2) DEFAULT -12.50);";
+
+        string Source = RegistrySourceGenerator.GenerateModules(Sql, "Demo", 1);
+        Assert.Contains(".SetDefaultValue(@\"-12.50\")", Source);
+    }
+
+    /// <summary>
+    /// Generates lookups for the category, the referenced system user table, and reservation states.
+    /// </summary>
+    [Fact]
+    public void GeneratesSampleLookupRegistrations()
+    {
+        string Sql = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Schema1.sql"));
+        string Lookups = RegistrySourceGenerator.GenerateLookups(Sql, "RegBuilder.Sample", 1);
+        string Types = RegistrySourceGenerator.GenerateLookupSources(Sql, "RegBuilder.Sample", 1);
+
+        Assert.Contains("AddOrUpdateLookup(@\"ResourceCategory\")", Lookups);
+        Assert.Contains("Lookup.TableName = @\"SYS_APP_USER\";", Lookups);
+        Assert.Contains("Lookup.DisplayField = @\"FullName\";", Lookups);
+        Assert.Contains("Lookup.EnumTypeName = typeof(ReservationStatus).AssemblyQualifiedName;", Lookups);
+        Assert.Contains("TypeStore.Register(typeof(ReservationStatus));", Types);
+        Assert.Equal(1, Lookups.Split("AddOrUpdateLookup(@\"SYS_APP_USER\")", StringSplitOptions.None).Length - 1);
+    }
+
+    /// <summary>
+    /// Returns the resource name and key through the locator used by the reservation line snapshot.
+    /// </summary>
+    [Fact]
+    public void GeneratesResourceLocatorWithSnapshotSource()
+    {
+        string Sql = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Schema1.sql"));
+        string Source = RegistrySourceGenerator.GenerateLocators(Sql, "RegBuilder.Sample", 1);
+
+        Assert.Contains("AddOrUpdateLocator(@\"Resource\")", Source);
+        Assert.Contains("select Id, Code, Name from Resource", Source);
+        Assert.Contains("Locator.KeyField = @\"Id\";", Source);
+        Assert.Contains("Locator.AddResultFields(@\"Id\", @\"Code\", @\"Name\");", Source);
+        Assert.Contains("Locator.AddSearchFields(@\"Code\", @\"Name\");", Source);
+    }
+
+    /// <summary>
+    /// Adds snapshot fields beyond the normal locator caption columns.
+    /// </summary>
+    [Fact]
+    public void IncludesNonCaptionSnapshotFieldsInTheLocator()
+    {
+        const string Sql = @"
+/* Module: Resource */
+CREATE TABLE Resource (Id int PRIMARY KEY, Name @NVARCHAR(96), Location @NVARCHAR(96));
+CREATE TABLE Line (
+    Id int PRIMARY KEY,
+    ResourceId int REFERENCES Resource(Id), -- Locator Equipment Form:Resource WebForm:WebResource
+    ResourceLocation @NVARCHAR(96) -- Snapshot Resource.Location
+);";
+
+        string Source = RegistrySourceGenerator.GenerateLocators(Sql, "Demo", 1);
+        Assert.Contains("Locator.WebForm = @\"WebResource\";", Source);
+        Assert.Contains("Locator.AddResultFields(@\"Id\", @\"Name\", @\"Location\");", Source);
+    }
+
+    /// <summary>
+    /// Registers an explicitly named lookup source class for runtime discovery.
+    /// </summary>
+    [Fact]
+    public void GeneratesCustomLookupSources()
+    {
+        const string Sql = @"
+/* Module: Sample */
+CREATE TABLE Sample (Id int PRIMARY KEY, Choice int -- Lookup Choices ClassName:Demo.ChoiceSource
+);";
+
+        Assert.Contains("Lookup.ClassName = typeof(Demo.ChoiceSource).FullName;",
+            RegistrySourceGenerator.GenerateLookups(Sql, "Demo", 1));
+        Assert.Contains("TypeStore.Register(typeof(Demo.ChoiceSource));",
+            RegistrySourceGenerator.GenerateLookupSources(Sql, "Demo", 1));
+    }
+
+    /// <summary>
+    /// Produces the schema and all sample registry files with forms on top tables only.
+    /// </summary>
+    [Fact]
+    public void GeneratesTheSampleArtifactSet()
+    {
+        string Sql = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Schema1.sql"));
+        IReadOnlyDictionary<string, string> Files = SourceGenerator.Generate(Sql, "RegBuilder.Sample", 1);
+        Assert.Equal(8, Files.Count);
+        string Forms = Files["RegistryVersion1.Forms.cs"];
+        Assert.Contains("Module: @\"ResourceCategory\"", Forms);
+        Assert.Contains("Module: @\"Resource\"", Forms);
+        Assert.Contains("Module: @\"Reservation\"", Forms);
+        Assert.DoesNotContain("ReservationLine", Forms);
+        Assert.DoesNotContain("SYS_APP_USER", Forms);
+    }
+
+    /// <summary>
+    /// Preserves custom desktop form and item page types and uses the form name for lookup navigation.
+    /// </summary>
+    [Fact]
+    public void GeneratesCustomFormTargets()
+    {
+        const string Sql = @"
+/*
+Module: Resource
+Form: Resources ResourceForm
+ItemPage: ResourceItemPage
+SecurityLevel: Admin
+IsReadOnly
+*/
+CREATE TABLE Resource (Id int PRIMARY KEY, Name @NVARCHAR(96));
+CREATE TABLE ReservationLine (Id int PRIMARY KEY, ResourceId int REFERENCES Resource(Id) -- Locator Resource
+);";
+
+        string Forms = RegistrySourceGenerator.GenerateForms(Sql, "Demo", 1);
+        Assert.Contains("DesktopRegistry.AddForm(@\"Resources\"", Forms);
+        Assert.Contains("ClassName: @\"ResourceForm\"", Forms);
+        Assert.Contains("ItemClassName: @\"ResourceItemPage\", IsReadOnly: true", Forms);
+        Assert.Contains("Locator.Form = @\"Resources\";", RegistrySourceGenerator.GenerateLocators(Sql, "Demo", 1));
+    }
+}

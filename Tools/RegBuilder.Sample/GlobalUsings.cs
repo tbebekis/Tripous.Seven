@@ -1,0 +1,12 @@
+global using System.Data;
+global using System.Globalization;
+global using Avalonia;
+global using Avalonia.Controls;
+global using Avalonia.Controls.ApplicationLifetimes;
+global using Avalonia.Markup.Xaml;
+global using Avalonia.Platform.Storage;
+global using Microsoft.Data.Sqlite;
+global using Tripous;
+global using Tripous.Avalon.Desktop;
+global using Tripous.Data;
+global using Tripous.Logging;

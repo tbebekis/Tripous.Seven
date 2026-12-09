@@ -1,0 +1,55 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ae="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
+        x:Class="RegBuilder.MainWindow"
+        Title="RegBuilder" WindowStartupLocation="CenterScreen" Width="1255" Height="900" MinWidth="650" MinHeight="500">
+    <Grid RowDefinitions="*,5,103" Margin="9,10,12,10">
+        <TabControl x:Name="InputTabs">
+            <TabItem x:Name="SettingsTab" Header="Settings file">
+                <Grid RowDefinitions="Auto,*">
+                    <WrapPanel ItemSpacing="8" LineSpacing="8" Margin="0,8,0,8">
+                        <Button Content="Insert…" Click="InsertSettings" />
+                        <Button x:Name="EditSettingsButton" Content="Edit…" Click="EditSettings" />
+                        <Button x:Name="DeleteSettingsButton" Content="Delete…" Click="DeleteSettings" />
+                        <ComboBox x:Name="RecentSettings" Width="305" PlaceholderText="Recent Settings Files" AutomationProperties.Name="Recent Settings Files" />
+                        <Button Content="Open…" Click="BrowseSettings" />
+                        <Button x:Name="GenerateFilesButton" Content="Generate and copy" Click="GenerateFromSettings" />
+                        <Button x:Name="OpenOutputButton" Content="Open output folder" Click="OpenOutputFolder" IsEnabled="False" />
+                        <Button x:Name="CopyButton" Content="Copy selected output" Click="CopyOutput" IsEnabled="False" />
+                    </WrapPanel>
+                    <Grid Grid.Row="1" RowDefinitions="Auto,*" Margin="0,8,0,0" RowSpacing="4">
+                        <TextBlock Text="Generated files" FontWeight="SemiBold" FontSize="12" />
+                        <TabControl x:Name="OutputTabs" Grid.Row="1" />
+                    </Grid>
+                </Grid>
+            </TabItem>
+            <TabItem Header="Paste SQL">
+                <Grid ColumnDefinitions="Auto,*,Auto,100,Auto" RowDefinitions="Auto,Auto,*" Margin="0,8,0,4" ColumnSpacing="8" RowSpacing="8">
+                    <TextBlock Text="Namespace" FontSize="12" VerticalAlignment="Center" />
+                    <TextBox x:Name="NamespaceInput" Grid.Column="1" Text="App.Registry" AutomationProperties.Name="Namespace" />
+                    <TextBlock Grid.Column="2" Text="Version" FontSize="12" VerticalAlignment="Center" />
+                    <NumericUpDown x:Name="VersionInput" Grid.Column="3" Value="1" Minimum="1" Maximum="2147483647"
+                                   FormatString="0" AutomationProperties.Name="Schema version" />
+                    <Button x:Name="PreviewButton" Grid.Column="4" Content="Generate" Click="GeneratePreview" />
+                    <DockPanel Grid.Row="1" Grid.ColumnSpan="5">
+                        <Button x:Name="PasteSqlButton" DockPanel.Dock="Right" Content="Paste from clipboard" Click="PasteSql" />
+                        <Label Content="CREATE TABLE statements" Target="{Binding #SqlInput}"
+                               FontSize="12" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <Border Grid.Row="2" Grid.ColumnSpan="5" BorderThickness="1" CornerRadius="3"
+                            BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                            Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
+                        <ae:TextEditor x:Name="SqlInput" Margin="3"
+                                       FontFamily="monospace" ShowLineNumbers="True"
+                                       HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                                       AutomationProperties.Name="CREATE TABLE statements" />
+                    </Border>
+                </Grid>
+            </TabItem>
+        </TabControl>
+        <GridSplitter Grid.Row="1" ResizeDirection="Rows" Background="Transparent" />
+        <TextBox x:Name="edtLog" Grid.Row="2" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                 VerticalContentAlignment="Top" PlaceholderText="Application log" AutomationProperties.Name="Application log"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto" />
+    </Grid>
+</Window>

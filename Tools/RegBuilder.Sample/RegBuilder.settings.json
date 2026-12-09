@@ -1,0 +1,10 @@
+{
+  "Projects": [
+    {
+      "SchemaFilePath": "Schema1.sql",
+      "NamespaceName": "RegBuilder.Sample",
+      "SchemaVersion": 1,
+      "OutputFolderPath": "Registry"
+    }
+  ]
+}

@@ -43,6 +43,12 @@
   <Folder Name="/Template Apps/">
     <Project Path="Template Apps/DesktopTemplateApp/DesktopTemplateApp.csproj" />
   </Folder>
+  <Folder Name="/Tools/">
+    <Project Path="Tools/RegBuilder/RegBuilder.csproj" />
+    <Project Path="Tools/RegBuilder.Lib/RegBuilder.Lib.csproj" />
+    <Project Path="Tools/RegBuilder.Tests/RegBuilder.Tests.csproj" />
+    <Project Path="Tools/RegBuilder.Sample/RegBuilder.Sample.csproj" />
+  </Folder>
   <Folder Name="/Desktop Demos/">
     <File Path="Desktop Demos/ReadMe.md" />
   </Folder>
