@@ -1,0 +1,10 @@
+.app-string-resources {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100%;
+    min-height: 0;
+}
+
+.app-string-resources > .tp-Grid {
+    height: 100%;
+}

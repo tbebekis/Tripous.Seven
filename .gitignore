@@ -40,6 +40,13 @@ DocFx/_site/
 package.json
 package-lock.json
 node_modules
+.playwright/
+playwright.config.*
+playwright-report/
+playwright/.cache/
+playwright/.auth/
+test-results/
+blob-report/
  
 ## [ Miscs ]
 Agents.md

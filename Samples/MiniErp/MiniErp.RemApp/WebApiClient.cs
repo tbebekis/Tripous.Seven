@@ -7,6 +7,7 @@ public sealed class WebApiClient
 {
     // ● private fields
     readonly HttpClient fHttp;
+    readonly Action<string> fLog;
 
     static readonly JsonSerializerOptions fJsonOptions = Json.CreateJsonOptions(Formatted: false);
     readonly SemaphoreSlim fRefreshGate = new(1, 1);
@@ -17,9 +18,10 @@ public sealed class WebApiClient
     /// <summary>
     /// Stores the HTTP client used to communicate with MiniErp.WebApi.
     /// </summary>
-    public WebApiClient(HttpClient Http)
+    public WebApiClient(HttpClient Http, Action<string> Log = null)
     {
         fHttp = Http;
+        fLog = Log;
     }
 
     // ● private
@@ -155,10 +157,11 @@ public sealed class WebApiClient
     /// <summary>
     /// Creates the first account on the local sample API and signs in.
     /// </summary>
-    public Task<bool> CreateFirstAccountAsync(string UserName, string FullName, string Password)
+    public Task<bool> CreateFirstAccountAsync(string UserName, string FullName, string Password,
+        CancellationToken Cancellation = default)
     {
         return StartSessionAsync("api/startup/first-account", new { UserName, FullName, Password },
-            HttpStatusCode.Conflict, CancellationToken.None);
+            HttpStatusCode.Conflict, Cancellation);
     }
 
     /// <summary>
@@ -245,11 +248,11 @@ public sealed class WebApiClient
                 Response.EnsureSuccessStatusCode();
                 JsonObject Result = await Response.Content.ReadFromJsonAsync<JsonObject>(fJsonOptions, Cancellation)
                     ?? throw new InvalidOperationException("The API did not return an operation response.");
-                if (Result["SqlStatements"] is JsonArray Statements)
+                if (fLog != null && Result["SqlStatements"] is JsonArray Statements)
                 {
                     foreach (JsonNode Statement in Statements)
                     {
-                        LogBox.AppendLine(Statement.GetValue<string>());
+                        fLog(Statement.GetValue<string>());
                     }
                 }
                 return Result;

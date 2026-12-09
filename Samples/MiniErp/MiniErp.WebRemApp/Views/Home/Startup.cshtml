@@ -1,0 +1,77 @@
+@using System.Globalization
+@using Tripous
+@model StartupInfo
+
+@{
+    ViewData["Title"] = "Mini ERP Remote";
+    ViewData["Theme"] = "Dark";
+    string Status = Model.Step switch
+    {
+        StartupStep.RequiresConnectionSetup => "Database setup is required.",
+        StartupStep.RequiresFirstRun => "First run setup is required.",
+        StartupStep.RequiresLogin => "Sign in to Mini ERP Remote.",
+        StartupStep.PreparingDatabase => (string)ViewData["Message"] ?? "Preparing the database and schemas. Please wait...",
+        _ => "Mini ERP Remote is ready.",
+    };
+}
+
+<main id="AppStartup" class="app-startup" aria-labelledby="AppStartupTitle">
+    <h1 id="AppStartupTitle">Mini ERP Remote</h1>
+    <p id="StartupStatus" role="status">@Status</p>
+
+    @if (Model.Step == StartupStep.RequiresLogin || (Model.Step == StartupStep.RequiresFirstRun && Model.CanCreateFirstAccount))
+    {
+        bool FirstRun = Model.Step == StartupStep.RequiresFirstRun;
+        string Title = FirstRun ? "First Application Run" : "Login";
+        <button id="OpenStartupDialog" type="button" hidden>@Title</button>
+        <div hidden>
+            <form id="StartupDialogForm" class="startup-dialog-form" asp-action="@(FirstRun ? "CreateFirstAccount" : "Login")"
+                  method="post" data-title="@Title" data-width="420" data-height="@(FirstRun ? 400 : 330)">
+                <h2>@Title</h2>
+                <p>@(FirstRun ? "Create the first account with God privileges." : "Please enter your credentials.")</p>
+                <div class="startup-fields">
+                    @if (FirstRun)
+                    {
+                        <label for="FullName">Full Name</label>
+                        <input id="FullName" name="FullName" maxlength="96" autocomplete="name" required />
+                    }
+                    <label for="UserName">User Name</label>
+                    <input id="UserName" name="UserName" value="@ViewData["UserName"]" maxlength="64" autocomplete="username" required />
+                    <label for="Password">Password</label>
+                    <input id="Password" name="Password" type="password" autocomplete="@(FirstRun ? "new-password" : "current-password")" required />
+                    @if (FirstRun)
+                    {
+                        <label for="ConfirmPassword">Confirm Password</label>
+                        <input id="ConfirmPassword" name="ConfirmPassword" type="password" autocomplete="new-password" required />
+                    }
+                    else if (Model.SupportedCultures?.Length > 0)
+                    {
+                        <label for="CultureCode">Language</label>
+                        <select id="CultureCode" name="CultureCode">
+                            @foreach (string CultureCode in Model.SupportedCultures)
+                            {
+                                <option value="@CultureCode" selected="@(CultureCode == (string)ViewData["CultureCode"])">@CultureInfo.GetCultureInfo(CultureCode).NativeName</option>
+                            }
+                        </select>
+                    }
+                </div>
+                <p class="startup-message" data-message role="status">@ViewData["Message"]</p>
+                <footer class="startup-dialog-actions">
+                    <button type="submit">OK</button>
+                    <button type="button" data-cancel>Cancel</button>
+                </footer>
+            </form>
+        </div>
+    }
+    else
+    {
+        @if (Model.Step is StartupStep.RequiresConnectionSetup or StartupStep.RequiresFirstRun)
+        {
+            <p>Complete setup on the Mini ERP WebApi host.</p>
+        }
+        <form asp-action="Startup" method="get" class="startup-retry">
+            <button type="submit">Try Again</button>
+        </form>
+    }
+</main>
+<script defer src="~/js/startup.js" asp-append-version="true"></script>

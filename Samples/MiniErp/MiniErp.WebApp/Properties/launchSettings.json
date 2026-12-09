@@ -1,0 +1,13 @@
+{
+  "profiles": {
+    "MiniErp.WebApp": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "applicationUrl": "https://localhost:7550;http://localhost:7551",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "MiniErp__LoadSampleData": "true"
+      }
+    }
+  }
+}

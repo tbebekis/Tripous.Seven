@@ -1,0 +1,150 @@
+@using System.Globalization
+@using System.Text.Json
+@using Tripous
+@using Tripous.Data
+@model MiniErp.WebApp.StartupPageModel
+
+@{
+    ViewData["Title"] = "Mini ERP";
+    StartupStep Step = Model.Info.Step;
+    string Status = Step switch
+    {
+        StartupStep.RequiresConnectionSetup => "Database setup is required.",
+        StartupStep.RequiresFirstRun => "First run setup is required.",
+        StartupStep.RequiresLogin => "Sign in to Mini ERP.",
+        StartupStep.PreparingDatabase => "Preparing the database and schemas. Please wait...",
+        _ => "Mini ERP is ready.",
+    };
+}
+
+<main id="AppStartup" class="app-startup" aria-labelledby="AppStartupTitle">
+    <h1 id="AppStartupTitle">Mini ERP</h1>
+    <p id="StartupStatus" role="status">@Status</p>
+    <progress id="StartupProgress" aria-label="Startup progress" hidden></progress>
+
+    @if (Step == StartupStep.RequiresConnectionSetup && Model.Info.CanSetUpDatabase)
+    {
+        <button id="OpenStartupDialog" type="button" hidden>Database Connection</button>
+        <div hidden>
+            <form id="StartupDialogForm" class="startup-dialog-form" asp-action="SetUpDatabase" method="post"
+                  data-title="Database Connection" data-width="500" data-height="700" data-preparing="true"
+                  data-preview-url="@Url.Action("PreviewDatabaseConnection")"
+                  data-test-url="@Url.Action("TestDatabaseConnection")">
+                @if (Model.Info.DefaultDatabasePath != null)
+                {
+                    string Providers = JsonSerializer.Serialize(DbConAdapters.GetAll().ToDictionary(
+                        Adapter => Adapter.ServerType.ToString(),
+                        Adapter => Adapter.PropDefs.ToDictionary(Definition => Definition.PropType.ToString())));
+                    <div class="startup-tabs" aria-label="Connection details">
+                        <button id="ConnectionPropertiesTab" type="button" aria-pressed="true">Properties</button>
+                        <button id="ConnectionStringTab" type="button" aria-pressed="false">Connection String</button>
+                    </div>
+                    <div id="ConnectionProperties" class="startup-fields">
+                        <label for="ConnectionName">Name</label>
+                        <input id="ConnectionName" value="@DbConfig.DefaultConnectionName" readonly />
+                        <label for="ServerType">Provider</label>
+                        <select id="ServerType" name="ServerType" data-providers="@Providers">
+                            @foreach (DbServerType Provider in Enum.GetValues<DbServerType>())
+                            {
+                                <option value="@Provider">@Provider</option>
+                            }
+                        </select>
+                        @foreach (DbConPropType Property in new[] { DbConPropType.Server, DbConPropType.Port,
+                            DbConPropType.Database, DbConPropType.UserId, DbConPropType.Password,
+                            DbConPropType.SslMode, DbConPropType.Charset })
+                        {
+                            <label for="@Property" data-property-label="@Property">@Property</label>
+                            @if (Property == DbConPropType.SslMode)
+                            {
+                                <select id="@Property" name="Properties[@Property]" data-property="@Property"></select>
+                            }
+                            else
+                            {
+                                <input id="@Property" name="Properties[@Property]" data-property="@Property"
+                                       type="@(Property == DbConPropType.Password ? "password" : "text")"
+                                       value="@(Property == DbConPropType.Database ? Model.Info.DefaultDatabasePath : null)"
+                                       autocomplete="off" />
+                            }
+                        }
+                        <label for="CommandTimeoutSeconds">Cmd Timeout (secs)</label>
+                        <input id="CommandTimeoutSeconds" name="CommandTimeoutSeconds" type="number" min="0"
+                               value="@Db.Settings.DefaultCommandTimeoutSeconds" required />
+                        <label class="startup-checkbox">
+                            <input name="Properties[IntegratedSecurity]" data-property="IntegratedSecurity" type="checkbox" value="True" />
+                            Integrated Security
+                        </label>
+                        <label class="startup-checkbox">
+                            <input name="Properties[TrustServerCertificate]" data-property="TrustServerCertificate" type="checkbox" value="True" />
+                            Trust Server Certificate
+                        </label>
+                    </div>
+                    <textarea id="ConnectionStringPreview" aria-label="Connection String" readonly hidden></textarea>
+                }
+                else
+                {
+                    <p>The host already has a database connection. Select OK to prepare that database.</p>
+                }
+                <p class="startup-message" data-message role="status">@Model.Message</p>
+                <footer class="startup-dialog-actions">
+                    <button id="TestDatabaseConnection" type="button">Test Connection</button>
+                    <button type="submit">OK</button>
+                    <button type="button" data-cancel>Cancel</button>
+                </footer>
+            </form>
+        </div>
+    }
+    else if (Step == StartupStep.RequiresConnectionSetup || (Step == StartupStep.RequiresFirstRun && !Model.Info.CanCreateFirstAccount))
+    {
+        <p>Complete setup on the application host.</p>
+    }
+    else if (Step == StartupStep.RequiresFirstRun || Step == StartupStep.RequiresLogin)
+    {
+        bool FirstRun = Step == StartupStep.RequiresFirstRun;
+        string Title = FirstRun ? "First Application Run" : "Login";
+        <button id="OpenStartupDialog" type="button" hidden>@Title</button>
+        <div hidden>
+            <form id="StartupDialogForm" class="startup-dialog-form" asp-action="@(FirstRun ? "CreateFirstAccount" : "SignIn")"
+                  method="post" data-title="@Title" data-width="420" data-height="@(FirstRun ? 400 : 330)">
+                <h2>@Title</h2>
+                <p>@(FirstRun ? "Create the first account with God privileges." : "Please enter your credentials.")</p>
+                <div class="startup-fields">
+                    @if (FirstRun)
+                    {
+                        <label for="FullName">Full Name</label>
+                        <input id="FullName" name="FullName" maxlength="96" autocomplete="name" required />
+                    }
+                    <label for="UserName">User Name</label>
+                    <input id="UserName" name="UserName" value="@Model.UserName" maxlength="64" autocomplete="username" required />
+                    <label for="Password">Password</label>
+                    <input id="Password" name="Password" type="password"
+                           autocomplete="@(FirstRun ? "new-password" : "current-password")" required />
+                    @if (FirstRun)
+                    {
+                        <label for="ConfirmPassword">Confirm Password</label>
+                        <input id="ConfirmPassword" name="ConfirmPassword" type="password" autocomplete="new-password" required />
+                    }
+                    else
+                    {
+                        <label for="CultureCode">Language</label>
+                        <select id="CultureCode" name="CultureCode">
+                            @foreach (string CultureCode in Model.Info.SupportedCultures ?? [])
+                            {
+                                <option value="@CultureCode">@CultureInfo.GetCultureInfo(CultureCode).NativeName</option>
+                            }
+                        </select>
+                    }
+                </div>
+                <p class="startup-message" data-message role="status">@Model.Message</p>
+                <footer class="startup-dialog-actions">
+                    <button type="submit">OK</button>
+                    <button type="button" data-cancel>Cancel</button>
+                </footer>
+            </form>
+        </div>
+    }
+    else if (Step == StartupStep.Ready)
+    {
+        <a asp-action="Workspace">Open Mini ERP</a>
+    }
+</main>
+<script defer src="~/js/startup.js" asp-append-version="true"></script>

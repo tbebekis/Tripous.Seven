@@ -18,7 +18,7 @@ static internal partial class AppHost
             BaseAddress = Address,
             Timeout = TimeSpan.FromSeconds(20),
         };
-        fApi = new WebApiClient(fHttp);
+        fApi = new WebApiClient(fHttp, Statement => LogBox.AppendLine(Statement));
         using (CancellationTokenSource Startup = new(TimeSpan.FromSeconds(20)))
         {
             await fApi.WaitUntilReadyAsync(TimeSpan.FromSeconds(20), Startup.Token);

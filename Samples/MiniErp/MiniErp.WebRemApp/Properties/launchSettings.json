@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "MiniErp.WebRemApp": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "applicationUrl": "https://localhost:7552;http://localhost:7553",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}
