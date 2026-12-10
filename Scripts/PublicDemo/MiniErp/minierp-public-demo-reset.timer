@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily reset for the MiniErp public demo
+
+[Timer]
+OnCalendar=*-*-* 04:00:00 Europe/Athens
+Persistent=true
+Unit=minierp-public-demo-reset.service
+
+[Install]
+WantedBy=timers.target

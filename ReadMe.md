@@ -2,6 +2,8 @@
 
 > This repository contains the companion source code for the forthcoming book **Data Entry and Business Applications - Beyond CRUD**.
 
+<img src="Tripous.jpg" alt="The Tripous tripod logo" width="112" height="112">
+
 Tripous.Seven is a largely **declarative .NET framework** for data-entry and business applications.
 
 Developers describe tables, relationships, list queries, forms and reference selectors with descriptors. Tripous uses those declarations to build standard data-entry screens and generate the SQL that loads and saves a record and its details. Application code supplies business rules such as validation, pricing and document posting.

@@ -14,6 +14,8 @@ static internal partial class AppHost
 
         List<CommandDef> Definitions =
         [
+            fCommands.Register("About", "About", "emotion_question.png", Toolbar,
+                _ => TripousAboutDialog.ShowAsync(fShell, "Resource Reservations", "Book rooms, laptops and projectors.")),
             fCommands.Register("Exit", "Exit", "door_out.png", Both, fShell.Close),
             fCommands.Register("ShowAppFolder", "Show App Folder", "folder.png", Both, _ => fShell.ShowAppFolder()),
             fCommands.Register("ToggleCommands", "Commands", "layout_sidebar.png", Toolbar, fShell.ToggleSidebar),

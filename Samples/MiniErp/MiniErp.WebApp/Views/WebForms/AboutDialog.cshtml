@@ -1,0 +1,15 @@
+@{
+    string Version = Tripous.Sys.GetAssemblyReleaseVersion(System.Reflection.Assembly.GetEntryAssembly());
+}
+
+<div class="app-about">
+    <div class="app-about-content">
+        <img src="@Url.Content("~/images/Tripous.jpg")" width="104" height="104" alt="Tripous tripod" />
+        <div>
+            <h2>Mini ERP</h2>
+            <p>Version @Version</p>
+            <p>Built with Tripous.Seven.</p>
+            <a href="https://github.com/tbebekis/Tripous.Seven">Tripous.Seven on GitHub</a>
+        </div>
+    </div>
+</div>

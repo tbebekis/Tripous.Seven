@@ -1,0 +1,87 @@
+# MiniCrm public web demo
+
+This Linux x64 package includes the MiniCrm web app, .NET runtime, browser
+assets and a SQLite snapshot for this release. Use Ubuntu 26.04 x64 with
+Caddy, systemd, Bash, GNU core utilities, util-linux (`flock`), curl and
+sqlite3. Use the packaged snapshot with the binaries from the same
+verified archive.
+
+## Prepare and install
+
+Run `sha256sum -c SHA256SUMS` in the directory containing the archive,
+manifest and checksum file. Extract the archive in a review directory to
+inspect these deployment files. The archive and its checksums must come
+from a trusted build source.
+
+From the extracted `deployment` directory, create the service user and
+install the service configuration once.
+
+```bash
+sudo adduser --system --group --no-create-home minicrm-demo
+sudo install -d -m 0755 /etc/tripous
+sudo install -m 0600 minicrm.env.example /etc/tripous/minicrm.env
+sudo install -m 0755 manage.sh /usr/local/sbin/minicrm-public-demo
+sudo install -m 0644 minicrm-public-demo.service minicrm-public-demo-reset.service \
+    minicrm-public-demo-reset.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+```
+
+Check the values in `/etc/tripous/minicrm.env`. The app uses Production
+and listens at `127.0.0.1:7410`. Keep that port closed at the firewall.
+Review the `Caddyfile.example` site block for `crm.tripous.dev` before
+adding it to Caddy. Caddy should terminate HTTPS and supply the
+forwarded protocol and client address. MiniCrm accepts those headers
+from one hop at IPv4 loopback. Keep the environment file outside the release.
+When changing the local port, adjust Caddy and set `MINICRM_HEALTH_URL`
+for both manual lifecycle commands and the reset service.
+
+Pass the directory containing the archive, its manifest and checksum file
+to the deploy command. Replace the example path and version with the
+actual values.
+
+```bash
+sudo /usr/local/sbin/minicrm-public-demo deploy /path/to/verified/MiniCrm 26.12.10.3
+sudo systemctl enable minicrm-public-demo.service
+sudo systemctl enable --now minicrm-public-demo-reset.timer
+curl --fail --silent --show-error --output /dev/null https://crm.tripous.dev/
+```
+
+The account is `demo` / `tripous`. The login page displays these public
+credentials and describes the shared data policy.
+
+## Update, roll back and reset
+
+Run the same deploy command with the new release directory and version.
+Deployment checks package and snapshot integrity and activates a fresh
+copy of the new release's snapshot. Use rollback to reactivate the
+previous binaries and their database together.
+
+```bash
+sudo /usr/local/sbin/minicrm-public-demo rollback
+sudo systemctl start minicrm-public-demo-reset.service
+systemctl list-timers minicrm-public-demo-reset.timer
+journalctl -u minicrm-public-demo.service -u minicrm-public-demo-reset.service
+```
+
+The default schedule is **04:00 Europe/Athens**. To override it, use
+`systemctl edit minicrm-public-demo-reset.timer`. Add an empty
+`OnCalendar=` before the new `OnCalendar=` value and restart the timer.
+Use `systemd-analyze calendar '*-*-* 04:00:00 Europe/Athens'` to check the
+next run time.
+
+Deployment, rollback and reset share an exclusive lifecycle lock.
+Each operation stops the application and checks that its main process
+has exited before switching the active generation. SQLite and any
+WAL/SHM sidecars stay together in their original generation until the
+new one passes the local readiness check. On failure the original
+generation is restored and restarted. If recovery cannot stop the
+service safely, it retains both generations and reports the failure.
+The service uses process-local cookie keys, so a restart invalidates
+old browser sessions.
+
+Application files and immutable snapshots live under
+`/opt/tripous/minicrm/releases`. Live SQLite data lives under
+`/var/lib/tripous/minicrm/generations`. The application writes only into
+its active data directory. The lifecycle script manages the generation
+pointers. Keep logs in the systemd journal. Older immutable release
+directories remain available for inspection.

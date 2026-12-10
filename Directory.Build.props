@@ -1,0 +1,5 @@
+<Project>
+  <PropertyGroup Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(MSBuildProjectName)', '^(Tripous(\.(Avalon\.Controls|Avalon\.Desktop|Data|Logging|RemoteOps|Web))?|MiniCrm\.(App|Desktop|Lib|RemApp|RemClient|WebApi|WebApp|WebRemApp)|MiniErp\.(App|Common|Desktop|Lib|RemApp|WebApi|WebApp|WebRemApp)|RegBuilder\.Sample)$'))">
+    <Version>26.12.10.4</Version>
+  </PropertyGroup>
+</Project>

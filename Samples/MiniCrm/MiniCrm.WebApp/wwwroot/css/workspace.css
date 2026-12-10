@@ -265,13 +265,13 @@ body[data-theme] .tp-MessageDialog textarea {
     color: var(--app-text);
 }
 
-body[data-theme] .tp-MessageDialog .tp-WindowFooter > .tp-Button {
+body[data-theme] :is(.tp-MessageDialog, .app-about-window) .tp-WindowFooter > .tp-Button {
     background-color: var(--app-window);
     border: 1px solid var(--app-border);
     color: var(--app-text);
 }
 
-body[data-theme] .tp-MessageDialog .tp-WindowFooter > .tp-Button:not(:disabled):is(:hover, :focus-visible) {
+body[data-theme] :is(.tp-MessageDialog, .app-about-window) .tp-WindowFooter > .tp-Button:not(:disabled):is(:hover, :focus-visible) {
     background-color: var(--app-hover);
     border-color: var(--app-accent);
 }

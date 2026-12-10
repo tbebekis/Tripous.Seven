@@ -19,6 +19,14 @@ static public class Sys
     /// </summary>
     static public void Initialize() { }
     /// <summary>
+    /// Returns the release version without build metadata such as the source revision.
+    /// </summary>
+    static public string GetAssemblyReleaseVersion(Assembly Assembly)
+    {
+        string Version = Assembly?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        return Version?.Split('+', 2)[0] ?? Assembly?.GetName().Version?.ToString();
+    }
+    /// <summary>
     /// Returns true for null or the database null marker.
     /// </summary>
     static public bool IsNull(object Value) => Value == null || Value == DBNull.Value;

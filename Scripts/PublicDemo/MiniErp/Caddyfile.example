@@ -1,0 +1,4 @@
+erp.tripous.dev {
+    respond /health/ready 404
+    reverse_proxy 127.0.0.1:7420
+}

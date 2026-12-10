@@ -2,11 +2,13 @@
 @using System.Text.Json
 @using Tripous
 @using Tripous.Data
+@using MiniCrm.WebApp
 @model MiniCrm.WebApp.StartupPageModel
 
 @{
     ViewData["Title"] = "Mini CRM";
     StartupStep Step = Model.Info.Step;
+    bool IsPublicDemo = ViewData["PublicDemo"] is true;
     string Status = Step switch
     {
         StartupStep.RequiresConnectionSetup => "Database setup is required.",
@@ -104,9 +106,16 @@
         <button id="OpenStartupDialog" type="button" hidden>@Title</button>
         <div hidden>
             <form id="StartupDialogForm" class="startup-dialog-form" asp-action="@(FirstRun ? "CreateFirstAccount" : "SignIn")"
-                  method="post" data-title="@Title" data-width="420" data-height="@(FirstRun ? 400 : 330)">
+                  method="post" data-title="@Title" data-width="420" data-height="@(IsPublicDemo ? 490 : FirstRun ? 400 : 330)">
                 <h2>@Title</h2>
                 <p>@(FirstRun ? "Create the first account with God privileges." : "Please enter your credentials.")</p>
+                @if (IsPublicDemo)
+                {
+                    <aside aria-label="Public demo">
+                        <p><strong>Public demo</strong> · User name <code>@PublicDemo.UserName</code>, password <code>@PublicDemo.Password</code>.</p>
+                        <p>Data is shared with other visitors and reset daily. Use test data only. Do not enter real personal or confidential information.</p>
+                    </aside>
+                }
                 <div class="startup-fields">
                     @if (FirstRun)
                     {

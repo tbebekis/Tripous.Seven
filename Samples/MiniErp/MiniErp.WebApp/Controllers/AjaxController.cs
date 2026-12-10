@@ -14,6 +14,19 @@ public sealed class AjaxController : WebDeskAjaxController
     /// <inheritdoc />
     public override async Task OnActionExecutionAsync(ActionExecutingContext Context, ActionExecutionDelegate Next)
     {
+        if (HttpContext.RequestServices.GetRequiredService<AppDb>().IsPublicDemo)
+        {
+            if (Context.ActionArguments.TryGetValue("Request", out object Argument)
+                && Argument is RemoteRequest DemoRequest && !PublicDemo.AllowsOperation(DemoRequest.OperationName))
+            {
+                Context.Result = StatusCode(StatusCodes.Status403Forbidden);
+                return;
+            }
+
+            await base.OnActionExecutionAsync(Context, Next);
+            return;
+        }
+
         AppUser User = GetUserContext()?.CurrentUser;
         if (User == null || !(User.IsAdmin || User.IsGod) || !Db.Settings.LogSqlStatements
             || HttpContext.Request.Headers["X-MiniErp-Log-Sql"] != "1"

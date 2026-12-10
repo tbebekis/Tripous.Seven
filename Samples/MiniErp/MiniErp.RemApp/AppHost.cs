@@ -137,7 +137,7 @@ static internal partial class AppHost
         string Theme = ApplyTheme(await LoadSettingsAsync(Api));
         var (Registry, Commands, Level, Culture) = await LoadRegistryAsync(Api);
         MainWindow Main = new() { Title = "Mini ERP Remote" };
-        Main.UpdateSessionStatus(typeof(AppHost).Assembly.GetName().Version.ToString(2),
+        Main.UpdateSessionStatus(Sys.GetAssemblyReleaseVersion(typeof(AppHost).Assembly),
             Address.Authority, Login.UserName, Level.ToString(), Culture);
         ConfigureWorkspace(Main, Api, Registry, Commands, Level, Login.UserName, Theme, Address);
         Ui.MainWindow = Main;
@@ -268,6 +268,10 @@ static internal partial class AppHost
         Commands.Register(Catalog["ConnectionInfo"], _ => ShowConnectionInfoAsync(Owner, Api));
 
         List<CommandDef> Available = Definitions.Where(Definition => Commands.CanAccess(Definition.Name, Session.CurrentUser)).ToList();
+        CommandDef About = Commands.Register("About", "About", "emotion_question.png", CommandPlace.ToolBar,
+            _ => TripousAboutDialog.ShowAsync(Owner, "Mini ERP Remote", "Explore sales, purchases, inventory and accounting workflows."));
+        About.Group = "General";
+        Available.Insert(Available.FindIndex(Definition => Definition.Name == "Logout"), About);
         foreach (FormDef Form in Registry.Forms)
         {
             CommandDef Definition = Form.CreateShowCommand("book_open.png");

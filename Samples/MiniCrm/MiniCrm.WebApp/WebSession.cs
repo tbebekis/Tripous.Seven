@@ -12,9 +12,10 @@ internal sealed class WebSession
     static public async Task ValidatePrincipalAsync(CookieValidatePrincipalContext Context)
     {
         IServiceProvider Services = Context.HttpContext.RequestServices;
-        AppUserAccounts Accounts = Services.GetRequiredService<AppDb>().GetAccounts();
+        AppDb Database = Services.GetRequiredService<AppDb>();
+        AppUserAccounts Accounts = Database.GetAccounts();
         AppUser Account = Accounts?.FindActiveProfile(Context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier));
-        if (Account == null)
+        if (Account == null || (Database.IsPublicDemo && !PublicDemo.IsDemoUser(Account)))
         {
             Context.RejectPrincipal();
             await Context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);

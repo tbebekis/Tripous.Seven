@@ -23,8 +23,12 @@ public sealed class RemoteWorkspaceOperations : AjaxOperation
         CreateForm("Activities", "Activity"),
     });
 
+    static readonly WebFormDef fAboutForm =
+        CreateSpecialForm("AboutDialog", "About", "app.AboutDialog", "about-dialog", "General", CommandDisplayMode.Dialog);
+
     static readonly IReadOnlyList<WebFormDef> fSpecialForms = Array.AsReadOnly(new[]
     {
+        fAboutForm,
         CreateSpecialForm("ApplicationSettingsDialog", "Application Settings", "app.AppSettingsDialog", "application-settings", "General", CommandDisplayMode.Dialog),
         CreateSpecialForm("ChangePasswordDialog", "Change Password", "app.ChangePasswordDialog", "change-password", "General", CommandDisplayMode.Dialog),
         CreateSpecialForm("ConnectionInfoDialog", "Connection Info", "app.ConnectionInfoDialog", "connection-info", "Setup", CommandDisplayMode.Dialog, UserLevel.Admin),
@@ -52,9 +56,16 @@ public sealed class RemoteWorkspaceOperations : AjaxOperation
             case "APP.GETCOMMANDS":
                 Result["Commands"] = Session.Commands
                     .Where(Command => Command.Name != "ShowAppFolder")
-                    .Select(Command => CreateCommand(Command.Name,
-                        Command.Name == "Logout" ? "Logout" : Command.Title, Command.ImageFileName, Command.PlaceIn,
-                        fSpecialForms.FirstOrDefault(Form => Form.Name.IsSameText(Command.Form)), Command.DisplayMode))
+                    .SelectMany(Command =>
+                    {
+                        object Entry = CreateCommand(Command.Name,
+                            Command.Name == "Logout" ? "Logout" : Command.Title, Command.ImageFileName, Command.PlaceIn,
+                            fSpecialForms.FirstOrDefault(Form => Form.Name.IsSameText(Command.Form)), Command.DisplayMode);
+                        return Command.Name == "Logout"
+                            ? new[] { CreateCommand("About", fAboutForm.Title, "emotion_question.png",
+                                CommandPlace.ToolBar, fAboutForm, fAboutForm.DefaultDisplayMode), Entry }
+                            : new[] { Entry };
+                    })
                     .Concat(Forms.Where(Form => Form.CanAccess(Session.User) && Session.Modules.ContainsKey(Form.Module))
                         .Select(Form => CreateCommand(Form.Name, Form.Title, "", CommandPlace.TreeView, Form)))
                     .ToArray();

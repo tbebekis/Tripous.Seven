@@ -47,7 +47,7 @@ static internal class AppHost
     /// <summary>
     /// Registers the workspace forms and commands before the database is prepared.
     /// </summary>
-    static void RegisterWebDesk()
+    static void RegisterWebDesk(bool IsPublicDemo)
     {
         WebFormDef Users = RegisterDataForm("SysAppUsers", "Application users", "SysAppUsers", "System", UserLevel.Admin, JsFormClassType: "app.AppUsersForm");
         Users.JavaScriptFiles.Add("/js/app-users-form.js");
@@ -61,6 +61,7 @@ static internal class AppHost
 
         WebFormDef Settings = WebDeskRegistry.AddForm("ApplicationSettingsDialog", TitleKey: "Application Settings",
             ViewName: "/Views/WebForms/ApplicationSettingsDialog.cshtml", Group: "General");
+        Settings.SecurityLevel = IsPublicDemo ? UserLevel.Admin : UserLevel.None;
         Settings.IsCustom = true;
         Settings.JsFormClassType = "app.AppSettingsDialog";
         Settings.DefaultDisplayMode = CommandDisplayMode.Dialog;
@@ -69,6 +70,7 @@ static internal class AppHost
 
         WebFormDef Password = WebDeskRegistry.AddForm("ChangePasswordDialog", TitleKey: "Change Password",
             ViewName: "/Views/WebForms/ChangePasswordDialog.cshtml", Group: "General");
+        Password.SecurityLevel = IsPublicDemo ? UserLevel.Admin : UserLevel.None;
         Password.IsCustom = true;
         Password.JsFormClassType = "app.ChangePasswordDialog";
         Password.DefaultDisplayMode = CommandDisplayMode.Dialog;
@@ -94,6 +96,24 @@ static internal class AppHost
         {
             WebDeskRegistry.Commands.Add(Command);
         }
+        WebFormDef About = WebDeskRegistry.AddForm("AboutDialog", TitleKey: "About",
+            ViewName: "/Views/WebForms/AboutDialog.cshtml", Group: "General");
+        About.IsCustom = true;
+        About.JsFormClassType = "app.AboutDialog";
+        About.DefaultDisplayMode = CommandDisplayMode.Dialog;
+        About.JavaScriptFiles.Add("/js/about-dialog.js");
+        About.CssFiles.Add("/css/about-dialog.css");
+        WebDeskRegistry.Commands.InsertBefore("Logout", new CommandDef
+        {
+            Name = "About",
+            TitleKey = "About",
+            ImageFileName = "emotion_question.png",
+            Form = About.Name,
+            Group = About.Group,
+            PlaceIn = CommandPlace.ToolBar,
+            IsAsync = true,
+            DisplayMode = About.DefaultDisplayMode,
+        });
         WebDeskRegistry.AddFormCommands();
         WebDeskRegistry.CheckCommands();
     }
@@ -119,10 +139,29 @@ static internal class AppHost
     /// </summary>
     static public void Run(string[] Args)
     {
-        WebApplicationBuilder Builder = WebApplication.CreateBuilder(Args);
-        AppDb Database = new(Builder.Configuration, Builder.Environment);
-        RegisterWebDesk();
-        Database.Initialize();
+        string SnapshotPath = Args is ["--prepare-public-demo-snapshot", string Path] ? Path : null;
+        WebApplicationBuilder Builder = WebApplication.CreateBuilder(SnapshotPath == null ? Args : []);
+        AppDb Database = new(Builder.Configuration, Builder.Environment, PreparingSnapshot: SnapshotPath != null);
+        RegisterWebDesk(Database.IsPublicDemo);
+        Database.Initialize(SnapshotPath);
+        if (SnapshotPath != null)
+        {
+            return;
+        }
+
+        if (Database.IsPublicDemo)
+        {
+            Builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
+            Builder.Services.Configure<ForwardedHeadersOptions>(Options =>
+            {
+                Options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+                Options.ForwardLimit = 1;
+                Options.KnownIPNetworks.Clear();
+                Options.KnownProxies.Clear();
+                Options.KnownProxies.Add(IPAddress.Loopback);
+            });
+            Builder.WebHost.ConfigureKestrel(Options => Options.Limits.MaxRequestBodySize = 512 * 1024);
+        }
         AppSettings.RegisterDesktopPreferences();
         Tripous.RemoteOps.RemOp.Initialize();
         Tripous.WebDesk.AjaxOperations AjaxRegistry = new();
@@ -134,7 +173,29 @@ static internal class AppHost
         ConfigureAuthentication(Builder.Services);
 
         WebApplication App = Builder.Build();
-        App.UseHttpsRedirection();
+        if (Database.IsPublicDemo)
+        {
+            App.UseForwardedHeaders();
+            App.Use(async (Context, Next) =>
+            {
+                if (!Context.Request.IsHttps && Context.Request.Path != "/health/ready")
+                {
+                    Context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                    return;
+                }
+                await Next(Context);
+            });
+            App.MapGet("/health/ready", () =>
+            {
+                DbIni Ini = new(Database.GetReadyConnection());
+                return Ini.ReadString(PublicDemo.SnapshotVersionKey, null) == Sys.GetAssemblyReleaseVersion(typeof(AppHost).Assembly)
+                    ? Results.NoContent() : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+            });
+        }
+        else
+        {
+            App.UseHttpsRedirection();
+        }
         App.UseAuthentication();
         App.UseAuthorization();
         App.MapStaticAssets();

@@ -18,9 +18,9 @@ static public partial class AppHost
     static public void RegisterCommands()
     {
         // General
-        CommandDef About = fCommands.Register("Shell.About", "About", "information.png", CommandPlace.TreeView | CommandPlace.ToolBar,
+        CommandDef About = fCommands.Register("Shell.About", "About", "information.png", CommandPlace.ToolBar,
             _ => new AboutDialog().ShowDialog(fMainWindow));
-        CommandDef Exit = fCommands.Register("Shell.Exit", "Exit", "door_out.png", CommandPlace.TreeView, () => fMainWindow.Close());
+        CommandDef Exit = fCommands.Register("Shell.Exit", "Exit", "door_out.png", CommandPlace.TreeView | CommandPlace.ToolBar, () => fMainWindow.Close());
 
         // Configuration
         CommandDef Config = fCommands.Register("Config", "Config", "setting_tools.png", CommandPlace.TreeView | CommandPlace.ToolBar, async Context =>
@@ -31,7 +31,7 @@ static public partial class AppHost
 
         fSidebarGroups =
         [
-            fCommands.CreateGroup("Shell.General", "General", CommandPlace.TreeView, fUserContext, About, Exit),
+            fCommands.CreateGroup("Shell.General", "General", CommandPlace.TreeView, fUserContext, Exit),
         ];
 
         // ToolBar
@@ -42,6 +42,7 @@ static public partial class AppHost
             fCommands.Register("Shell.ToggleLog", "Show/Hide Log", "error_log.png", CommandPlace.ToolBar, () => fMainWindow.ToggleLog()),
             fCommands.Register("Shell.ToggleSidebar", "Show/Hide Sidebar", "layout_sidebar.png", CommandPlace.ToolBar, () => fMainWindow.ToggleSidebar()),
             About,
+            Exit,
         ];
         fCommands.Register("Shell.Themes", "Themes", null, CommandPlace.ToolBar, () =>
         {

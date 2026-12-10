@@ -9,9 +9,10 @@
     <ProjectReference Include="../../../Tripous.Web/Tripous.Web.csproj" />
     <ProjectReference Include="../../../../TripousJS/TripousJS.Assets/TripousJS.Assets.csproj" />
     <Content Include="../MiniCrm.WebApp/Views/WebForms/*.cshtml" Link="Views/WebForms/%(Filename)%(Extension)" />
-    <SharedWebAsset Include="../MiniCrm.WebApp/wwwroot/css/application-settings.css;../MiniCrm.WebApp/wwwroot/css/change-password.css;../MiniCrm.WebApp/wwwroot/css/connection-info.css;../MiniCrm.WebApp/wwwroot/css/string-resources.css"
+    <SharedWebAsset Include="../MiniCrm.WebApp/wwwroot/images/Tripous.jpg" Link="wwwroot/images/Tripous.jpg" />
+    <SharedWebAsset Include="../MiniCrm.WebApp/wwwroot/css/application-settings.css;../MiniCrm.WebApp/wwwroot/css/about-dialog.css;../MiniCrm.WebApp/wwwroot/css/change-password.css;../MiniCrm.WebApp/wwwroot/css/connection-info.css;../MiniCrm.WebApp/wwwroot/css/string-resources.css"
                     Link="wwwroot/css/%(Filename)%(Extension)" />
-    <SharedWebAsset Include="../MiniCrm.WebApp/wwwroot/js/app-users-form.js;../MiniCrm.WebApp/wwwroot/js/application-settings.js;../MiniCrm.WebApp/wwwroot/js/change-password.js;../MiniCrm.WebApp/wwwroot/js/connection-info.js;../MiniCrm.WebApp/wwwroot/js/string-resources.js"
+    <SharedWebAsset Include="../MiniCrm.WebApp/wwwroot/js/app-users-form.js;../MiniCrm.WebApp/wwwroot/js/application-settings.js;../MiniCrm.WebApp/wwwroot/js/about-dialog.js;../MiniCrm.WebApp/wwwroot/js/change-password.js;../MiniCrm.WebApp/wwwroot/js/connection-info.js;../MiniCrm.WebApp/wwwroot/js/string-resources.js"
                     Link="wwwroot/js/%(Filename)%(Extension)" />
     <SharedWebAsset Include="../MiniCrm.WebApp/wwwroot/css/startup.css;../MiniCrm.WebApp/wwwroot/css/workspace.css"
                     Link="wwwroot/css/%(Filename)%(Extension)" />

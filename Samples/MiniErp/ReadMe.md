@@ -93,3 +93,27 @@ dotnet test Samples/MiniErp/MiniErp.Tests
 ```
 
 The [test project](MiniErp.Tests/ReadMe.md) provisions its own databases.
+
+## Produce the desktop demo packages
+
+From the repository root on Linux, run:
+
+```bash
+./Scripts/publish-minierp-desktop.sh 26.12.10.2
+```
+
+The script takes a release version in `YY.MM.DD.N` format and an optional
+second argument for the publish root. It needs the .NET 10 SDK, Git, Bash,
+`tar`, `zip` and GNU core utilities. The default publish root is
+`/home/teo/Dev/Tripous.Seven.Publish/`.
+
+The versioned `desktop/MiniErp` directory contains the self-contained Linux
+x64 and Windows x64 archives, `manifest.json` with the Git commit and the
+checkout’s dirty status, and `SHA256SUMS`. Run `sha256sum -c SHA256SUMS`
+in that directory to verify the artifacts. The script preserves any existing
+release directory.
+
+Each archive has a [visitor README](MiniErp.App/DesktopReleaseReadMe.md)
+and an explicit desktop demo setting. MiniErp creates and seeds its SQLite
+database in the user’s `Tripous.MiniErp.Demo` data folder before the first
+sign-in. Later runs use that same database.

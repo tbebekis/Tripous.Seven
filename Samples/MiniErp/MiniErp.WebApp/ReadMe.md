@@ -13,3 +13,25 @@ From the repository root with the .NET 10 SDK:
 ```bash
 dotnet run --project "Samples/MiniErp/MiniErp.WebApp" --launch-profile MiniErp.WebApp
 ```
+
+## Public web demo
+
+The standard sample starts with `PublicDemo:Enabled` disabled. To build the
+public demo for Linux x64, run the following command from the repository root
+with the desired release version:
+
+```bash
+./Scripts/publish-minierp-web-demo.sh 26.12.10.4
+```
+
+The versioned output goes to
+`/home/teo/Dev/Tripous.Seven.Publish/<version>/web/MiniErp/`. An optional
+second argument overrides the publish root. The archive includes the browser
+assets, a checked SQLite snapshot built from the current schema and sample
+data, and the [deployment instructions](../../../Scripts/PublicDemo/MiniErp/README.md).
+The MiniErp service uses port 7420 on IPv4 loopback and its own database.
+
+For the coordinated release of both desktop and both web demos, run
+`./Scripts/publish-demo-release.sh`. It reads the shared version from
+`Directory.Build.props` and stages the full release before making it available
+under the versioned output directory.

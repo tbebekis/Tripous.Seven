@@ -787,6 +787,7 @@ public partial class DataForm : AppForm
         try
         {
             await SaveAsync();
+            ItemPage?.Binders.ForEach(Binder => Binder.Refresh());
             fListTargetId = DataFormContext.DataSource.LastCommittedId;
             string Message = $"Saved {GetItemLogText(fListTargetId)}";
             if (WasInsert)

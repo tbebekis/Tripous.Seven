@@ -81,3 +81,27 @@ images served under `/_content/TripousJS/`.
 
 Once signed in, open **Customers** and edit a contact to try the same
 workflow in the direct and remote clients.
+
+## Produce the desktop demo packages
+
+From the repository root on Linux, run:
+
+```bash
+./Scripts/publish-minicrm-desktop.sh 26.12.10.1
+```
+
+The script takes a release version in `YY.MM.DD.N` format and an optional
+second argument for the publish root. It needs the .NET 10 SDK, Git, Bash,
+`tar`, `zip` and GNU core utilities. The default publish root is
+`/home/teo/Dev/Tripous.Seven.Publish/`.
+
+The versioned `desktop/MiniCrm` directory contains the self-contained Linux
+x64 and Windows x64 archives, `manifest.json` with the Git commit and the
+checkout’s dirty status, and `SHA256SUMS`. Run `sha256sum -c SHA256SUMS`
+in that directory to verify the artifacts. The script preserves any existing
+release directory.
+
+Each archive has a [visitor README](MiniCrm.App/DesktopReleaseReadMe.md)
+and an explicit desktop demo setting. On first run the demo creates and
+seeds its own SQLite database in the user’s `Tripous.MiniCrm.Demo` data folder.
+Later runs use that same database.

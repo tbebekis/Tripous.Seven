@@ -11,7 +11,7 @@
   <Border Classes="ModalDialogBorder" Padding="24">
     <Grid RowDefinitions="Auto,Auto" RowSpacing="20">
       <Grid ColumnDefinitions="113,*" ColumnSpacing="20">
-        <Image Source="avares://DesktopTemplateApp/Assets/TripousAbout.jpg"
+        <Image Source="avares://Tripous.Avalon.Desktop/Assets/Tripous.jpg"
                Width="113" Height="113" VerticalAlignment="Top" />
         <StackPanel Grid.Column="1" Spacing="8">
           <TextBlock Text="Tripous Seven" FontSize="26" FontWeight="SemiBold" />

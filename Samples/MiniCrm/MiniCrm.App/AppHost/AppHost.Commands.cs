@@ -61,6 +61,10 @@ static public partial class AppHost
     static void RegisterCommands()
     {
         DefList<CommandDef> Definitions = MiniCrmCommands.Create(Desktop: true);
+        CommandDef About = fCommands.Register("About", "About", "emotion_question.png", CommandPlace.ToolBar,
+            _ => TripousAboutDialog.ShowAsync(MainWindow, "Mini CRM", "Manage customers, contacts and activities."));
+        About.Group = "General";
+        Definitions.InsertBefore("Logout", About);
         fCommands.Register(Definitions.Get("ShowAppFolder"), () => MainWindow.ShowAppFolder());
         fCommands.Register(Definitions.Get("ApplicationSettings"), ShowApplicationSettingsAsync);
         CommandDef cmdChangePassword = Definitions.Get("ChangePassword");

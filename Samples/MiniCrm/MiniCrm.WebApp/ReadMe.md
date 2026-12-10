@@ -84,3 +84,25 @@ dotnet run --project "Samples/MiniCrm/MiniCrm.WebApp" --launch-profile MiniCrm.W
 ```
 
 Follow [TripousJS setup](../ReadMe.md#tripousjs), then open `https://localhost:7450/`.
+
+## Public web demo
+
+The standard sample starts with `PublicDemo:Enabled` disabled. To build the
+public demo for Linux x64, run the following command from the repository root
+with the desired release version:
+
+```bash
+./Scripts/publish-minicrm-web-demo.sh 26.12.10.3
+```
+
+The versioned output goes to
+`/home/teo/Dev/Tripous.Seven.Publish/<version>/web/MiniCrm/`. An optional
+second argument overrides the publish root. The script builds the app and
+its browser assets, creates a fresh SQLite snapshot from the current schema
+and sample data, and records the Tripous.Seven and TripousJS revisions.
+
+The archive contains the [deployment instructions](../../../Scripts/PublicDemo/MiniCrm/README.md)
+and examples for systemd and Caddy. Enable public demo mode only with the
+packaged snapshot and the external Production configuration. The public
+site uses one limited account. Restarting the instance invalidates its
+browser sessions.

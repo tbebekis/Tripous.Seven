@@ -1,0 +1,22 @@
+.app-about {
+    height: 100%;
+    overflow: auto;
+    padding: 1.25rem;
+    color: var(--app-text);
+    background-color: var(--app-form);
+}
+
+.app-about-content {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 1rem;
+}
+
+.app-about-content h2 {
+    margin: 0;
+}
+
+.app-about a {
+    color: var(--app-text);
+}

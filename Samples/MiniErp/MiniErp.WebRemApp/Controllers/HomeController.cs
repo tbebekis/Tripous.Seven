@@ -227,8 +227,8 @@ public sealed class HomeController : Controller
             return RedirectToAction(nameof(Startup));
         }
 
+        ViewData["ApplicationVersion"] = Sys.GetAssemblyReleaseVersion(typeof(HomeController).Assembly);
         ViewData["Theme"] = Session.Theme;
-        ViewData["ApplicationVersion"] = "1.0";
         ViewData["ConnectionDisplay"] = "Web API";
         ViewData["LogSql"] = false;
         return View(Session.User);

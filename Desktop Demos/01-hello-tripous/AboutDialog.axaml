@@ -4,20 +4,23 @@
                       x:Class="HelloTripous.AboutDialog"
                       Title="About Hello Tripous"
                       Width="420"
-                      Height="220"
+                      SizeToContent="Height"
                       MinWidth="360"
                       MinHeight="200"
                       CanResize="False"
                       WindowStartupLocation="CenterOwner">
   <Grid RowDefinitions="*,Auto" Margin="20" RowSpacing="16">
-    <StackPanel Spacing="8">
+    <Grid ColumnDefinitions="88,*" ColumnSpacing="16">
+      <Image Source="avares://Tripous.Avalon.Desktop/Assets/Tripous.jpg" Width="88" Height="88" VerticalAlignment="Top" />
+      <StackPanel Grid.Column="1" Spacing="8">
       <TextBlock Text="Hello Tripous"
                  Classes="DialogTitle" />
       <TextBlock Text="The first Tripous sample application."
                  TextWrapping="Wrap" />
       <TextBlock Text="It demonstrates a main window, menu, toolbar, modal dialog, and Tripous.Avalon.Desktop message box without a database."
                  TextWrapping="Wrap" />
-    </StackPanel>
+      </StackPanel>
+    </Grid>
     <StackPanel Grid.Row="1"
                 Orientation="Horizontal"
                 HorizontalAlignment="Right">

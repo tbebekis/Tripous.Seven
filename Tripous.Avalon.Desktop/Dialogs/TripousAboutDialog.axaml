@@ -1,0 +1,23 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Tripous.Avalon.Desktop.TripousAboutDialog"
+        Width="480" SizeToContent="Height" CanResize="False" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Classes="ModalDialog">
+  <Border Classes="ModalDialogBorder" Padding="24">
+    <Grid RowDefinitions="Auto,Auto" RowSpacing="16">
+      <Grid ColumnDefinitions="104,*" ColumnSpacing="16">
+        <Image Source="avares://Tripous.Avalon.Desktop/Assets/Tripous.jpg"
+               Width="104" Height="104" VerticalAlignment="Top" />
+        <StackPanel Grid.Column="1" Spacing="6">
+          <TextBlock x:Name="lblApplication" Classes="DialogTitle" TextWrapping="Wrap" />
+          <TextBlock x:Name="lblDescription" TextWrapping="Wrap" />
+          <TextBlock Text="Built with Tripous.Seven" />
+          <HyperlinkButton Content="Tripous.Seven on GitHub"
+                           NavigateUri="https://github.com/tbebekis/Tripous.Seven" Padding="0" />
+        </StackPanel>
+      </Grid>
+      <Button Grid.Row="1" Content="Close" HorizontalAlignment="Right" MinWidth="90"
+              IsDefault="True" IsCancel="True" Click="CloseClick" />
+    </Grid>
+  </Border>
+</Window>

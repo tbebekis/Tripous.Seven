@@ -7,6 +7,24 @@ static public partial class AppHost
 {
     // ● private
     /// <summary>
+    /// Reads the desktop demo flag from the published application folder.
+    /// </summary>
+    static bool IsDesktopDemo()
+    {
+        string FilePath = System.IO.Path.Combine(AppContext.BaseDirectory, "desktop-demo.json");
+        if (!File.Exists(FilePath))
+        {
+            return false;
+        }
+
+        using (JsonDocument Document = JsonDocument.Parse(File.ReadAllText(FilePath)))
+        {
+            return Document.RootElement.TryGetProperty("DesktopDemo", out JsonElement Demo)
+                && Demo.TryGetProperty("Enabled", out JsonElement Enabled)
+                && Enabled.ValueKind == JsonValueKind.True;
+        }
+    }
+    /// <summary>
     /// Registers settings used for desktop startup, sign-in and appearance.
     /// </summary>
     static void RegisterDesktopSettings()
@@ -17,7 +35,7 @@ static public partial class AppHost
     /// Ensures the selected database exists and applies the system and demo schemas before sign-in.
     /// A provider that cannot create databases must connect to an existing database.
     /// </summary>
-    static void PrepareDatabase()
+    static void PrepareDatabase(bool DesktopDemo)
     {
         DbConnectionInfo Connection = Db.GetDefaultConnectionInfo();
         SqlProvider Provider = Connection.GetSqlProvider();
@@ -29,11 +47,47 @@ static public partial class AppHost
         Provider.EnsureConnection(Connection);
         SystemSchema.Register(Connection.Name).Execute();
         Registry.RegisterSchemas(Connection.Name).Execute();
+        if (DesktopDemo)
+        {
+            PrepareDemoData(Connection);
+        }
 
         DbLogListener Listener = new(Connection.Name);
         Listener.Register();
         Logger.Info("MiniErp", "Startup", "The system and demo schemas are ready.");
         Logger.Flush();
+    }
+    /// <summary>
+    /// Creates the demo administrator and resumes any unfinished sample data installation.
+    /// </summary>
+    static void PrepareDemoData(DbConnectionInfo Connection)
+    {
+        if (!SampleData.IsPending(Connection))
+        {
+            return;
+        }
+
+        AppUserAccounts Accounts = new(Connection);
+        string UserId;
+        if (!Accounts.HasUsers())
+        {
+            UserId = Accounts.CreateFirstAdministrator("admin", "Demo Administrator", "tripous").Id;
+        }
+        else
+        {
+            SqlStore Store = new(Connection);
+            UserId = Convert.ToString(Store.SelectResult($@"
+select Id
+from {DbConfig.SysAppUserTableName}
+where UserLevelId = :UserLevelId and IsActive = 1
+order by UserName", null, new SqlParams().Add("UserLevelId", (int)UserLevel.God)));
+            if (string.IsNullOrWhiteSpace(UserId))
+            {
+                throw new InvalidOperationException("The demo database needs an active administrator to install its sample data.");
+            }
+        }
+
+        SampleData.Load(Connection, UserId);
     }
     /// <summary>
     /// Saves the selected connection while preserving other configured connections.
@@ -93,7 +147,7 @@ static public partial class AppHost
     /// <summary>
     /// Establishes the session from first-run setup, development sign-in, or the login dialog.
     /// </summary>
-    static async Task<bool> SignIn(Window Owner)
+    static async Task<bool> SignIn(Window Owner, bool DesktopDemo)
     {
         AppUserAccounts Accounts = new(Db.GetDefaultConnectionInfo());
         AppUser User = null;
@@ -115,7 +169,7 @@ static public partial class AppHost
         }
 
 #if DEBUG
-        else if (string.Equals(Config.GetValue(AppSettings.UseUsers), "false", StringComparison.OrdinalIgnoreCase))
+        else if (!DesktopDemo && string.Equals(Config.GetValue(AppSettings.UseUsers), "false", StringComparison.OrdinalIgnoreCase))
         {
             string DebugUser = Environment.GetEnvironmentVariable("TRIPOUS_MINI_ERP_DEBUG_USER");
             User = await Task.Run(() => Accounts.SignInForDevelopment(DebugUser));
@@ -249,8 +303,20 @@ static public partial class AppHost
         Db.Initialize();
         MiniErpLib.Initialize();
         Sys.UiLogProc = Log;
+        bool DesktopDemo;
+        try
+        {
+            DesktopDemo = IsDesktopDemo();
+        }
+        catch (Exception Error)
+        {
+            await MessageBox.Error(Error.Message, Startup);
+            AvaloniaDesktop.Shutdown();
+            return;
+        }
+
+        SysConfig.AppName = DesktopDemo ? "Tripous.MiniErp.Demo" : "Tripous.MiniErp";
         Logger.Initialize();
-        SysConfig.AppName = "Tripous.MiniErp";
 
         PleaseWaitDialog Wait = ShowStartupWait(Startup, "Loading desktop settings and database connections.");
 
@@ -263,7 +329,10 @@ static public partial class AppHost
                     Directory.CreateDirectory(SysConfig.AppFolderPath);
                 else
                     Directory.CreateDirectory(SysConfig.AppFolderPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-                Db.Connections.Load();
+                if (!DesktopDemo)
+                {
+                    Db.Connections.Load();
+                }
             });
         }
         finally
@@ -271,8 +340,9 @@ static public partial class AppHost
             Wait.CloseDialog();
         }
 
-        // load db connections and see if we have a default connection
-        string LocalDatabasePath = Environment.GetEnvironmentVariable("TRIPOUS_MINI_ERP_CONNECTION");
+        string LocalDatabasePath = DesktopDemo
+            ? Sys.GetAppFilePath("mini-erp.db3")
+            : Environment.GetEnvironmentVariable("TRIPOUS_MINI_ERP_CONNECTION");
         if (!string.IsNullOrWhiteSpace(LocalDatabasePath))
         {
             Db.Connections.Remove(DbConfig.DefaultConnectionName);
@@ -287,7 +357,7 @@ static public partial class AppHost
         try
         {
             StartupInfo Info = await Task.Run(() => GetStartupInfo());
-            NeedsConnection = Info.Step == StartupStep.RequiresConnectionSetup;
+            NeedsConnection = !DesktopDemo && Info.Step == StartupStep.RequiresConnectionSetup;
         }
         catch (Exception Error)
         {
@@ -312,7 +382,7 @@ static public partial class AppHost
         {
             await Task.Run(() =>
             {
-                PrepareDatabase();
+                PrepareDatabase(DesktopDemo);
                 if (NeedsConnection)
                     SaveConnection(Db.GetDefaultConnectionInfo());
             });
@@ -334,7 +404,7 @@ static public partial class AppHost
             RegisterDesktopSettings();
             MiniErp.Desktop.DesktopFormRegistry.RegisterForms();
 
-            if (!await SignIn(Startup))
+            if (!await SignIn(Startup, DesktopDemo))
             {
                 AvaloniaDesktop.Shutdown();
                 return;
@@ -358,7 +428,7 @@ static public partial class AppHost
         MainWindow = new();
         AppUser User = fCommandContext.CurrentUser;
         DbConnectionInfo Connection = Db.GetDefaultConnectionInfo();
-        MainWindow.UpdateSessionStatus(typeof(AppHost).Assembly.GetName().Version.ToString(2),
+        MainWindow.UpdateSessionStatus(Sys.GetAssemblyReleaseVersion(typeof(AppHost).Assembly),
             $"{Connection.Name} · {Connection.DbServerType}", User.UserName, User.UserLevel.ToString(), User.CultureCode);
         MainWindow.ConfigureUi(ToolBarCommands, CanExecute, ExecuteAsync, InitializeThemeSelector, InitializeUi);
         MainWindow.Closed += (Sender, Args) => Dispatcher.UIThread.Post(() => StartupMainWindow.Close(), DispatcherPriority.Background);
@@ -366,8 +436,11 @@ static public partial class AppHost
         AvaloniaDesktop.MainWindow = MainWindow;
         MainWindow.Show();
         Startup.Close();
-        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-        await OfferSampleData(Connection, User);
+        if (!DesktopDemo)
+        {
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            await OfferSampleData(Connection, User);
+        }
     }
     /// <summary>
     /// Initializes application UI handlers.

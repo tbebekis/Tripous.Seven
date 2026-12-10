@@ -46,7 +46,7 @@ public partial class MainWindow : Window
         Ui.InitializeConfiguredThemeSelector(cboTheme, Context);
 
         AppUser User = Context.CurrentUser;
-        lblApplication.Text = $"Resource Reservations v{typeof(MainWindow).Assembly.GetName().Version.ToString(2)}";
+        lblApplication.Text = $"Resource Reservations v{Sys.GetAssemblyReleaseVersion(typeof(MainWindow).Assembly)}";
         lblConnection.Text = $"{Tripous.Data.DbConfig.DefaultConnectionName} · SQLite";
         lblUser.Text = $"User: {User.UserName}";
         lblUserRole.Text = $"Role: {User.UserLevel}";

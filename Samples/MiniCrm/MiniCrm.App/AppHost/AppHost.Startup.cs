@@ -11,6 +11,24 @@ static public partial class AppHost
     static readonly AppDb Database = new();
 
     /// <summary>
+    /// Reads the desktop demo flag from the published application folder.
+    /// </summary>
+    static bool IsDesktopDemo()
+    {
+        string FilePath = System.IO.Path.Combine(AppContext.BaseDirectory, "desktop-demo.json");
+        if (!File.Exists(FilePath))
+        {
+            return false;
+        }
+
+        using (JsonDocument Document = JsonDocument.Parse(File.ReadAllText(FilePath)))
+        {
+            return Document.RootElement.TryGetProperty("DesktopDemo", out JsonElement Demo)
+                && Demo.TryGetProperty("Enabled", out JsonElement Enabled)
+                && Enabled.ValueKind == JsonValueKind.True;
+        }
+    }
+    /// <summary>
     /// Registers settings used for desktop startup, sign-in and appearance.
     /// </summary>
     static void RegisterDesktopSettings()
@@ -30,10 +48,14 @@ static public partial class AppHost
     /// Ensures the selected database exists and applies the system and demo schemas before sign-in.
     /// A provider that cannot create databases must connect to an existing database.
     /// </summary>
-    static void PrepareDatabase()
+    static void PrepareDatabase(bool DesktopDemo)
     {
         DbConnectionInfo Connection = Db.GetDefaultConnectionInfo();
         Database.Initialize(Connection);
+        if (DesktopDemo)
+        {
+            Database.CreateFirstAccount("admin", "Demo Administrator", "tripous");
+        }
 
         DbLogListener Listener = new(Connection.Name);
         Listener.Register();
@@ -98,7 +120,7 @@ static public partial class AppHost
     /// <summary>
     /// Establishes the session from first-run setup, development sign-in, or the login dialog.
     /// </summary>
-    static async Task<bool> SignIn(Window Owner)
+    static async Task<bool> SignIn(Window Owner, bool DesktopDemo)
     {
         AppUserAccounts Accounts = Database.GetAccounts();
         AppUser User = null;
@@ -122,7 +144,7 @@ static public partial class AppHost
             }
         }
 #if DEBUG
-        else if (string.Equals(Config.GetValue("UseUsers"), "false", StringComparison.OrdinalIgnoreCase))
+        else if (!DesktopDemo && string.Equals(Config.GetValue("UseUsers"), "false", StringComparison.OrdinalIgnoreCase))
         {
             // The same development sign-in rule applies to every configured database provider.
             User = await Task.Run(() => Accounts.SignInForDevelopment(DebugUser));
@@ -195,8 +217,20 @@ static public partial class AppHost
         Ui.MainWindow = Startup;
         DesktopExceptionHandler.Initialize();
         Sys.UiLogProc = Log;
+        bool DesktopDemo;
+        try
+        {
+            DesktopDemo = IsDesktopDemo();
+        }
+        catch (Exception Error)
+        {
+            await MessageBox.Error(Error.Message, Startup);
+            AvaloniaDesktop.Shutdown();
+            return;
+        }
+
+        SysConfig.AppName = DesktopDemo ? "Tripous.MiniCrm.Demo" : "Tripous.MiniCrm";
         Logger.Initialize();
-        SysConfig.AppName = "Tripous.MiniCrm";
 
         PleaseWaitDialog Wait = ShowStartupWait(Startup, "Loading desktop settings and database connections.");
 
@@ -209,7 +243,10 @@ static public partial class AppHost
                     Directory.CreateDirectory(SysConfig.AppFolderPath);
                 else
                     Directory.CreateDirectory(SysConfig.AppFolderPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-                Db.Connections.Load();
+                if (!DesktopDemo)
+                {
+                    Db.Connections.Load();
+                }
             });
         }
         finally
@@ -217,23 +254,24 @@ static public partial class AppHost
             Wait.CloseDialog();
         }
 
-        // load db connections and see if we have a default connection
-        string RiderConnection = Environment.GetEnvironmentVariable("TRIPOUS_MINI_CRM_CONNECTION");
-        if (!string.IsNullOrWhiteSpace(RiderConnection))
+        string DatabasePath = DesktopDemo
+            ? Sys.GetAppFilePath("mini-crm.db3")
+            : Environment.GetEnvironmentVariable("TRIPOUS_MINI_CRM_CONNECTION");
+        if (!string.IsNullOrWhiteSpace(DatabasePath))
         {
             Db.Connections.Remove(DbConfig.DefaultConnectionName);
             Db.Connections.Add(new DbConnectionInfo
             {
                 Name = DbConfig.DefaultConnectionName,
                 DbServerType = DbServerType.Sqlite,
-                ConnectionString = new SqliteConnectionStringBuilder { DataSource = RiderConnection, ForeignKeys = true }.ConnectionString,
+                ConnectionString = new SqliteConnectionStringBuilder { DataSource = DatabasePath, ForeignKeys = true }.ConnectionString,
             });
         }
         bool NeedsConnection;
         try
         {
             StartupInfo Info = await Task.Run(() => GetStartupInfo());
-            NeedsConnection = Info.Step == StartupStep.RequiresConnectionSetup;
+            NeedsConnection = !DesktopDemo && Info.Step == StartupStep.RequiresConnectionSetup;
         }
         catch (Exception Error)
         {
@@ -258,7 +296,7 @@ static public partial class AppHost
         {
             await Task.Run(() =>
             {
-                PrepareDatabase();
+                PrepareDatabase(DesktopDemo);
                 if (NeedsConnection)
                     SaveConnection(Db.GetDefaultConnectionInfo());
             });
@@ -280,7 +318,7 @@ static public partial class AppHost
             RegisterDesktopSettings();
             RegisterForms();
 
-            if (!await SignIn(Startup))
+            if (!await SignIn(Startup, DesktopDemo))
             {
                 AvaloniaDesktop.Shutdown();
                 return;
@@ -304,7 +342,7 @@ static public partial class AppHost
         MainWindow = new();
         AppUser User = fCommandContext.CurrentUser;
         DbConnectionInfo Connection = Db.GetDefaultConnectionInfo();
-        MainWindow.UpdateSessionStatus(typeof(AppHost).Assembly.GetName().Version.ToString(2),
+        MainWindow.UpdateSessionStatus(Sys.GetAssemblyReleaseVersion(typeof(AppHost).Assembly),
             $"{Connection.Name} · {Connection.DbServerType}", User.UserName, User.UserLevel.ToString(), User.CultureCode);
         MainWindow.ConfigureUi(ToolBarCommands, CanExecute, ExecuteAsync, InitializeThemeSelector, InitializeUi);
         MainWindow.Closed += (Sender, Args) => Dispatcher.UIThread.Post(() => StartupMainWindow.Close(), DispatcherPriority.Background);

@@ -1,0 +1,7 @@
+[Unit]
+Description=Restore the initial MiniCrm public demo database
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/minicrm-public-demo reset
+TimeoutStartSec=180s

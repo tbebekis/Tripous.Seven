@@ -32,6 +32,7 @@
   <ItemGroup>
     <Folder Include="Images16\" />
     <AvaloniaResource Include="Images16\**" />
+    <AvaloniaResource Include="../Tripous.jpg" Link="Assets/Tripous.jpg" />
   </ItemGroup>
 
   <ItemGroup>

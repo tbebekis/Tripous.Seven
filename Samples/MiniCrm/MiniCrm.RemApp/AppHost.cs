@@ -207,7 +207,7 @@ static internal class AppHost
                 {
                     Title = $"Mini CRM — {Login.UserName}",
                 };
-                Main.UpdateSessionStatus(typeof(AppHost).Assembly.GetName().Version.ToString(2),
+                Main.UpdateSessionStatus(Sys.GetAssemblyReleaseVersion(typeof(AppHost).Assembly),
                     ApiAddress.GetLeftPart(UriPartial.Authority), Login.UserName, UserLevel, Login.CultureCode);
                 RegisterCommands(Main, Login.UserName, UserLevel);
                 Main.Closing += MainWindowClosing;
@@ -418,6 +418,13 @@ static internal class AppHost
         }
 
         List<CommandDef> Definitions = [.. fCommandDefs];
+        CommandDef About = new()
+        {
+            Name = "About", TitleKey = "About", Group = "General", ImageFileName = "emotion_question.png",
+            PlaceIn = CommandPlace.ToolBar, IsAsync = true
+        };
+        Commands.RegisterLocal(About, _ => TripousAboutDialog.ShowAsync(Main, "Mini CRM Remote", "Manage customers, contacts and activities."));
+        Definitions.Insert(Definitions.FindIndex(Definition => Definition.Name == "Logout"), About);
         foreach (FormDef Form in fRegistryFinder.Forms)
         {
             CommandDef Definition = Commands.RegisterForm(Form, "book_open.png", _ => OpenFormAsync(Form.Name, Main));

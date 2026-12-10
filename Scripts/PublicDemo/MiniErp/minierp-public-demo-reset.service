@@ -1,0 +1,7 @@
+[Unit]
+Description=Restore the initial MiniErp public demo database
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/minierp-public-demo reset
+TimeoutStartSec=180s

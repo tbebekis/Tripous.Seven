@@ -19,6 +19,7 @@ public sealed class HomeController : Controller
     /// </summary>
     IActionResult ShowStartup(StartupInfo Info, string UserName = null, string Message = null)
     {
+        ViewData["PublicDemo"] = Database.IsPublicDemo;
         return View(nameof(Startup), new StartupPageModel(Database.GetSetupInfo(Info, HttpContext), UserName, Message));
     }
     /// <summary>
@@ -192,8 +193,9 @@ public sealed class HomeController : Controller
         {
             Culture = AppDb.LoadLoginCultures().FirstOrDefault(Item => Item.IsSameText(CultureCode));
         }
-        AppUser Account = Accounts?.Authenticate(UserName, Password, Culture);
-        if (Account == null)
+        AppUser Account = Database.IsPublicDemo && !string.Equals(UserName, PublicDemo.UserName, StringComparison.OrdinalIgnoreCase)
+            ? null : Accounts?.Authenticate(UserName, Password, Database.IsPublicDemo ? null : Culture);
+        if (Account == null || (Database.IsPublicDemo && !PublicDemo.IsDemoUser(Account)))
         {
             return ShowStartup(UserName, "Invalid user name or password.");
         }
@@ -210,8 +212,8 @@ public sealed class HomeController : Controller
     {
         UserContext Context = HttpContext.RequestServices.GetRequiredService<WebSession>().UserContext;
         string Theme = Config.GetValue(AppSettings.Theme, Context);
+        ViewData["ApplicationVersion"] = Sys.GetAssemblyReleaseVersion(typeof(HomeController).Assembly);
         ViewData["Theme"] = AppSettings.Themes.FirstOrDefault(Item => Item.IsSameText(Theme)) ?? "Dark";
-        ViewData["ApplicationVersion"] = typeof(AppHost).Assembly.GetName().Version.ToString(2);
         DbConnectionInfo Connection = Database.GetReadyConnection();
         ViewData["ConnectionDisplay"] = Connection == null ? null : $"{Connection.Name} · {Connection.DbServerType}";
         ViewData["LogSql"] = (Context.CurrentUser.IsAdmin || Context.CurrentUser.IsGod) && Db.Settings.LogSqlStatements;
