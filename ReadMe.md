@@ -10,6 +10,14 @@ Developers describe tables, relationships, list queries, forms and reference sel
 
 The data layer uses **provider-neutral SQL without an ORM** and supports six relational database engines. Avalonia desktop clients, ASP.NET Core web clients and HTTPS services can share the same application schema and business logic.
 
+## Download the desktop apps
+
+The latest GitHub Release includes self-contained **MiniCrm** and **MiniErp** desktop apps for **Linux x64** and **Windows x64**, with sample data and local SQLite. [Download MiniCrm and MiniErp](https://github.com/tbebekis/Tripous.Seven/releases/latest)
+
+## Why Tripous?
+
+Tripous takes its name from the tripod at Delphi, where the Pythia, Apollo’s priestess, sat to deliver her oracles. We borrowed the name for a reason familiar to anyone who writes SQL. You never quite know what a `SELECT` will return until you run it.
+
 ## What Can You Build With Tripous?
 
 Tripous is designed for business applications where users work with related records and take them through a workflow. You can deliver the same application as an Avalonia desktop app or a desktop-style browser app, with business rules shared across both.
