@@ -146,6 +146,10 @@ static public class SchemaParser
             {
                 throw new FormatException($"Web form metadata requires a preceding Module declaration at line {GetLine(Sql, Start)}.");
             }
+            else if (ModuleDefinitions.Count == 0 && Line.StartsWith("RowVersionFieldName:", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new FormatException($"RowVersionFieldName requires a preceding Module declaration at line {GetLine(Sql, Start)}.");
+            }
             else if (ModuleDefinitions.Count > 0)
             {
                 ModuleDefinitions[^1].ReadOption(Line);

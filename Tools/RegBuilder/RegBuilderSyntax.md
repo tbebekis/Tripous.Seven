@@ -64,6 +64,9 @@ A module block can set its navigation group with `AppModule:`. This is the appli
 | `Code: code-options` | `Code: Draft SO-YYYY-XXXXXX SalesOrder` | Sets numbering for this module. |
 | `ListWhere: sql-condition` | `ListWhere: DocumentType.ModuleName = 'SalesOrder'` | Adds a condition to the generated list SELECT. Omit the `WHERE` keyword. |
 | `FilterFields: field-name { "," field-name }` | `FilterFields: Code, TradeDate, Person__Name` | Selects and orders filters by the names in the final list SELECT. |
+| `RowVersionFieldName: field-name` | `RowVersionFieldName: RowVersion` | Enables optimistic concurrency for item saves through this module. The field must be a column of the module's top table. |
+
+Declare `RowVersionFieldName` once in the relevant `Module:` block and define the column in the table, for example `RowVersion @NVARCHAR(36) @NOT_NULL`. Tripous stores a GUID string in this column. The field must participate in inserts and updates, so omit `NoInsertUpdate`. Use `[Hidden]` to hide the field in generated editors. For existing data, populate the column with a valid GUID for each row before enabling the option. Apply the same rule to rows inserted directly by seed SQL.
 
 When `Form:` is omitted, the desktop form uses the module name. A web form name defaults to the resolved desktop form name. Use `WebForm: WebDataForm` for the default web form and `WebForm: SalesOrder /Views/WebForms/SalesOrder.cshtml` for a named form with a custom view.
 

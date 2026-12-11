@@ -90,6 +90,13 @@ static public partial class RegistrySourceGenerator
             Source.AppendLine($"            Module.CodeProvider = {Literal(Module.CodeProvider)};");
         }
 
+        if (Module.RowVersionFieldName != null)
+        {
+            SchemaColumn Column = Table.Columns.FirstOrDefault(Column => Same(Column.Name, Module.RowVersionFieldName))
+                ?? throw new FormatException($"Row version field '{Module.RowVersionFieldName}' was not found on top table '{Table.Name}' for module '{Module.Name}'.");
+            Source.AppendLine($"            Module.RowVersionFieldName = {Literal(Column.Name)};");
+        }
+
         Source.AppendLine("            TableDef Table = Module.Table;");
         int Index = 0;
         AppendTable(Source, Table, Tables, "Table", ref Index);

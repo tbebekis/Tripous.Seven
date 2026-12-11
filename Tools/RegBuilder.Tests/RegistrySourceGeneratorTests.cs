@@ -50,6 +50,45 @@ public sealed class RegistrySourceGeneratorTests
         Assert.Contains("DisplayLabels[@\"SYS_APP_USER__FullName\"] = @\"Requested By Full Name\"", Source);
     }
 
+    [Fact]
+    public void GeneratesRowVersionForTheDeclaringModule()
+    {
+        const string Sql = """
+            /*
+            Module: CustomerEdit
+            RowVersionFieldName: rowversion
+            Module: CustomerInquiry
+            */
+            CREATE TABLE Customer (
+                Id int PRIMARY KEY,
+                RowVersion @NVARCHAR(36) @NOT_NULL -- [Hidden]
+            );
+            """;
+
+        string Source = RegistrySourceGenerator.GenerateModules(Sql, "Demo", 1);
+        const string Assignment = """Module.RowVersionFieldName = @"RowVersion";""";
+        int AssignmentIndex = Source.IndexOf(Assignment, StringComparison.Ordinal);
+        Assert.True(AssignmentIndex > Source.IndexOf("CustomerEdit", StringComparison.Ordinal));
+        Assert.True(AssignmentIndex < Source.IndexOf("CustomerInquiry", StringComparison.Ordinal));
+        Assert.Equal(AssignmentIndex, Source.LastIndexOf(Assignment, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void RejectsRowVersionMissingFromTopTable()
+    {
+        const string Sql = """
+            /*
+            Module: Customer
+            RowVersionFieldName: RowVersion
+            */
+            CREATE TABLE Customer (Id int PRIMARY KEY);
+            """;
+
+        FormatException Error = Assert.Throws<FormatException>(() =>
+            RegistrySourceGenerator.GenerateModules(Sql, "Demo", 1));
+        Assert.Contains("was not found on top table 'Customer'", Error.Message);
+    }
+
     /// <summary>
     /// Keeps a multi-digit numeric default intact when generating a field descriptor.
     /// </summary>

@@ -38,6 +38,14 @@ internal sealed class SchemaModule
             case "LISTWHERE":
                 ListWhere = Value;
                 break;
+            case "ROWVERSIONFIELDNAME":
+                if (Value.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Length != 1 || RowVersionFieldName != null)
+                {
+                    throw new FormatException("RowVersionFieldName requires a single field name and may be declared only once per module.");
+                }
+
+                RowVersionFieldName = Value;
+                break;
             case "FORM":
                 string[] Parts = Value.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
                 if (Parts.Length is 0 or > 2 || FormName != null)
@@ -99,6 +107,9 @@ internal sealed class SchemaModule
 
     /// <summary>The optional condition for the generated list SELECT.</summary>
     internal string ListWhere { get; private set; }
+
+    /// <summary>The top table column used for optimistic concurrency.</summary>
+    internal string RowVersionFieldName { get; private set; }
 
     /// <summary>The configured desktop form name or default marker.</summary>
     internal string FormName { get; private set; }
