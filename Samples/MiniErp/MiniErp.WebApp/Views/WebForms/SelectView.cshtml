@@ -1,0 +1,25 @@
+@model Tripous.WebDesk.WebFormDef
+@{
+    Tripous.Data.SelectViewDef Definition = ViewData["SelectView"] as Tripous.Data.SelectViewDef ?? Tripous.Data.DataRegistry.SelectViews.Get(Model.Name);
+    bool HasFilters = Definition.Select.UseFilters && Definition.Select.FilterDefs.Count > 0;
+}
+<section data-read-model="SelectView.Execute" data-view-name="@Definition.Name">
+    <div data-read-toolbar role="toolbar" aria-label="View actions"></div>
+    <div role="status"></div>
+    <div class="read-view-layout">
+        @if (HasFilters)
+        {
+            <aside class="read-view-filters" aria-label="Filters">
+                <h2>Filters</h2>
+                @foreach (Tripous.Data.SqlFilterDef Filter in Definition.Select.FilterDefs)
+                {
+                    <div data-filter-row data-filter-name="@Filter.Name" data-title="@Filter.Title"
+                         data-select-name="@Definition.Select.Name" data-filter-type="@Filter.FilterDataType"
+                         data-bool-op="@Filter.BoolOp" data-condition-op="@Filter.ConditionOp"></div>
+                }
+            </aside>
+            <div class="tp-Splitter read-view-splitter" data-read-splitter></div>
+        }
+        <div data-read-results></div>
+    </div>
+</section>

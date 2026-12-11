@@ -10,9 +10,9 @@
     <ProjectReference Include="../../../../TripousJS/TripousJS.Assets/TripousJS.Assets.csproj" />
     <Content Include="../MiniErp.WebApp/Views/WebForms/*.cshtml" Link="Views/WebForms/%(Filename)%(Extension)" />
     <SharedWebAsset Include="../MiniErp.WebApp/wwwroot/images/Tripous.jpg" Link="wwwroot/images/Tripous.jpg" />
-    <SharedWebAsset Include="../MiniErp.WebApp/wwwroot/css/application-settings.css;../MiniErp.WebApp/wwwroot/css/about-dialog.css;../MiniErp.WebApp/wwwroot/css/change-password.css;../MiniErp.WebApp/wwwroot/css/connection-info.css;../MiniErp.WebApp/wwwroot/css/string-resources.css"
+    <SharedWebAsset Include="../MiniErp.WebApp/wwwroot/css/application-settings.css;../MiniErp.WebApp/wwwroot/css/about-dialog.css;../MiniErp.WebApp/wwwroot/css/change-password.css;../MiniErp.WebApp/wwwroot/css/connection-info.css;../MiniErp.WebApp/wwwroot/css/string-resources.css;../MiniErp.WebApp/wwwroot/css/read-model.css"
                     Link="wwwroot/css/%(Filename)%(Extension)" />
-    <SharedWebAsset Include="../MiniErp.WebApp/wwwroot/js/app-users-form.js;../MiniErp.WebApp/wwwroot/js/application-settings.js;../MiniErp.WebApp/wwwroot/js/about-dialog.js;../MiniErp.WebApp/wwwroot/js/change-password.js;../MiniErp.WebApp/wwwroot/js/connection-info.js;../MiniErp.WebApp/wwwroot/js/string-resources.js"
+    <SharedWebAsset Include="../MiniErp.WebApp/wwwroot/js/app-users-form.js;../MiniErp.WebApp/wwwroot/js/application-settings.js;../MiniErp.WebApp/wwwroot/js/about-dialog.js;../MiniErp.WebApp/wwwroot/js/change-password.js;../MiniErp.WebApp/wwwroot/js/connection-info.js;../MiniErp.WebApp/wwwroot/js/string-resources.js;../MiniErp.WebApp/wwwroot/js/read-model.js"
                     Link="wwwroot/js/%(Filename)%(Extension)" />
     <SharedWebAsset Include="../MiniErp.WebApp/wwwroot/css/startup.css;../MiniErp.WebApp/wwwroot/css/workspace.css"
                     Link="wwwroot/css/%(Filename)%(Extension)" />

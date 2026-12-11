@@ -1,0 +1,58 @@
+@using System.Globalization
+@using Tripous.Data
+@model JsonDataTable[]
+@foreach (JsonDataTable Table in Model)
+{
+    <div class="read-model-table">
+        @if (Model.Length > 1)
+        {
+            <h2>@string.Join(" ", Tripous.StringExtensions.SplitToWordList(Table.Name))</h2>
+        }
+        <table>
+            <thead>
+                <tr>
+                    @foreach (JsonDataColumn Column in Table.Columns)
+                    {
+                        string Title = string.IsNullOrEmpty(Column.Title) || Column.Title == Column.Name
+                            ? string.Join(" ", Tripous.StringExtensions.SplitToWordList(Column.Name)) : Column.Title;
+                        <th scope="col" class="@(IsNumeric(Column) ? "read-model-number" : null)">@Title</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @if (Table.Rows.Count == 0)
+                {
+                    <tr><td class="read-model-empty" colspan="@Table.Columns.Count">No results.</td></tr>
+                }
+                @foreach (JsonDataRow Row in Table.Rows)
+                {
+                    <tr>
+                        @for (int Index = 0; Index < Table.Columns.Count; Index++)
+                        {
+                            JsonDataColumn Column = Table.Columns[Index];
+                            <td class="@(IsNumeric(Column) ? "read-model-number" : null)">@DisplayValue(Column, Row.Data[Index])</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@functions {
+    static bool IsNumeric(JsonDataColumn Column)
+    {
+        return (DataColumnType)Column.ColumnType is DataColumnType.Integer or DataColumnType.Decimal or DataColumnType.Currency;
+    }
+
+    static string DisplayValue(JsonDataColumn Column, object Value)
+    {
+        string Text = Convert.ToString(Value, CultureInfo.InvariantCulture);
+        if (IsNumeric(Column) && decimal.TryParse(Text, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal Number))
+        {
+            return Number.ToString((DataColumnType)Column.ColumnType == DataColumnType.Integer ? "N0" : "N2");
+        }
+
+        return Text;
+    }
+}

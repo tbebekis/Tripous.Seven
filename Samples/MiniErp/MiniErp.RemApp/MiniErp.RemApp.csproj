@@ -6,6 +6,8 @@
   </PropertyGroup>
   <ItemGroup>
     <AvaloniaXaml Include="../MiniErp.App/MainWindow.axaml" Link="MainWindow.axaml" />
+    <Compile Include="../MiniErp.Desktop/SelectViewForm.cs" Link="SelectViewForm.cs" />
+    <Compile Include="../MiniErp.Desktop/AppDashboardForm.cs" Link="AppDashboardForm.cs" />
     <Compile Include="../MiniErp.App/MainWindow.axaml.cs" Link="MainWindow.axaml.cs" />
   </ItemGroup>
   <ItemGroup>

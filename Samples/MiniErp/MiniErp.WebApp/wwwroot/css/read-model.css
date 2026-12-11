@@ -1,0 +1,209 @@
+[data-read-model] {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    height: 100%;
+    min-height: 0;
+    padding: .5rem;
+    overflow: hidden;
+    container-type: inline-size;
+}
+
+[data-read-toolbar] {
+    flex: none;
+    margin-bottom: .75rem;
+}
+
+[data-read-model="Dashboard.Load"] > [data-read-results] {
+    min-height: 0;
+    overflow: auto;
+}
+
+.read-model-table {
+    box-sizing: border-box;
+    width: fit-content;
+    max-width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--app-border);
+}
+
+.read-model-table table {
+    border-collapse: collapse;
+}
+
+.read-model-table th,
+.read-model-table td {
+    border-bottom: 1px solid var(--app-border);
+    padding: .45rem .7rem;
+    text-align: start;
+}
+
+.read-model-table :is(th, td) + :is(th, td) {
+    border-inline-start: 1px solid var(--app-grid-line);
+}
+
+.read-model-table th {
+    background: var(--app-surface);
+}
+
+.read-model-table tbody tr:nth-child(even) {
+    background: var(--app-surface);
+}
+
+.read-model-table td.read-model-number,
+.read-model-table th.read-model-number {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+}
+
+.read-model-table .read-model-empty {
+    padding: .85rem .7rem;
+    color: var(--app-log-text);
+}
+
+.read-view-layout {
+    display: flex;
+    align-items: stretch;
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+}
+
+.read-view-filters {
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    width: 19rem;
+    max-width: 100%;
+    overflow: auto;
+    padding: .65rem;
+    background: var(--app-surface);
+    border: 1px solid var(--app-border);
+}
+
+.read-view-filters .read-filter-operators {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+
+.read-filter-operators > .read-filter-label {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    padding-inline-start: 0 !important;
+    font-weight: 600;
+}
+
+.read-filter-operators > .tp-ComboBox {
+    width: 100% !important;
+}
+
+.read-view-filters [data-filter-row] :is(.tp-ComboBox, input, .tp-Btn) {
+    background-color: var(--app-window) !important;
+    color: var(--app-text) !important;
+    border-color: var(--app-grid-line) !important;
+}
+
+.read-view-filters [data-filter-row] :is(.tp-ComboBox, input):focus-within {
+    border-color: var(--app-accent) !important;
+}
+
+.read-view-splitter {
+    flex: 0 0 auto;
+    margin-inline: .35rem;
+    background: var(--app-border);
+}
+
+.read-view-splitter:hover {
+    background: var(--app-accent);
+}
+
+.read-view-splitter[hidden] {
+    display: none;
+}
+
+.read-view-layout [data-read-results] {
+    min-width: 0;
+    flex: 1;
+    overflow: auto;
+}
+
+.dashboard-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .75rem;
+    margin-bottom: 1rem;
+}
+
+.dashboard-metrics section {
+    background: var(--app-surface);
+    border: 1px solid var(--app-border);
+    padding: .75rem;
+}
+
+.dashboard-metrics h2,
+.read-view-filters h2 {
+    margin: 0 0 .4rem;
+    font-size: 1rem;
+}
+
+.dashboard-metrics p {
+    margin: 0;
+    font-size: 1.35rem;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.dashboard-navigation {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .2rem;
+    border-bottom: 1px solid var(--app-border);
+    margin-bottom: .75rem;
+}
+
+.dashboard-navigation button {
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: inherit;
+    padding: .55rem .65rem;
+    cursor: pointer;
+}
+
+.dashboard-navigation button:hover,
+.dashboard-navigation button[aria-pressed="true"] {
+    background: var(--app-hover);
+}
+
+.dashboard-navigation button[aria-pressed="true"] {
+    border-bottom-color: var(--app-accent);
+}
+
+@container (max-width: 680px) {
+    .read-view-layout {
+        display: block;
+        overflow: auto;
+    }
+
+    .read-view-filters {
+        width: 100% !important;
+        min-width: 0 !important;
+        margin-bottom: .75rem;
+    }
+
+    .read-view-layout .read-view-splitter {
+        display: none;
+    }
+
+    .dashboard-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container (max-width: 340px) {
+    .dashboard-metrics {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

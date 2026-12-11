@@ -213,6 +213,8 @@ public sealed class HomeController : Controller
         UserContext Context = HttpContext.RequestServices.GetRequiredService<WebSession>().UserContext;
         string Theme = Config.GetValue(AppSettings.Theme, Context);
         ViewData["ApplicationVersion"] = Sys.GetAssemblyReleaseVersion(typeof(HomeController).Assembly);
+        ViewData["OpenDashboard"] = bool.TryParse(Config.GetValue(AppSettings.OpenDashboardOnStartup, Context),
+            out bool OpenDashboard) && OpenDashboard;
         ViewData["Theme"] = AppSettings.Themes.FirstOrDefault(Item => Item.IsSameText(Theme)) ?? "Dark";
         DbConnectionInfo Connection = Database.GetReadyConnection();
         ViewData["ConnectionDisplay"] = Connection == null ? null : $"{Connection.Name} · {Connection.DbServerType}";

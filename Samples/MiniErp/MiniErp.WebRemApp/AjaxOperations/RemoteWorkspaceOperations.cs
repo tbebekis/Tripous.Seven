@@ -39,6 +39,8 @@ public sealed class RemoteWorkspaceOperations : AjaxOperation
         HttpContext Http = Context.Controller.HttpContext;
         WebSession.Session Session = fSession.Find(Http) ?? throw new UnauthorizedAccessException();
         RemoteResponse Result = new();
+        WebFormDef[] ReadModels = Session.SelectViews.Where(View => View.CanAccess(Session.User)).Select(View => CreateReadModelForm(View.Name, View.TitleKey, "Views", "SelectView"))
+            .Prepend(CreateReadModelForm("Dashboard", "Dashboard", "General", "AppDashboard")).ToArray();
         switch (Request.OperationName.ToUpperInvariant())
         {
             case "APP.GETCOMMANDS":
@@ -57,17 +59,21 @@ public sealed class RemoteWorkspaceOperations : AjaxOperation
                     })
                     .Concat(Session.Forms.Values.Where(Form => Form.CanAccess(Session.User) && Session.Modules.ContainsKey(Form.Module))
                         .Select(Form => CreateCommand(Form.Name, Form.Title, "", CommandPlace.TreeView, Form)))
+                    .Concat(ReadModels.Select(Form => CreateCommand(Form.Name, Form.Title, "", CommandPlace.TreeView, Form)))
                     .ToArray();
                 break;
 
             case "APP.GETWEBFORM":
                 string Name = GetStringParam(Request, "WebFormName");
-                WebFormDef Form = Session.Forms.Values.Concat(fSpecialForms).FirstOrDefault(Item => Item.Name.IsSameText(Name)
+                WebFormDef Form = Session.Forms.Values.Concat(fSpecialForms).Concat(ReadModels).FirstOrDefault(Item => Item.Name.IsSameText(Name)
                     && Item.CanAccess(Session.User)
                     && (Item.IsCustom || Session.Modules.ContainsKey(Item.Module)))
                     ?? throw new UnauthorizedAccessException();
                 WebFormProviderContext Provider = new(Form, Context.Controller, Context.UserContext);
-                WebFormProviderPacket Packet = await WebFormProviders.ExecuteAsync(Provider);
+                SelectViewDef View = Session.SelectViews.FirstOrDefault(Item => Item.Name.IsSameText(Name));
+                WebFormProviderPacket Packet = View == null
+                    ? await WebFormProviders.ExecuteAsync(Provider)
+                    : await new SelectViewProvider(View).ExecuteAsync(Provider);
                 if (!Form.IsCustom)
                 {
                     AddSelects(Packet, Session.Modules[Form.Module]);
@@ -93,6 +99,42 @@ public sealed class RemoteWorkspaceOperations : AjaxOperation
                 break;
         }
         return Result;
+    }
+
+    /// <summary>
+    /// Renders the shared select view partial with the display definition supplied by the API.
+    /// </summary>
+    sealed class SelectViewProvider : StandardWebFormProvider
+    {
+        readonly SelectViewDef fDefinition;
+
+        /// <summary>
+        /// Creates the provider for a standalone view.
+        /// </summary>
+        internal SelectViewProvider(SelectViewDef Definition)
+        {
+            fDefinition = Definition;
+        }
+
+        /// <summary>
+        /// Passes the view filter definitions into the Razor partial.
+        /// </summary>
+        protected override Task<string> GetHtmlAsync(WebFormProviderContext Context)
+        {
+            return Context.ViewToStringConverter.ViewToStringAsync(Context.Form.ViewName, Context.Form,
+                new Dictionary<string, object> { ["SelectView"] = fDefinition });
+        }
+    }
+
+    /// <summary>
+    /// Creates a standalone form that obtains its data from the MiniErp API.
+    /// </summary>
+    static WebFormDef CreateReadModelForm(string Name, string Title, string Group, string View)
+    {
+        WebFormDef Form = CreateSpecialForm(Name, Title, "app.ReadModelForm", "read-model", Group, CommandDisplayMode.TabPage);
+        Form.IsReadOnly = true;
+        Form.ViewName = $"/Views/WebForms/{View}.cshtml";
+        return Form;
     }
 
     /// <summary>

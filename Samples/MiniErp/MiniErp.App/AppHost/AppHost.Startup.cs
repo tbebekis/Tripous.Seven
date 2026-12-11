@@ -454,6 +454,10 @@ order by UserName", null, new SqlParams().Add("UserLevelId", (int)UserLevel.God)
             AppHost.SideBarHandler = SideBarHandler;
             AppHost.ContentHandler = ContentHandler;
             ShowSideBarPages();
+            if (bool.TryParse(Config.GetValue(AppSettings.OpenDashboardOnStartup, fCommandContext), out bool OpenDashboard) && OpenDashboard)
+            {
+                Dispatcher.UIThread.Post(async () => await ExecuteAsync("Dashboard"));
+            }
         }
     }
 }

@@ -62,6 +62,9 @@ public sealed class WebSession
             this.Api = Api;
             this.User = User;
             this.Theme = RemoteWorkspaceOperations.Themes.Contains(Theme) ? Theme : "Dark";
+            SelectViews = Registry["SelectViews"] == null ? [] :
+                Tripous.Json.Deserialize<SelectViewDef[]>(Registry["SelectViews"].ToJsonString());
+            OpenDashboard = Registry["OpenDashboard"]?.GetValue<bool>() == true;
             Commands = Tripous.Json.Deserialize<CommandDef[]>(Registry["Commands"].ToJsonString());
             Modules = Registry["Registry"]["Modules"].AsArray()
                 .ToDictionary(Item => Item["Name"].GetValue<string>(), StringComparer.OrdinalIgnoreCase);
@@ -85,6 +88,16 @@ public sealed class WebSession
 
         /// <summary>The accessible browser forms indexed by name.</summary>
         public IReadOnlyDictionary<string, WebFormDef> Forms { get; }
+
+        /// <summary>
+        /// Gets the display definitions of the server's standalone views.
+        /// </summary>
+        public SelectViewDef[] SelectViews { get; }
+
+        /// <summary>
+        /// Gets whether the user wants the dashboard to open at startup.
+        /// </summary>
+        public bool OpenDashboard { get; set; }
 
         /// <summary>The selected color palette.</summary>
         public string Theme { get; set; }

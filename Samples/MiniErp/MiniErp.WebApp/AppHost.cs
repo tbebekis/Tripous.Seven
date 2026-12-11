@@ -46,6 +46,19 @@ static internal class AppHost
     }
 
     /// <summary>
+    /// Registers a standalone read-only page in the workspace.
+    /// </summary>
+    static void RegisterReadModelForm(string Name, string Title, string Group, string View, UserLevel SecurityLevel = UserLevel.None)
+    {
+        WebFormDef Form = WebDeskRegistry.AddForm(Name, TitleKey: Title, Group: Group,
+            ViewName: $"/Views/WebForms/{View}.cshtml", IsReadOnly: true, SecurityLevel: SecurityLevel);
+        Form.IsCustom = true;
+        Form.JsFormClassType = "app.ReadModelForm";
+        Form.JavaScriptFiles.Add("/js/read-model.js");
+        Form.CssFiles.Add("/css/read-model.css");
+    }
+
+    /// <summary>
     /// Registers the workspace forms and commands after the module descriptors are available.
     /// </summary>
     static internal void RegisterWebDesk(bool IsPublicDemo)
@@ -126,6 +139,12 @@ static internal class AppHost
             IsAsync = true,
             DisplayMode = About.DefaultDisplayMode,
         });
+        RegisterReadModelForm("Dashboard", "Dashboard", "General", "AppDashboard");
+        foreach (SelectViewDef View in DataRegistry.SelectViews)
+        {
+            RegisterReadModelForm(View.Name, View.TitleKey, "Views", "SelectView", View.SecurityLevel);
+        }
+
         WebDeskRegistry.AddFormCommands();
         WebDeskRegistry.CheckCommands();
     }
@@ -175,6 +194,7 @@ static internal class AppHost
         }
         AppSettings.RegisterDesktopPreferences();
         Tripous.RemoteOps.RemOp.Initialize();
+        MiniErp.WebApi.ReadModelOperation.Register();
         RemoteOperations.Register(typeof(MiniErp.WebApi.DocumentCalculateOperation));
         RemoteOperations.Register(typeof(MiniErp.WebApi.DocumentPostOperation));
         RemoteOperations.Register(typeof(MiniErp.WebApi.DocumentTransformOperation));

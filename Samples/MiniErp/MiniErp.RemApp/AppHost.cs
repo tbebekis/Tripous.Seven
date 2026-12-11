@@ -135,11 +135,11 @@ static internal partial class AppHost
         ConnectionSettings.Remember(Address);
         await LoadStringResourcesAsync(Api);
         string Theme = ApplyTheme(await LoadSettingsAsync(Api));
-        var (Registry, Commands, Level, Culture) = await LoadRegistryAsync(Api);
+        var (Registry, Commands, Level, Culture, Views, OpenDashboard) = await LoadRegistryAsync(Api);
         MainWindow Main = new() { Title = "Mini ERP Remote" };
         Main.UpdateSessionStatus(Sys.GetAssemblyReleaseVersion(typeof(AppHost).Assembly),
             Address.Authority, Login.UserName, Level.ToString(), Culture);
-        ConfigureWorkspace(Main, Api, Registry, Commands, Level, Login.UserName, Theme, Address);
+        ConfigureWorkspace(Main, Api, Registry, Commands, Level, Login.UserName, Theme, Address, Views, OpenDashboard);
         Ui.MainWindow = Main;
         Desktop.MainWindow = Main;
         Main.Show();
@@ -150,7 +150,7 @@ static internal partial class AppHost
     /// <summary>
     /// Loads the forms and reference definitions allowed for the current session.
     /// </summary>
-    static async Task<(DesktopSessionRegistry Registry, CommandDef[] Commands, UserLevel Level, string Culture)>
+    static async Task<(DesktopSessionRegistry Registry, CommandDef[] Commands, UserLevel Level, string Culture, SelectViewDef[] Views, bool OpenDashboard)>
         LoadRegistryAsync(WebApiClient Api)
     {
         RemoteRequest Request = new()
@@ -166,6 +166,8 @@ static internal partial class AppHost
         }
 
         TypeStore.RegisterLoadedAssemblies();
+        TypeStore.Register(typeof(MiniErp.Desktop.SelectViewForm));
+        TypeStore.Register(typeof(MiniErp.Desktop.AppDashboardForm));
         TypeStore.Register(typeof(RemoteDocumentForm));
         TypeStore.Register(typeof(RemoteDataForm));
         TypeStore.Register(typeof(RemoteProductForm));
@@ -197,14 +199,16 @@ static internal partial class AppHost
         }
         CommandDef[] Commands = Json.Deserialize<CommandDef[]>(Response["Commands"].ToJsonString());
         UserLevel Level = Enum.Parse<UserLevel>(Response["UserLevel"].GetValue<string>());
-        return (Registry, Commands, Level, Response["CultureCode"]?.GetValue<string>());
+        SelectViewDef[] Views = Response["SelectViews"] == null ? [] : Json.Deserialize<SelectViewDef[]>(Response["SelectViews"].ToJsonString());
+        return (Registry, Commands, Level, Response["CultureCode"]?.GetValue<string>(), Views,
+            Response["OpenDashboard"]?.GetValue<bool>() == true);
     }
 
     /// <summary>
     /// Binds the shared shell to commands and data supplied by the remote session.
     /// </summary>
     static void ConfigureWorkspace(MainWindow Owner, WebApiClient Api, DesktopSessionRegistry Registry,
-        CommandDef[] Definitions, UserLevel Level, string UserName, string Theme, Uri Address)
+        CommandDef[] Definitions, UserLevel Level, string UserName, string Theme, Uri Address, SelectViewDef[] Views, bool OpenDashboard)
     {
         CommandRegistry Commands = new();
         UserContext Session = new(new AppUser { UserLevel = Level, IsActive = true });
@@ -272,6 +276,29 @@ static internal partial class AppHost
             _ => TripousAboutDialog.ShowAsync(Owner, "Mini ERP Remote", "Explore sales, purchases, inventory and accounting workflows."));
         About.Group = "General";
         Available.Insert(Available.FindIndex(Definition => Definition.Name == "Logout"), About);
+        Func<Task<IReadOnlyList<DataTable>>> LoadDashboard = () => RemoteReadModels.LoadAsync(Api, "Dashboard.Load");
+        CommandDef Dashboard = Commands.Register("Dashboard", "Dashboard", "book_open.png", CommandPlace.TreeView,
+            () => ShowReadModel("Dashboard", "Dashboard", typeof(MiniErp.Desktop.AppDashboardForm), LoadDashboard));
+        Dashboard.Group = "General";
+        Available.Add(Dashboard);
+        foreach (SelectViewDef View in Views.Where(View => View.CanAccess(Session.CurrentUser)))
+        {
+            Func<JsonSelectFilters, Task<DataTable>> Load = async Values =>
+                (await RemoteReadModels.LoadAsync(Api, "SelectView.Execute", View.Name, Values)).Single();
+            CommandDef Command = Commands.Register(View.Name, View.TitleKey, "book_open.png", CommandPlace.TreeView,
+                () => ShowReadModel(View.Name, View.Title, typeof(MiniErp.Desktop.SelectViewForm), (View, Load)));
+            Command.Group = "Views";
+            Available.Add(Command);
+        }
+
+        void ShowReadModel(string Name, string Title, Type FormType, object Tag)
+        {
+            FormContext Form = FormContext.Create(Name, FormType.FullName, FormDisplayMode.TabItem, Owner, Tag);
+            Form.Title = Title;
+            Form.UserContext = Session;
+            Pager.ShowAppForm(Form);
+        }
+
         foreach (FormDef Form in Registry.Forms)
         {
             CommandDef Definition = Form.CreateShowCommand("book_open.png");
@@ -346,6 +373,10 @@ static internal partial class AppHost
                 Pager = Content;
                 SideBar.ShowAppForm(CommandTreeViewForm.CreateFormContext(Sidebar,
                     Name => Commands.CanExecute(Name, Session), ExecuteAsync));
+                if (OpenDashboard)
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.Post(async () => await ExecuteAsync("Dashboard"));
+                }
             });
 
         bool Closing = false;

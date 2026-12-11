@@ -47,6 +47,7 @@ static public partial class Registry
     static public void RegisterDescriptors()
     {
         TypeStore.Register(typeof(ProductDataModule));
+        RegisterSelectViews();
         foreach (RegistryVersion Version in fRegistryVersionList)
         {
             Version.RegisterCodeProviders();

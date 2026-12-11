@@ -15,6 +15,8 @@ internal static class PublicDemo
         "App.GetWebForm",
         "App.GetWebForms",
         "App.SaveTheme",
+        "Dashboard.Load",
+        "SelectView.Execute",
         "DataModule.Initialize",
         "DataModule.SelectList",
         "DataModule.Edit",

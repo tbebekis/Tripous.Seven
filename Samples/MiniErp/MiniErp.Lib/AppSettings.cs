@@ -11,6 +11,10 @@ static public partial class AppSettings
     /// </summary>
     public const string Theme = "Ui.Theme";
     /// <summary>
+    /// Controls whether the workspace opens the dashboard on startup.
+    /// </summary>
+    public const string OpenDashboardOnStartup = "Ui.OpenDashboardOnStartup";
+    /// <summary>
     /// The system-wide default price list type for new sales documents.
     /// </summary>
     public const string DefaultSalesPriceListType = "Sales.DefaultPriceListType";
@@ -76,6 +80,12 @@ static public partial class AppSettings
         Definition.Kind = ConfigValueKind.String;
         Definition.Scopes = ConfigScopeFlags.System | ConfigScopeFlags.User;
         Definition.DefaultValue = "Dark";
+        Definition = DataRegistry.AddConfigProperty(OpenDashboardOnStartup);
+        Definition.TitleKey = "Open Dashboard on Startup";
+        Definition.GroupName = "Appearance";
+        Definition.Kind = ConfigValueKind.Boolean;
+        Definition.Scopes = ConfigScopeFlags.User;
+        Definition.DefaultValue = "false";
 #if DEBUG
         Definition = DataRegistry.AddConfigProperty(UseUsers);
         Definition.TitleKey = "Use Users";
@@ -240,7 +250,7 @@ static public partial class AppSettings
             return Scope == ConfigScope.System;
         }
 #endif
-        return Definition.Name is Theme or AllowZeroSalesUnitPrice or AllowZeroPurchaseUnitPrice
+        return Definition.Name is Theme or OpenDashboardOnStartup or AllowZeroSalesUnitPrice or AllowZeroPurchaseUnitPrice
             || IsOptionalDefaultLookup(Definition) || IsCommercialQuantity(Definition) || GetResolverContract(Definition.Name) != null;
     }
 }

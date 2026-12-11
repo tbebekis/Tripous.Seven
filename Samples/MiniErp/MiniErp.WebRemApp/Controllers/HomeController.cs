@@ -229,6 +229,7 @@ public sealed class HomeController : Controller
 
         ViewData["ApplicationVersion"] = Sys.GetAssemblyReleaseVersion(typeof(HomeController).Assembly);
         ViewData["Theme"] = Session.Theme;
+        ViewData["OpenDashboard"] = Session.OpenDashboard;
         ViewData["ConnectionDisplay"] = "Web API";
         ViewData["LogSql"] = false;
         return View(Session.User);

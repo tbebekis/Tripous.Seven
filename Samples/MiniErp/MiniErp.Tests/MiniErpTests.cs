@@ -249,6 +249,134 @@ select TotalDebit, TotalCredit from JournalEntry where DocumentCode = :Code", ne
         Assert.Equal(359.72m, Order.CurrentRow.Field<decimal>("TotalAmount"));
     }
 
+    /// <summary>
+    /// Checks the four views and dashboard, including empty aggregate result packets.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ReadsDashboardAndStandaloneViews(bool Sales)
+    {
+        DataModule Invoice = Sales
+            ? OpenPostedInvoice(OpenPostedDelivery())
+            : OpenPostedPurchaseInvoice(OpenPostedPurchaseDelivery());
+        string Family = Sales ? "Sales" : "Purchases";
+        DateTime Date = Convert.ToDateTime(Invoice.CurrentRow["TradeDate"]);
+        string DateText = Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        string NextDay = Date.AddDays(1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        decimal Total = Convert.ToDecimal(Invoice.CurrentRow["TotalAmount"]);
+        Assert.Equal(4, DataRegistry.SelectViews.Count);
+        foreach (SelectViewDef View in DataRegistry.SelectViews)
+        {
+            using (DataTable tbl = View.Create().Execute())
+            {
+                JsonDataTable Packet = new(tbl, Select: View.Select);
+                if (View.Name.StartsWith(Family, StringComparison.Ordinal))
+                {
+                    Assert.Equal(Total, Convert.ToDecimal(Assert.Single(tbl.Rows.Cast<DataRow>())["TotalAmount"]));
+                    Assert.Single(Packet.Rows);
+                }
+                else
+                {
+                    Assert.Empty(Packet.Rows);
+                }
+            }
+        }
+
+        SelectViewDef ByMonth = DataRegistry.SelectViews.Get($"{Family}ByMonth");
+        using (DataTable tbl = ByMonth.Create().Execute(new Dictionary<string, string>
+        {
+            ["FromDate"] = DateText,
+            ["ToDate"] = DateText,
+        }))
+        {
+            Assert.Equal(DateText[..7], Assert.Single(tbl.Rows.Cast<DataRow>())["YearMonth"]);
+        }
+
+        using (DataTable tbl = ByMonth.Create().Execute(new Dictionary<string, string> { ["FromDate"] = NextDay }))
+        {
+            Assert.Empty(tbl.Rows);
+        }
+
+        using (DataTable tbl = ByMonth.Create().ExecuteFiltered(new JsonSelectFilters
+        {
+            new() { SelectName = ByMonth.Select.Name, Name = "FromDate", ConditionOp = "Between", Value = DateText, Value2 = DateText },
+            new() { SelectName = ByMonth.Select.Name, Name = "CurrencyCode", ConditionOp = "StartsWith", Value = "INVALID" },
+        }))
+        {
+            Assert.Empty(tbl.Rows);
+        }
+        using (DataTable tbl = ByMonth.Create().ExecuteFiltered(new JsonSelectFilters
+        {
+            new() { SelectName = ByMonth.Select.Name, Name = "FromDate", ConditionOp = "Between", BoolOp = "Or", Value = DateText, Value2 = DateText },
+            new() { SelectName = ByMonth.Select.Name, Name = "CurrencyCode", ConditionOp = "StartsWith", Value = "INVALID" },
+        }))
+        {
+            Assert.Single(tbl.Rows.Cast<DataRow>());
+        }
+
+        IReadOnlyList<DataTable> Tables = new AppDashboard().Load();
+        try
+        {
+            Assert.Equal(new[] { "InvoiceTotals", "StockValue", "FinanceBalances", "TopCustomers", "TopSuppliers", "StockSnapshot", "Metrics" },
+                Tables.Select(Table => Table.TableName));
+            Assert.Single(Tables[Sales ? 3 : 4].Rows.Cast<DataRow>());
+            Assert.NotEmpty(Tables[5].Rows);
+            Assert.Equal(6, Tables[6].Rows.Cast<DataRow>().Select(Row => Row.Field<string>("Metric")).Distinct().Count());
+            Assert.Equal(Total, Convert.ToDecimal(Assert.Single(Tables[0].Rows.Cast<DataRow>())["TotalAmount"]));
+            foreach (DataTable tbl in Tables)
+            {
+                Assert.NotEmpty(new JsonDataTable(tbl).Columns);
+            }
+        }
+        finally
+        {
+            foreach (DataTable tbl in Tables)
+            {
+                tbl.Dispose();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Rejects restricted views before constructing them and honors the role hierarchy.
+    /// </summary>
+    [Fact]
+    public void ChecksSelectViewSecurityAtCreation()
+    {
+        SelectViewDef View = new()
+        {
+            Name = "Restricted",
+            SecurityLevel = UserLevel.Admin,
+            Select = new SelectDef { Name = "Restricted", SqlText = "select 1" },
+        };
+        Assert.Throws<UnauthorizedAccessException>(() => View.Create());
+        Assert.Throws<UnauthorizedAccessException>(() => View.Create(new UserContext(new AppUser { UserLevel = UserLevel.User })));
+
+        UserContext Admin = new(new AppUser { UserLevel = UserLevel.Admin });
+        UserContext God = new(new AppUser { UserLevel = UserLevel.God });
+        Assert.Same(View, View.Create(Admin).Definition);
+        Assert.Same(View, View.Create(God).Definition);
+    }
+
+    /// <summary>
+    /// Saves the startup preference for the active user through Application Settings.
+    /// </summary>
+    [Fact]
+    public void SavesDashboardStartupPreference()
+    {
+        UserContext Context = new(CreateFirstUser());
+        ConfigDialogPacket Before = Json.Deserialize<ConfigDialogPacket>(AppSettings.LoadJson(Context));
+        ConfigDialogEntry Entry = Assert.Single(Before.Scopes[ConfigScope.User],
+            Item => Item.Definition.Name == AppSettings.OpenDashboardOnStartup);
+        Assert.Equal("false", Entry.Value);
+
+        ConfigDialogChanges Changes = new(ConfigScope.User,
+            new Dictionary<string, string> { [AppSettings.OpenDashboardOnStartup] = "true" });
+        AppSettings.SaveJson(Json.Serialize(Changes), Context);
+        Assert.Equal("true", Config.GetValue(AppSettings.OpenDashboardOnStartup, Context));
+    }
+
     // ● constructors
     /// <summary>
     /// Registers the application descriptors once for this test class.
@@ -257,6 +385,7 @@ select TotalDebit, TotalCredit from JournalEntry where DocumentCode = :Code", ne
     {
         TypeStore.RegisterLoadedAssemblies();
         Registry.RegisterDescriptors();
+        AppSettings.RegisterDesktopPreferences();
     }
     /// <summary>
     /// Creates a private connection and applies the shared system schema.

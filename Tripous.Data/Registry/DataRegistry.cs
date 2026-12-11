@@ -22,7 +22,6 @@ static public class DataRegistry
     /// Creates a module for the user context supplied by the host.
     /// </summary>
     static public DataModule CreateModule(string Name, UserContext Context) => Modules.Get(Name).Create(Context);
-
     /// <summary>
     /// Registers a module with an item table of the same name and a default list SELECT.
     /// The caller can complete the table definition before creating the module.
@@ -45,7 +44,6 @@ static public class DataRegistry
         Modules.Add(Definition);
         return Definition;
     }
-
     /// <summary>
     /// Registers a module or updates its supplied settings.
     /// Updates the first list SELECT in place and preserves its filters and other descriptors.
@@ -82,37 +80,31 @@ static public class DataRegistry
     /// </summary>
     static public ModuleDef AddLookupListModule(string TableName, string Name = null, string TitleKey = null, DataFieldType? KeyType = null)
         => RegisterLookupListModule(TableName, Name, TitleKey, WithCode: false, WithIsActive: false, Update: false, KeyType: KeyType);
-
     /// <summary>
     /// Registers an Id, Code and Name lookup module with a single list SELECT.
     /// </summary>
     static public ModuleDef AddLookupListModuleWithCode(string TableName, string Name = null, string TitleKey = null, DataFieldType? KeyType = null)
         => RegisterLookupListModule(TableName, Name, TitleKey, WithCode: true, WithIsActive: false, Update: false, KeyType: KeyType);
-
     /// <summary>
     /// Registers an Id, Code, Name and IsActive lookup module with a single list SELECT.
     /// </summary>
     static public ModuleDef AddLookupListModuleWithCodeAndIsActive(string TableName, string Name = null, string TitleKey = null, DataFieldType? KeyType = null)
         => RegisterLookupListModule(TableName, Name, TitleKey, WithCode: true, WithIsActive: true, Update: false, KeyType: KeyType);
-
     /// <summary>
     /// Registers or updates an Id and Name lookup module and preserves its custom descriptors.
     /// </summary>
     static public ModuleDef AddOrUpdateLookupListModule(string TableName, string Name = null, string TitleKey = null, DataFieldType? KeyType = null)
         => RegisterLookupListModule(TableName, Name, TitleKey, WithCode: false, WithIsActive: false, Update: true, KeyType: KeyType);
-
     /// <summary>
     /// Registers or updates a lookup module with Code and Name fields.
     /// </summary>
     static public ModuleDef AddOrUpdateLookupListModuleWithCode(string TableName, string Name = null, string TitleKey = null, DataFieldType? KeyType = null)
         => RegisterLookupListModule(TableName, Name, TitleKey, WithCode: true, WithIsActive: false, Update: true, KeyType: KeyType);
-
     /// <summary>
     /// Registers or updates a lookup module with Code, Name and IsActive fields.
     /// </summary>
     static public ModuleDef AddOrUpdateLookupListModuleWithCodeAndIsActive(string TableName, string Name = null, string TitleKey = null, DataFieldType? KeyType = null)
         => RegisterLookupListModule(TableName, Name, TitleKey, WithCode: true, WithIsActive: true, Update: true, KeyType: KeyType);
-
     /// <summary>
     /// Builds the module fields from the same descriptor used to generate the lookup schema.
     /// </summary>
@@ -177,7 +169,6 @@ static public class DataRegistry
         CodeProviders.Add(Definition);
         return Definition;
     }
-
     /// <summary>
     /// Gets the registered code provider definition or adds one with the supplied name.
     /// </summary>
@@ -225,6 +216,81 @@ static public class DataRegistry
         return Locators.Find(Name) ?? AddLocator(Name);
     }
 
+    // ● select views
+    /// <summary>
+    /// Creates a view from its registered name without a user context.
+    /// </summary>
+    static public SelectView CreateSelectView(string Name)
+    {
+        return SelectViews.Get(Name).Create();
+    }
+    /// <summary>
+    /// Creates a view from its registered name for the supplied session or request.
+    /// </summary>
+    static public SelectView CreateSelectView(string Name, UserContext Context)
+    {
+        return SelectViews.Get(Name).Create(Context);
+    }
+    /// <summary>
+    /// Registers a standalone SELECT view whose filters can be configured by the caller.
+    /// </summary>
+    static public SelectViewDef AddSelectView(string Name, string SqlText, string TitleKey = null,
+        string ClassName = null, string ConnectionName = null, UserLevel SecurityLevel = UserLevel.None)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(Name);
+        ArgumentException.ThrowIfNullOrWhiteSpace(SqlText);
+        SelectViewDef Definition = new()
+        {
+            Name = Name,
+            TitleKey = TitleKey,
+            ClassName = ClassName,
+            ConnectionName = ConnectionName,
+            SecurityLevel = SecurityLevel,
+            Select = new SelectDef { Name = Name, SqlText = SqlText },
+        };
+        SelectViews.Add(Definition);
+        return Definition;
+    }
+    /// <summary>
+    /// Registers a view or updates its supplied settings while preserving the SELECT filters.
+    /// </summary>
+    static public SelectViewDef AddOrUpdateSelectView(string Name, string SqlText = null, string TitleKey = null,
+        string ClassName = null, string ConnectionName = null, UserLevel? SecurityLevel = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(Name);
+        SelectViewDef Definition = SelectViews.Find(Name);
+        if (Definition == null)
+        {
+            return AddSelectView(Name, SqlText, TitleKey, ClassName, ConnectionName, SecurityLevel ?? UserLevel.None);
+        }
+
+        if (SqlText != null)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(SqlText);
+            Definition.Select ??= new SelectDef { Name = Definition.Name };
+            Definition.Select.SqlText = SqlText;
+        }
+        if (TitleKey != null)
+        {
+            Definition.TitleKey = TitleKey;
+        }
+        if (ClassName != null)
+        {
+            Definition.ClassName = ClassName;
+        }
+        if (ConnectionName != null)
+        {
+            Definition.ConnectionName = ConnectionName;
+        }
+
+        if (SecurityLevel.HasValue)
+        {
+            Definition.SecurityLevel = SecurityLevel.Value;
+        }
+
+        return Definition;
+    }
+
     // ● configuration
     /// <summary>
     /// Registers a configuration property definition with its application defaults.
@@ -237,6 +303,10 @@ static public class DataRegistry
     }
 
     // ● properties
+    /// <summary>
+    /// Gets the registered standalone query views.
+    /// </summary>
+    static public DefList<SelectViewDef> SelectViews { get; } = new();
     /// <summary>
     /// Gets the registered configuration property definitions.
     /// </summary>

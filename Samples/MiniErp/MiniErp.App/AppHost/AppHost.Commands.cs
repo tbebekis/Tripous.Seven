@@ -99,6 +99,26 @@ static public partial class AppHost
         });
         fCommands.Register(Definitions.Get("Logout"), () => MainWindow.Close());
 
+        TypeStore.Register(typeof(MiniErp.Desktop.SelectViewForm));
+        TypeStore.Register(typeof(MiniErp.Desktop.AppDashboardForm));
+        Func<Task<IReadOnlyList<DataTable>>> LoadDashboard = () => Task.Run(() => new AppDashboard().Load());
+        CommandDef Dashboard = fCommands.Register("Dashboard", "Dashboard", "book_open.png",
+            CommandPlace.TreeView, Context => ShowQueryTab("Dashboard", "Dashboard", typeof(MiniErp.Desktop.AppDashboardForm), LoadDashboard, Context));
+        Dashboard.Group = "General";
+        Definitions.Add(Dashboard);
+        foreach (SelectViewDef View in DataRegistry.SelectViews)
+        {
+            CommandDef Definition = fCommands.Register(View.Name, View.TitleKey, "book_open.png",
+                CommandPlace.TreeView, Context =>
+                {
+                    Func<JsonSelectFilters, Task<DataTable>> Load = Values =>
+                        Task.Run(() => DataRegistry.CreateSelectView(View.Name, Context).ExecuteFiltered(Values));
+                    return ShowQueryTab(View.Name, View.Title, typeof(MiniErp.Desktop.SelectViewForm), (View, Load), Context);
+                }, SecurityLevel: View.SecurityLevel);
+            Definition.Group = "Views";
+            Definitions.Add(Definition);
+        }
+
         foreach (FormDef Form in fSessionRegistry.Forms)
         {
             CommandDef Definition = fCommands.RegisterDataFormCommand(Form, Form.TitleKey, "book_open.png", CommandPlace.TreeView, ShowForm);
@@ -121,6 +141,17 @@ static public partial class AppHost
                 Group.OrderBy(Definition => Definition.Name == "Logout" ? 0 : 1).ToArray()))
             .ToArray();
         ToolBarCommands = Available.Where(Definition => Definition.PlaceIn.HasFlag(CommandPlace.ToolBar)).ToArray();
+    }
+    /// <summary>
+    /// Opens a standalone query or dashboard tab.
+    /// </summary>
+    static Task ShowQueryTab(string Name, string Title, Type FormType, object Tag, UserContext Context)
+    {
+        FormContext Form = FormContext.Create(Name, FormType.FullName, FormDisplayMode.TabItem, MainWindow, Tag);
+        Form.Title = Title;
+        Form.UserContext = Context;
+        ContentHandler.ShowAppForm(Form);
+        return Task.CompletedTask;
     }
     /// <summary>
     /// Checks whether the current session can execute a registered command.

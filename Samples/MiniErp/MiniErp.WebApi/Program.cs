@@ -42,6 +42,7 @@ static internal class Program
     static void ConfigureServices(WebApplicationBuilder Builder, DbConnectionInfo Connection)
     {
         RemOp.Initialize();
+        ReadModelOperation.Register();
         RemoteOperations.Register(typeof(DocumentCalculateOperation));
         RemoteOperations.Register(typeof(DocumentPostOperation));
         RemoteOperations.Register(typeof(DocumentTransformOperation));

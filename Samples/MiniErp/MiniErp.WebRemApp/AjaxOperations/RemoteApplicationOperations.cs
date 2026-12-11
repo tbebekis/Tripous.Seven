@@ -81,10 +81,19 @@ public sealed class RemoteApplicationOperations : AjaxOperation
         }
         else if (Operation == "SETTINGS.SAVE" && Request["Changes"] is JsonElement Changes
             && Changes.TryGetProperty("Scope", out JsonElement Scope) && Scope.GetString() == "User"
-            && Changes.TryGetProperty("Values", out JsonElement Values) && Values.TryGetProperty("Ui.Theme", out JsonElement Theme)
-            && RemoteWorkspaceOperations.Themes.Contains(Theme.GetString()))
+            && Changes.TryGetProperty("Values", out JsonElement Values))
         {
-            Session.Theme = Theme.GetString();
+            if (Values.TryGetProperty("Ui.Theme", out JsonElement Theme)
+                && RemoteWorkspaceOperations.Themes.Contains(Theme.GetString()))
+            {
+                Session.Theme = Theme.GetString();
+            }
+
+            if (Values.TryGetProperty("Ui.OpenDashboardOnStartup", out JsonElement Dashboard)
+                && bool.TryParse(Dashboard.GetString(), out bool OpenDashboard))
+            {
+                Session.OpenDashboard = OpenDashboard;
+            }
         }
 
         return Result;

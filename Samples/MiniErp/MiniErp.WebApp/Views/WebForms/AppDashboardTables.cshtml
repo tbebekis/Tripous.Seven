@@ -1,0 +1,46 @@
+@model Tripous.Data.JsonDataTable[]
+@{
+    Tripous.Data.JsonDataTable Metrics = Model.Single(Table => Table.Name == "Metrics");
+    int MetricIndex = Metrics.Columns.FindIndex(Column => Column.Name == "Metric");
+    int AmountIndex = Metrics.Columns.FindIndex(Column => Column.Name == "Amount");
+    int CurrencyIndex = Metrics.Columns.FindIndex(Column => Column.Name == "Currency");
+    var Panels = new[]
+    {
+        (Name: "TopCustomers", Title: "Top Customers"),
+        (Name: "TopSuppliers", Title: "Top Suppliers"),
+        (Name: "StockSnapshot", Title: "Stock Snapshot"),
+        (Name: "InvoiceTotals", Title: "Posted Invoice Totals by Currency"),
+        (Name: "StockValue", Title: "Stock Value by Warehouse"),
+        (Name: "FinanceBalances", Title: "Finance Balances by Currency"),
+    };
+}
+<div class="dashboard-metrics">
+    @foreach (var Metric in Metrics.Rows.GroupBy(Row => Convert.ToString(Row.Data[MetricIndex])))
+    {
+        <section>
+            <h2>@Metric.Key</h2>
+            @foreach (var Row in Metric)
+            {
+                string Value = Convert.ToString(Row.Data[AmountIndex], System.Globalization.CultureInfo.InvariantCulture);
+                decimal Amount = decimal.Parse(Value, System.Globalization.CultureInfo.InvariantCulture);
+                <p>@Amount.ToString("N2") @Row.Data[CurrencyIndex]</p>
+            }
+        </section>
+    }
+</div>
+<div class="dashboard-panels">
+    <nav class="dashboard-navigation" aria-label="Dashboard tables">
+        @foreach (var Panel in Panels)
+        {
+            <button type="button" data-dashboard-target="@Panel.Name"
+                    aria-pressed="@(Panel.Name == "StockSnapshot" ? "true" : "false")">@Panel.Title</button>
+        }
+    </nav>
+    @foreach (var Panel in Panels)
+    {
+        Tripous.Data.JsonDataTable Table = Model.Single(Item => Item.Name == Panel.Name);
+        <section data-dashboard-panel="@Panel.Name" aria-label="@Panel.Title" hidden="@(Panel.Name != "StockSnapshot")">
+            <partial name="~/Views/WebForms/ReadModelTables.cshtml" model="@(new[] { Table })" />
+        </section>
+    }
+</div>

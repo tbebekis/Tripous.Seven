@@ -4,7 +4,7 @@
     ViewData["Title"] = "Mini ERP Remote";
 }
 
-<main id="Workspace" class="app-workspace" data-operations-url="@Url.Action("Execute", "Ajax")" data-can-show-data-fact-box="@((Model.IsAdmin || Model.IsGod) ? "true" : "false")" data-log-sql="@((bool)ViewData["LogSql"] ? "true" : "false")" data-icons-url="@Url.Content("~/images/toolbar/")">
+<main id="Workspace" class="app-workspace" data-open-dashboard="@(ViewData["OpenDashboard"] is true ? "true" : "false")" data-operations-url="@Url.Action("Execute", "Ajax")" data-can-show-data-fact-box="@((Model.IsAdmin || Model.IsGod) ? "true" : "false")" data-log-sql="@((bool)ViewData["LogSql"] ? "true" : "false")" data-icons-url="@Url.Content("~/images/toolbar/")">
     <header class="app-workspace-header">
         <strong>Mini ERP Remote</strong>
     </header>

@@ -79,6 +79,10 @@ app.InitializeWorkspace = async function () {
         app.BuildWorkspaceCommands(TreeCommands, ExecuteCommand, IconsUrl);
         Status.Message = "Ready.";
         tp.LogBox.AppendLine("Ready.");
+        const Dashboard = TreeCommands.find(Command => Command.Name === "Dashboard");
+        if (Dashboard && Workspace.dataset.openDashboard === "true") {
+            await ExecuteCommand(Dashboard);
+        }
     } catch (Error) {
         Status.Message = "Could not load commands.";
         console.error(Error);
