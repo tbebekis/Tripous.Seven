@@ -33,7 +33,7 @@ public class DbIni
         if (!fStore.TableExists(fTableName))
         {
             string Sql = $"CREATE TABLE {fTableName} ({fEntryField} @VARCHAR(512) @NOT_NULL PRIMARY KEY, {fValueField} @VARCHAR(2048), {fBlobField} @BLOB)";
-            fStore.ExecSql(Sql);
+            fStore.CreateTable(Sql);
         }
     }
 

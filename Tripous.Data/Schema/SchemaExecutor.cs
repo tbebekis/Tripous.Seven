@@ -71,7 +71,7 @@ static internal class SchemaExecutor
                     {
                         Operation = $"Create table {Table.Name}";
                         SqlText = Table.SqlText;
-                        Store.ExecSql(Context.Transaction, Table.SqlText);
+                        Store.CreateTable(Context.Transaction, Table.SqlText);
                     }
                 }
                 foreach (SchemaItem View in Version.Views)
@@ -82,7 +82,7 @@ static internal class SchemaExecutor
                     {
                         Operation = $"Create view {View.Name}";
                         SqlText = View.SqlText;
-                        Store.ExecSql(Context.Transaction, View.SqlText);
+                        Store.ExecSql(Context.Transaction, Store.Provider.ReplaceDataTypePlaceholders(View.SqlText));
                     }
                 }
                 foreach (string Statement in Version.Statements)

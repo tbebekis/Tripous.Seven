@@ -225,7 +225,7 @@ order by Id";
         try
         {
             var Store = new SqlStore(new DbConnectionInfo { ConnectionString = $"Data Source={PathName};Pooling=False" });
-            Store.ExecSql("CREATE TABLE Items (Id @NVARCHAR(40) @NOT_NULL PRIMARY KEY, Active @BOOL @NOT_NULL, Notes @NBLOB_TEXT @NULL)");
+            Store.CreateTable("CREATE TABLE Items (Id @NVARCHAR(40) @NOT_NULL PRIMARY KEY, Active @BOOL @NOT_NULL, Notes @NBLOB_TEXT @NULL)");
             Store.ExecSql("INSERT INTO Items (Id, Active, Notes) VALUES (:Id, :Active, :Notes)", new SqlParams().Add("Id", "A").Add("Active", true).Add("Notes", null));
             Assert.Equal("A", Store.Select("SELECT Id FROM Items").Rows[0]["Id"]);
         }

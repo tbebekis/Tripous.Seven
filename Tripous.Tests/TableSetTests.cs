@@ -70,8 +70,8 @@ public class TableSetTests
             AddressSchema.AddInt64("Id").IsPrimaryKey = true;
             AddressSchema.AddInt64("CustomerId", Required: true).SetForeignKey("Customer.Id");
             AddressSchema.AddString("City", Required: true);
-            Store.ExecSql(CustomerSchema.GetDefText());
-            Store.ExecSql(AddressSchema.GetDefText());
+            Store.CreateTable(CustomerSchema.GetDefText());
+            Store.CreateTable(AddressSchema.GetDefText());
             Store.ExecSql("INSERT INTO Customer (Id, Name) VALUES (2147483647, 'Existing')");
             Store.ExecSql("INSERT INTO Address (Id, CustomerId, City) VALUES (2147483647, 2147483647, 'Existing')");
 

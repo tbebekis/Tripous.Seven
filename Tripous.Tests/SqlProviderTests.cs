@@ -219,9 +219,9 @@ public class SqlProviderTests
         Assert.Equal("Catalog", Connection.Database);
         Assert.Same(SqlProviders.PostgreSql, Provider);
 
-        const string Sql = @"select array[:Value]::int[], $tag$:ignored @BLOB$tag$, E'it\'s :ignored', 1 /* /* nested */ :ignored */, cast(null as @BLOB)";
+        const string Sql = @"select array[:Value]::int[], $tag$:ignored @BLOB$tag$, E'it\'s :ignored', 1 /* /* nested */ :ignored */, cast(null as bytea)";
         using DbCommand Command = Provider.CreateCommand(Connection, Sql, new SqlParams().Add("Value", 7));
-        Assert.Equal(Sql.Replace(":Value", "@Value").Replace("as @BLOB", "as bytea"), Command.CommandText);
+        Assert.Equal(Sql.Replace(":Value", "@Value"), Command.CommandText);
         Assert.Equal(7, Assert.IsAssignableFrom<DbParameter>(Assert.Single(Command.Parameters)).Value);
     }
     /// <summary>
@@ -525,15 +525,16 @@ public class SqlProviderTests
         Assert.Contains("-- @DATE\n/* @BOOL @DECIMAL_(9, 2) */ decimal(10, 2), :Value", Result);
     }
     /// <summary>
-    /// Token replacement keeps protected text intact during command preparation.
+    /// Preparing a command binds parameters without expanding portable DDL tokens.
     /// </summary>
     [Fact]
-    public void PreparesParametersAfterReplacingTypes()
+    public void PreparesParametersWithoutReplacingTypes()
     {
         using (var Command = new SqliteCommand())
         {
-            SqlProviders.Sqlite.PrepareCommand(Command, "SELECT '@DATE', :Value -- @BOOL\n", new SqlParams().Add("Value", 5));
-            Assert.Equal("SELECT '@DATE', :Value -- @BOOL\n", Command.CommandText);
+            const string Sql = "SELECT CAST(:Value AS @INT64), '@DATE' -- @BOOL\n";
+            SqlProviders.Sqlite.PrepareCommand(Command, Sql, new SqlParams().Add("Value", 5));
+            Assert.Equal(Sql, Command.CommandText);
             Assert.Single(Command.Parameters);
         }
     }

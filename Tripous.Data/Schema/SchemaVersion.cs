@@ -12,6 +12,11 @@ namespace Tripous.Data;
 /// Describes one schema version, including structural statements to run after tables
 /// are created, such as foreign keys and self-references.
 /// </summary>
+/// <remarks>
+/// Table and view definitions can use portable DDL tokens. The statement lists
+/// require SQL ready for the selected provider. Expand any portable DDL in
+/// those lists explicitly when registering the version.
+/// </remarks>
 public class SchemaVersion
 {
     // ● internal

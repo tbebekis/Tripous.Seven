@@ -537,6 +537,22 @@ public partial class SqlStore
         return long.TryParse(Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out long Result) ? Result : Default;
     }
 
+    // ● table creation
+    /// <summary>
+    /// Expands portable CREATE TABLE tokens and executes the DDL in its own transaction.
+    /// </summary>
+    public void CreateTable(string SqlText)
+    {
+        ExecSql(fProvider.ReplaceDataTypePlaceholders(SqlText));
+    }
+    /// <summary>
+    /// Expands portable CREATE TABLE tokens and executes the DDL in the caller's transaction.
+    /// </summary>
+    public void CreateTable(DbTransaction Transaction, string SqlText)
+    {
+        ExecSql(Transaction, fProvider.ReplaceDataTypePlaceholders(SqlText));
+    }
+
     // ● SQL execution
     /// <summary>
     /// Executes a SQL statement and returns the affected row count.

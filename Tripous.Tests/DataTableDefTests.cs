@@ -104,7 +104,7 @@ public class DataTableDefTests
             Table.AddInt64("Amount", Required: true);
             Assert.Contains("Id @INT64", Table.GetDefText());
             SqlStore Store = new(new DbConnectionInfo { ConnectionString = $"Data Source={FilePath};Pooling=False" });
-            Store.ExecSql(Table.GetDefText());
+            Store.CreateTable(Table.GetDefText());
             long Large = (long)int.MaxValue + 1;
             Store.ExecSql("INSERT INTO Numbers (Id, Amount) VALUES (:Id, :Amount)", new SqlParams().Add("Id", Large).Add("Amount", Large));
             Store.ExecSql("INSERT INTO Numbers (Amount) VALUES (:Amount)", new SqlParams().Add("Amount", Large));
@@ -134,7 +134,7 @@ public class DataTableDefTests
             Table.Fields.Add(new DataFieldDef { Name = "Active", DataType = DataFieldType.Boolean, Required = true, DefaultExpression = "1" });
             Table.UniqueConstraints.Add(new UniqueConstraintDef { Name = "UQ_Customer_Code", FieldNames = "Code" });
             SqlStore Store = new(new DbConnectionInfo { ConnectionString = $"Data Source={FilePath};Pooling=False" });
-            Store.ExecSql(Table.GetDefText());
+            Store.CreateTable(Table.GetDefText());
             Store.ExecSql("INSERT INTO Customer (Id, Code) VALUES (:Id, :Code)", new SqlParams().Add("Id", "1").Add("Code", "A"));
             Assert.Equal(1L, Store.Select("SELECT Active FROM Customer").Rows[0][0]);
             Assert.Throws<SqliteException>(() => Store.ExecSql("INSERT INTO Customer (Id, Code) VALUES (:Id, :Code)", new SqlParams().Add("Id", "2").Add("Code", "A")));

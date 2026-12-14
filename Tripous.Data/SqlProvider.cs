@@ -522,7 +522,6 @@ public abstract class SqlProvider
         foreach (SqlParam Param in Params.Items)
             Map.Add(Param.Name, Param);
 
-        SqlText = ReplaceDataTypePlaceholders(SqlText);
         var Refs = SqlParamScanner.Scan(SqlText, GlobalPrefix, ServerType);
         var Added = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var Text = new StringBuilder();

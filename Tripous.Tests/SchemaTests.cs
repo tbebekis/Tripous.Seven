@@ -423,7 +423,7 @@ VALUES ('2', 'M', 'Monthly', '{YYYY}-{MM}-{XXXX}', 4)");
             Schema Schema = new() { Domain = "Application", ConnectionName = Name };
             SchemaVersion Version = Schema.FindOrAdd(1);
             Version.Tables.Add(new SchemaItem { Name = "Customer", SqlText = "CREATE TABLE Customer (Id integer PRIMARY KEY)" });
-            Version.Views.Add(new SchemaItem { Name = "CustomerView", SqlText = "CREATE VIEW CustomerView AS SELECT Id FROM Customer" });
+            Version.Views.Add(new SchemaItem { Name = "CustomerView", SqlText = "CREATE VIEW CustomerView AS SELECT CAST(Id AS @INT64) AS Id FROM Customer" });
             Version.Statements.Add("INSERT INTO Customer VALUES (1)");
             Version.Statements.Add("INSERT INTO Customer SELECT Id + 1 FROM CustomerView");
             Version.StatementsAfter.Add("INSERT INTO Customer VALUES (3)");

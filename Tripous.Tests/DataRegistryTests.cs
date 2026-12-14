@@ -168,7 +168,7 @@ public class DataRegistryTests
                 Assert.Same(Definition, DataRegistry.AddOrUpdateLookupListModule("Country", Name));
             }
 
-            Store.ExecSql(Assert.Single(Version.Tables).SqlText);
+            Store.CreateTable(Assert.Single(Version.Tables).SqlText);
             Definition.ConnectionName = ConnectionName;
             Assert.Equal(KeyType, Definition.Table.Fields.Get("Id").DataType);
             Assert.True(Definition.IsSingleSelect);
