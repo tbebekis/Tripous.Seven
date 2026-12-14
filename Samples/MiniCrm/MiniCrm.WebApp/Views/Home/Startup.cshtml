@@ -24,7 +24,7 @@
     <p id="StartupStatus" role="status">@Status</p>
     <progress id="StartupProgress" aria-label="Startup progress" hidden></progress>
 
-    @if (Step == StartupStep.RequiresConnectionSetup && Model.Info.CanSetUpDatabase)
+    @if (Step == StartupStep.RequiresConnectionSetup && Model.Info.CanSetUpDatabase && Model.Info.DefaultDatabasePath != null)
     {
         <button id="OpenStartupDialog" type="button" hidden>Database Connection</button>
         <div hidden>
@@ -32,64 +32,74 @@
                   data-title="Database Connection" data-width="500" data-height="700" data-preparing="true"
                   data-preview-url="@Url.Action("PreviewDatabaseConnection")"
                   data-test-url="@Url.Action("TestDatabaseConnection")">
-                @if (Model.Info.DefaultDatabasePath != null)
-                {
+                @{
                     string Providers = JsonSerializer.Serialize(DbConAdapters.GetAll().ToDictionary(
                         Adapter => Adapter.ServerType.ToString(),
                         Adapter => Adapter.PropDefs.ToDictionary(Definition => Definition.PropType.ToString())));
-                    <div class="startup-tabs" aria-label="Connection details">
-                        <button id="ConnectionPropertiesTab" type="button" aria-pressed="true">Properties</button>
-                        <button id="ConnectionStringTab" type="button" aria-pressed="false">Connection String</button>
-                    </div>
-                    <div id="ConnectionProperties" class="startup-fields">
-                        <label for="ConnectionName">Name</label>
-                        <input id="ConnectionName" value="@DbConfig.DefaultConnectionName" readonly />
-                        <label for="ServerType">Provider</label>
-                        <select id="ServerType" name="ServerType" data-providers="@Providers">
-                            @foreach (DbServerType Provider in Enum.GetValues<DbServerType>())
-                            {
-                                <option value="@Provider">@Provider</option>
-                            }
-                        </select>
-                        @foreach (DbConPropType Property in new[] { DbConPropType.Server, DbConPropType.Port,
-                            DbConPropType.Database, DbConPropType.UserId, DbConPropType.Password,
-                            DbConPropType.SslMode, DbConPropType.Charset })
+                }
+                <div class="startup-tabs" aria-label="Connection details">
+                    <button id="ConnectionPropertiesTab" type="button" aria-pressed="true">Properties</button>
+                    <button id="ConnectionStringTab" type="button" aria-pressed="false">Connection String</button>
+                </div>
+                <div id="ConnectionProperties" class="startup-fields">
+                    <label for="ConnectionName">Name</label>
+                    <input id="ConnectionName" value="@DbConfig.DefaultConnectionName" readonly />
+                    <label for="ServerType">Provider</label>
+                    <select id="ServerType" name="ServerType" data-providers="@Providers">
+                        @foreach (DbServerType Provider in Enum.GetValues<DbServerType>())
                         {
-                            <label for="@Property" data-property-label="@Property">@Property</label>
-                            @if (Property == DbConPropType.SslMode)
-                            {
-                                <select id="@Property" name="Properties[@Property]" data-property="@Property"></select>
-                            }
-                            else
-                            {
-                                <input id="@Property" name="Properties[@Property]" data-property="@Property"
-                                       type="@(Property == DbConPropType.Password ? "password" : "text")"
-                                       value="@(Property == DbConPropType.Database ? Model.Info.DefaultDatabasePath : null)"
-                                       autocomplete="off" />
-                            }
+                            <option value="@Provider">@Provider</option>
                         }
-                        <label for="CommandTimeoutSeconds">Cmd Timeout (secs)</label>
-                        <input id="CommandTimeoutSeconds" name="CommandTimeoutSeconds" type="number" min="0"
-                               value="@Db.Settings.DefaultCommandTimeoutSeconds" required />
-                        <label class="startup-checkbox">
-                            <input name="Properties[IntegratedSecurity]" data-property="IntegratedSecurity" type="checkbox" value="True" />
-                            Integrated Security
-                        </label>
-                        <label class="startup-checkbox">
-                            <input name="Properties[TrustServerCertificate]" data-property="TrustServerCertificate" type="checkbox" value="True" />
-                            Trust Server Certificate
-                        </label>
-                    </div>
-                    <textarea id="ConnectionStringPreview" aria-label="Connection String" readonly hidden></textarea>
-                }
-                else
-                {
-                    <p>The host already has a database connection. Select OK to prepare that database.</p>
-                }
+                    </select>
+                    @foreach (DbConPropType Property in new[] { DbConPropType.Server, DbConPropType.Port,
+                        DbConPropType.Database, DbConPropType.UserId, DbConPropType.Password,
+                        DbConPropType.SslMode, DbConPropType.Charset })
+                    {
+                        <label for="@Property" data-property-label="@Property">@Property</label>
+                        @if (Property == DbConPropType.SslMode)
+                        {
+                            <select id="@Property" name="Properties[@Property]" data-property="@Property"></select>
+                        }
+                        else
+                        {
+                            <input id="@Property" name="Properties[@Property]" data-property="@Property"
+                                   type="@(Property == DbConPropType.Password ? "password" : "text")"
+                                   value="@(Property == DbConPropType.Database ? Model.Info.DefaultDatabasePath : null)"
+                                   autocomplete="off" />
+                        }
+                    }
+                    <label for="CommandTimeoutSeconds">Cmd Timeout (secs)</label>
+                    <input id="CommandTimeoutSeconds" name="CommandTimeoutSeconds" type="number" min="0"
+                           value="@Db.Settings.DefaultCommandTimeoutSeconds" required />
+                    <label class="startup-checkbox">
+                        <input name="Properties[IntegratedSecurity]" data-property="IntegratedSecurity" type="checkbox" value="True" />
+                        Integrated Security
+                    </label>
+                    <label class="startup-checkbox">
+                        <input name="Properties[TrustServerCertificate]" data-property="TrustServerCertificate" type="checkbox" value="True" />
+                        Trust Server Certificate
+                    </label>
+                </div>
+                <textarea id="ConnectionStringPreview" aria-label="Connection String" readonly hidden></textarea>
                 <p class="startup-message" data-message role="status">@Model.Message</p>
                 <footer class="startup-dialog-actions">
                     <button id="TestDatabaseConnection" type="button">Test Connection</button>
                     <button type="submit">OK</button>
+                    <button type="button" data-cancel>Cancel</button>
+                </footer>
+            </form>
+        </div>
+    }
+    else if (Step == StartupStep.RequiresConnectionSetup && Model.Info.CanSetUpDatabase)
+    {
+        <button id="OpenStartupDialog" type="button" hidden>Prepare Database</button>
+        <div hidden>
+            <form id="StartupDialogForm" class="startup-dialog-form" asp-action="SetUpDatabase" method="post"
+                  data-title="Prepare Database" data-width="420" data-height="210" data-preparing="true">
+                <p>Mini CRM will create the database using the configured connection.</p>
+                <p class="startup-message" data-message role="status">@Model.Message</p>
+                <footer class="startup-dialog-actions">
+                    <button type="submit">Create Database</button>
                     <button type="button" data-cancel>Cancel</button>
                 </footer>
             </form>
