@@ -48,6 +48,13 @@ The two remote clients use [MiniErp.WebApi](Samples/MiniErp/MiniErp.WebApi/ReadM
 
 ![MiniErp running as an Avalonia desktop application](MiniErpDesktop.jpg)
 
+## Live Demos
+
+- [MiniCrm](https://crm.tripous.dev/) for customers, contacts and activities.
+- [MiniErp](https://erp.tripous.dev/) for sales, purchasing, inventory and accounting workflows.
+
+The demos share data across visitors and reset daily. Please use fictional information only.
+
 ## How Tripous applications are built
 
 A Tripous module describes what users see in the list and what they edit in a single item. A customer item, for example, can contain its customer record and several contacts. The list can use a separate query and filters. The item descriptor defines the key, fields and relationships that the runtime uses to load and save that customer and its contacts.
