@@ -60,7 +60,7 @@ static internal class SchemaExecutor
                     {
                         Operation = "Statement before";
                         SqlText = Statement;
-                        Store.ExecSql(Context.Transaction, Statement);
+                        Store.ExecSql(Context.Transaction, Store.Provider.ReplaceDataTypePlaceholders(Statement));
                     }
                 }
                 foreach (SchemaItem Table in Version.Tables)
@@ -91,7 +91,7 @@ static internal class SchemaExecutor
                     {
                         Operation = "Statement before first commit";
                         SqlText = Statement;
-                        Store.ExecSql(Context.Transaction, Statement);
+                        Store.ExecSql(Context.Transaction, Store.Provider.ReplaceDataTypePlaceholders(Statement));
                     }
                 }
                 Operation = "Commit transaction";
@@ -110,7 +110,7 @@ static internal class SchemaExecutor
                     {
                         Operation = "Statement after";
                         SqlText = Statement;
-                        Store.ExecSql(Context.Transaction, Statement);
+                        Store.ExecSql(Context.Transaction, Store.Provider.ReplaceDataTypePlaceholders(Statement));
                     }
                 }
                 Operation = "Record schema version";

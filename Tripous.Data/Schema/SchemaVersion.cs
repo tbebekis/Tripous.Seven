@@ -13,9 +13,9 @@ namespace Tripous.Data;
 /// are created, such as foreign keys and self-references.
 /// </summary>
 /// <remarks>
-/// Table and view definitions can use portable DDL tokens. The statement lists
-/// require SQL ready for the selected provider. Expand any portable DDL in
-/// those lists explicitly when registering the version.
+/// Table and view definitions and all three statement lists support portable
+/// type placeholders. The provider expands these tokens before execution,
+/// including in DML statements. Quoted strings and comments are preserved.
 /// </remarks>
 public class SchemaVersion
 {

@@ -409,6 +409,40 @@ VALUES ('2', 'M', 'Monthly', '{YYYY}-{MM}-{XXXX}', 4)");
         }
     }
     /// <summary>
+    /// All three statement lists expand portable types and preserve quoted data.
+    /// </summary>
+    [Fact]
+    public void ExpandsTypePlaceholdersInAllStatementLists()
+    {
+        string FilePath = Path.Combine(Path.GetTempPath(), $"tripous-schema-{Guid.NewGuid():N}.db");
+        string Name = $"test-{Guid.NewGuid():N}";
+        DbConnectionInfo Info = new() { Name = Name, ConnectionString = $"Data Source={FilePath};Pooling=False" };
+        try
+        {
+            Db.Connections.Add(Info);
+            Schema Schema = new() { Domain = "Application", ConnectionName = Name };
+            SchemaVersion Version = Schema.FindOrAdd(1);
+            Version.StatementsBefore.Add("CREATE TABLE Customer (Id @INT64 @NOT_NULL PRIMARY KEY)");
+            Version.Statements.Add("ALTER TABLE Customer ADD Remarks @NVARCHAR(200) @NULL");
+            Version.StatementsAfter.Add(@"INSERT INTO Customer (Id, Remarks)
+                VALUES (CAST('42' AS @INT64), '@NVARCHAR(200) @NULL')");
+
+            Schema.Execute();
+
+            SqlStore Store = new(Info);
+            Assert.Equal(1L, Store.Int64Result(@"SELECT COUNT(*) FROM Customer
+                WHERE Id = 42 AND Remarks = '@NVARCHAR(200) @NULL'", -1));
+        }
+        finally
+        {
+            Db.Connections.Remove(Name);
+            if (File.Exists(FilePath))
+            {
+                File.Delete(FilePath);
+            }
+        }
+    }
+    /// <summary>
     /// Statements can use tables and views and roll back with them on SQLite.
     /// </summary>
     [Fact]
