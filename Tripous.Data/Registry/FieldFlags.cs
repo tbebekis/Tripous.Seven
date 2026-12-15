@@ -70,8 +70,4 @@ public enum FieldFlags
     /// Identifies a field that does not exist in the database table.
     /// </summary>
     Extra = 0x1000,
-    /// <summary>
-    /// Allows the field to be offered as a search filter.
-    /// </summary>
-    Searchable = 0x2000,
 }

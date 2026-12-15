@@ -22,7 +22,7 @@ public partial class RegistryVersion1
         TableDef Table = Module.Table;
         Table.Name = "ActivityType";
         Table.AddIntegerId();
-        Table.AddString("Name", 64, Flags: FieldFlags.Required | FieldFlags.Searchable);
+        Table.AddString("Name", 64, Flags: FieldFlags.Required);
         Table.AddInteger("DisplayOrder", Flags: FieldFlags.Required);
     }
     /// <summary>
@@ -55,9 +55,9 @@ public partial class RegistryVersion1
         TableDef Table = Module.Table;
         Table.Name = "Customer";
         Table.AddId();
-        Table.AddString("Code", 40, Flags: FieldFlags.Required | FieldFlags.Searchable | FieldFlags.ReadOnlyEdit | FieldFlags.ReadOnlyUI);
+        Table.AddString("Code", 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyEdit | FieldFlags.ReadOnlyUI);
         Module.CodeProvider = "CUSTOMER";
-        Table.AddString("Name", 128, Flags: FieldFlags.Required | FieldFlags.Searchable);
+        Table.AddString("Name", 128, Flags: FieldFlags.Required);
         Table.AddString("Email", 96);
         Table.AddString("Phone", 40);
         Table.AddString("Website", 128);
@@ -133,7 +133,7 @@ public partial class RegistryVersion1
         CustomerJoin.AddString("Code", 40);
         CustomerJoin.AddString("Name", 128);
         Table.AddString("FirstName", 64, Flags: FieldFlags.Required);
-        Table.AddString("LastName", 64, Flags: FieldFlags.Required | FieldFlags.Searchable);
+        Table.AddString("LastName", 64, Flags: FieldFlags.Required);
         Table.AddString("JobTitle", 96);
         Table.AddString("Email", 96);
         Table.AddString("Phone", 40);
@@ -188,7 +188,7 @@ public partial class RegistryVersion1
         ContactJoin.AddString("LastName", 64);
         Table.AddDateTime("ActivityDate", Flags: FieldFlags.Required).DateTimeDisplayMode = DateTimeDisplayMode.SeparateDateAndTime;
         Table.AddInteger("ActivityTypeId", TitleKey: "Activity Type", Flags: FieldFlags.Required).LookupSource = "ActivityType";
-        Table.AddString("Subject", 128, Flags: FieldFlags.Required | FieldFlags.Searchable);
+        Table.AddString("Subject", 128, Flags: FieldFlags.Required);
         Table.AddString("Description", 4000, Flags: FieldFlags.Memo);
         Table.AddBoolean("IsClosed", Flags: FieldFlags.Required);
         SelectDef SelectDef = Module.SelectList[0];

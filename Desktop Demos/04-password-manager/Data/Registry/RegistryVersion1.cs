@@ -25,7 +25,7 @@ public partial class RegistryVersion1 : RegistryVersion
         TableDef Table = Module.Table;
         Table.Name = "Category";
         Table.AddIntegerId();
-        Table.AddString("Name", 64, Flags: FieldFlags.Required | FieldFlags.Searchable);
+        Table.AddString("Name", 64, Flags: FieldFlags.Required);
         Table.AddInteger("DisplayOrder", Flags: FieldFlags.Required);
         SelectDef SelectDef = Module.SelectList[0];
         SelectDef.AddFilter("Name", FilterDataType: DataFieldType.String, ConditionOp: ConditionOp.Contains);
@@ -55,9 +55,9 @@ public partial class RegistryVersion1 : RegistryVersion
         Table.Name = "Credential";
         Table.AddId();
         Table.AddInteger("CategoryId", TitleKey: "Category", Flags: FieldFlags.Required).LookupSource = "Category";
-        Table.AddString("Title", 128, Flags: FieldFlags.Required | FieldFlags.Searchable);
-        Table.AddString("UserName", 128, Flags: FieldFlags.Searchable);
-        Table.AddString("Url", 512, Flags: FieldFlags.Searchable);
+        Table.AddString("Title", 128, Flags: FieldFlags.Required);
+        Table.AddString("UserName", 128);
+        Table.AddString("Url", 512);
         Table.AddTextBlob("Password", Flags: FieldFlags.Memo).SetMemo();
         Table.AddTextBlob("Notes", Flags: FieldFlags.Memo).SetMemo();
         Table.AddDateTime("CreatedAt", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI | FieldFlags.ReadOnlyEdit);

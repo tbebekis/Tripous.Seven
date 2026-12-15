@@ -28,7 +28,7 @@ public partial class RegistryVersion1 : RegistryVersion
         TableDef Table = Module.Table;
         Table.Name = "TodoStatus";
         Table.AddIntegerId();
-        Table.AddString("Name", 64, Flags: FieldFlags.Required | FieldFlags.Searchable);
+        Table.AddString("Name", 64, Flags: FieldFlags.Required);
         Table.AddInteger("DisplayOrder", Flags: FieldFlags.Required);
     }
     /// <summary>
@@ -72,7 +72,7 @@ public partial class RegistryVersion1 : RegistryVersion
         TableDef Table = Module.Table;
         Table.Name = "TodoTask";
         Table.AddId();
-        Table.AddString("Title", 128, Flags: FieldFlags.Required | FieldFlags.Searchable);
+        Table.AddString("Title", 128, Flags: FieldFlags.Required);
         Table.AddString("Description", 4000, Flags: FieldFlags.Memo);
         Table.AddInteger("TodoStatusId", TitleKey: "Status", Flags: FieldFlags.Required).LookupSource = "TodoStatus";
         Table.AddDate("DueDate");

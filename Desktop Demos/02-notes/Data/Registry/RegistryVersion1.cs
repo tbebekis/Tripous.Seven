@@ -44,9 +44,9 @@ public partial class RegistryVersion1 : RegistryVersion
         Table.AddId();
         // ● AddString(), AddDateTime(), AddBoolean() and the other AddXXXX helpers create FieldDef objects.
         // ● FieldDef flags affect both data behavior and UI behavior. For example Required affects validation,
-        // ● Searchable makes a field a good filter candidate, Memo creates a multiline editor and Boolean creates a checkbox.
+        // ● Memo creates a multiline editor and Boolean creates a checkbox.
         // ● Tripous boolean FieldDef fields are integer-backed 0/1 fields.
-        Table.AddString("Title", 128, Flags: FieldFlags.Required | FieldFlags.Searchable);
+        Table.AddString("Title", 128, Flags: FieldFlags.Required);
         Table.AddString("Body", 4000, Flags: FieldFlags.Memo);
         Table.AddDateTime("CreatedAt", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI | FieldFlags.ReadOnlyEdit);
         Table.AddDateTime("UpdatedAt", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI | FieldFlags.ReadOnlyEdit);

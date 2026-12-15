@@ -194,7 +194,7 @@ For example, declare a required field that becomes read-only after insertion.
 ExternalRef @NVARCHAR(48) @NOT_NULL, -- TitleKey Supplier Reference; Group Purchasing; [Required, ReadOnlyEdit] -- Provided when the record is created
 ```
 
-The generated editor requires a value on insert and displays it read-only when editing an existing record. SQL nullability is declared separately by `@NOT_NULL`. Use the names from Seven's [FieldFlags enum](../../Tripous.Data/Registry/FieldFlags.cs). Frequently used flags include `Hidden`, `ReadOnly`, `ReadOnlyUI`, `ReadOnlyEdit`, `Required` and `Searchable`. The generator also derives `Required` from non-nullable fields and `Boolean` from boolean types.
+The generated editor requires a value on insert and displays it read-only when editing an existing record. SQL nullability is declared separately by `@NOT_NULL`. Use the names from Seven's [FieldFlags enum](../../Tripous.Data/Registry/FieldFlags.cs). Frequently used flags include `Hidden`, `ReadOnly`, `ReadOnlyUI`, `ReadOnlyEdit` and `Required`. The generator also derives `Required` from non-nullable fields and `Boolean` from boolean types.
 
 A lookup backed by a C# enum can use `Enum ReservationStatus`, `Enum MyApp.Domain.ReservationStatus`, or a named lookup such as `Lookup Status EnumName:MyApp.Domain.ReservationStatus`. Reference Assemblies help resolve short enum names, as described in the [user guide](ReadMe.md#reference-sql-files-and-assemblies). The C# project that consumes the output supplies any named enum or class.
 

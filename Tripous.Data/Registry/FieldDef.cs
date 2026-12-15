@@ -461,11 +461,6 @@ public class FieldDef : BaseDef
     [JsonIgnore]
     public bool IsImagePath => (Flags & FieldFlags.ImagePath) != 0;
     /// <summary>
-    /// Gets whether the field is available for searching.
-    /// </summary>
-    [JsonIgnore]
-    public bool IsSearchable => (Flags & FieldFlags.Searchable) != 0;
-    /// <summary>
     /// Gets whether the field is an extra column in the memory table.
     /// </summary>
     [JsonIgnore]
