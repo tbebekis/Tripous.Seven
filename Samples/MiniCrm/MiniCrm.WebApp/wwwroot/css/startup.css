@@ -118,10 +118,6 @@
     min-width: 5rem;
 }
 
-#TestDatabaseConnection {
-    margin-right: auto;
-}
-
 .startup-message {
     color: #374e60;
     overflow-wrap: anywhere;

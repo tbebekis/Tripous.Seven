@@ -23,7 +23,7 @@ app.InitializeStartup = function () {
             }
         });
 
-        if (SetupDatabase) {
+        if (SetupDatabase && StartupForm.dataset.testUrl) {
             InitializeDatabaseDialog();
         }
         OpenStartupDialog();
@@ -38,7 +38,8 @@ app.InitializeStartup = function () {
                 Height: Number(StartupForm.dataset.height),
                 ShowFooter: false,
                 ResizeEdges: tp.Edge.None,
-                InitialFocusSelector: "input:not([type=hidden]):not([disabled])",
+                InitialFocusSelector: StartupForm.querySelector("input:not([type=hidden]):not([disabled])")
+                    ? "input:not([type=hidden]):not([disabled])" : "[data-cancel]",
                 Content: StartupForm,
                 CloseFunc: () => {
                     if (!Submitting) {
