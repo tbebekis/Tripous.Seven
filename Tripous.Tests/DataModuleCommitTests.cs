@@ -146,6 +146,7 @@ public class DataModuleCommitTests
             FirstNote["Text"] = "First note";
             DataRow SecondAddress = Addresses.AddNewRow();
             SecondAddress["City"] = "Patras";
+            string SecondAddressId = (string)SecondAddress["Id"];
             DataRow SecondNote = Notes.AddNewRow();
             SecondNote["Text"] = "Second note";
             RemoteRequest Request = new() { Id = Guid.NewGuid().ToString(), OperationName = "DataModule.Commit" };
@@ -167,6 +168,14 @@ public class DataModuleCommitTests
             Assert.Equal("LEN(Name)", InsertedItem.Columns[ExpressionIndex].Expression);
             Assert.Equal(4, InsertedItem.Rows[0].Data[ExpressionIndex]);
             Assert.Equal(2L, Store.Select("SELECT COUNT(*) FROM AddressNote").Rows[0][0]);
+            using (DataTable tblLinks = Store.Select(@"SELECT AddressId, Text FROM AddressNote
+                ORDER BY Text"))
+            {
+                Assert.Equal(FirstAddressId, tblLinks.Rows[0]["AddressId"]);
+                Assert.Equal("First note", tblLinks.Rows[0]["Text"]);
+                Assert.Equal(SecondAddressId, tblLinks.Rows[1]["AddressId"]);
+                Assert.Equal("Second note", tblLinks.Rows[1]["Text"]);
+            }
 
             DataModule Edited = Definition.Create();
             Assert.True(Edited.Edit(CustomerId));
@@ -177,13 +186,32 @@ public class DataModuleCommitTests
             DataRow NoteToDelete = EditedNotes.Rows.Cast<DataRow>().Single(Row => (string)Row["AddressId"] == FirstAddressId);
             NoteToDelete.Delete();
             AddressToDelete.Delete();
+            EditedAddresses.CurrentRow = EditedAddresses.Rows.Cast<DataRow>().Single(Row => Row.RowState != DataRowState.Deleted);
+            Assert.Equal(SecondAddressId, EditedAddresses.CurrentRow["Id"]);
+            EditedNotes.AddNewRow()["Text"] = "New note";
+            Assert.Equal(DataRowState.Unchanged, EditedAddresses.CurrentRow.RowState);
+            Assert.Equal(DataRowState.Modified, Edited.ItemTable.CurrentRow.RowState);
+            Assert.Equal(DataRowState.Deleted, NoteToDelete.RowState);
+            Assert.Equal(DataRowState.Added, EditedNotes.CurrentRow.RowState);
             Request.Params["DataModule"] = new JsonDataModule(Edited);
             Request = Json.Deserialize<RemoteRequest>(Json.Serialize(Request));
             RemoteResponse EditResult = RemoteOperations.Execute(Request);
             Assert.True(EditResult.IsSuccess, EditResult.ErrorText);
             Assert.Equal("Theo updated", Store.Select("SELECT Name FROM Customer").Rows[0][0]);
             Assert.Equal(1L, Store.Select("SELECT COUNT(*) FROM Address").Rows[0][0]);
-            Assert.Equal(1L, Store.Select("SELECT COUNT(*) FROM AddressNote").Rows[0][0]);
+            using (DataTable tblSaved = Store.Select(@"SELECT A.CustomerId, N.AddressId, N.Text
+                FROM Address A JOIN AddressNote N ON N.AddressId = A.Id
+                ORDER BY N.Text"))
+            {
+                Assert.Equal(2, tblSaved.Rows.Count);
+                Assert.Equal("New note", tblSaved.Rows[0]["Text"]);
+                Assert.Equal("Second note", tblSaved.Rows[1]["Text"]);
+                foreach (DataRow Row in tblSaved.Rows)
+                {
+                    Assert.Equal(CustomerId, Row["CustomerId"]);
+                    Assert.Equal(SecondAddressId, Row["AddressId"]);
+                }
+            }
 
             DataModule Invalid = Definition.Create();
             Assert.True(Invalid.Edit(CustomerId));
@@ -200,7 +228,12 @@ public class DataModuleCommitTests
 
             DataModule AllDeleted = Definition.Create();
             Assert.True(AllDeleted.Edit(CustomerId));
-            AllDeleted.Tables.Get("AddressNote").Rows[0].Delete();
+            Assert.Equal(2, AllDeleted.Tables.Get("AddressNote").DataView.Count);
+            foreach (DataRow Row in AllDeleted.Tables.Get("AddressNote").Rows)
+            {
+                Assert.Equal(SecondAddressId, Row["AddressId"]);
+                Row.Delete();
+            }
             AllDeleted.Tables.Get("Address").Rows[0].Delete();
             Request.Params["DataModule"] = new JsonDataModule(AllDeleted);
             Request = Json.Deserialize<RemoteRequest>(Json.Serialize(Request));

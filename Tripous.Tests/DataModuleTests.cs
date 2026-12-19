@@ -326,10 +326,84 @@ public class DataModuleTests
 
     // ● public
     /// <summary>
-    /// Prepares top and nested detail rows and resolves a parent from unsaved packet data.
+    /// Restores a fourth level even when the last address has no visible notes.
     /// </summary>
     [Fact]
-    public void RowDefaultsUseUnsavedTreeAndSelectedParent()
+    public void RowDefaultsRestoreChildrenOfANonCurrentBranch()
+    {
+        string ConnectionName = $"Connection_{Guid.NewGuid():N}";
+        Db.Connections.Add(new DbConnectionInfo { Name = ConnectionName, ConnectionString = "Data Source=:memory:" });
+        try
+        {
+            ModuleDef Definition = CreateDefinition("CustomerModule", ConnectionName);
+            TableDef Notes = Definition.Table.Details.Get("Address").AddDetail("AddressNote", "Id", "AddressId");
+            Notes.AddId();
+            Notes.AddString("AddressId", 40);
+            TableDef Lines = Notes.AddDetail("NoteLine", "Id", "NoteId");
+            Lines.AddId();
+            Lines.AddString("NoteId", 40);
+
+            DataModule Client = new();
+            Client.Initialize(Definition);
+            Client.Insert();
+            MemTable tblAddresses = Client.GetTable("Address");
+            tblAddresses.AddNewRow()["City"] = "First";
+            string NoteId = Client.GetTable("AddressNote").AddNewRow().Field<string>("Id");
+            DataRow Line = Client.GetTable("NoteLine").AddNewRow();
+            tblAddresses.AddNewRow()["City"] = "Second";
+            Assert.Null(Client.GetTable("AddressNote").CurrentRow);
+
+            JsonDataModule Working = Json.Deserialize<JsonDataModule>(Json.Serialize(Client.JsonInitialize()));
+            DataModule Server = new();
+            Server.Initialize(Definition);
+            JsonDataTable Draft = Server.JsonGetRowDefaults("NoteLine", NoteId, Working);
+            Assert.Equal(NoteId, Assert.Single(Draft.Rows).Data[Draft.Columns.FindIndex(Column => Column.Name == "NoteId")]);
+            Assert.Equal("First", Server.GetTable("Address").CurrentRowView.Row["City"]);
+            Assert.Equal(NoteId, Server.GetTable("AddressNote").CurrentRowView.Row["Id"]);
+            Assert.Equal(Line["Id"], Server.GetTable("NoteLine").Rows[0]["Id"]);
+            Assert.Equal(NoteId, Server.GetTable("NoteLine").Rows[0]["NoteId"]);
+
+            // Replay the response into the already bound client tree with the empty branch first.
+            JsonDataModule Response = Json.Deserialize<JsonDataModule>(Json.Serialize(Server.JsonInitialize()));
+            Response.Tables.Single(Packet => Packet.Name == "Address").Rows.Reverse();
+            Client.ItemTable.BeginDataLoad();
+            try
+            {
+                Client.ItemTable.ClearAll();
+                foreach (MemTable tbl in Client.ItemTable.GetTreeAsFlatList())
+                {
+                    Response.Tables.Single(Packet => Packet.Name == tbl.TableName).RowsTo(tbl);
+                }
+            }
+            finally
+            {
+                Client.ItemTable.EndDataLoad();
+            }
+            Assert.Equal("Second", tblAddresses.CurrentRow["City"]);
+            Assert.Null(Client.GetTable("AddressNote").CurrentRow);
+            Assert.Null(Client.GetTable("NoteLine").CurrentRow);
+            Assert.True(tblAddresses.TrySetCurrentRow(tblAddresses.Rows[1]));
+            Assert.Equal(NoteId, Client.GetTable("AddressNote").CurrentRow["Id"]);
+            Assert.Equal(2, Client.GetTable("NoteLine").DataView.Count);
+            foreach (DataRow Row in Client.GetTable("NoteLine").Rows)
+            {
+                Assert.Equal(NoteId, Row["NoteId"]);
+                Assert.Equal(DataRowState.Added, Row.RowState);
+            }
+        }
+        finally
+        {
+            Db.Connections.Remove(ConnectionName);
+        }
+    }
+
+    /// <summary>
+    /// Prepares top and nested detail rows and resolves a parent from unsaved packet data.
+    /// </summary>
+    [Theory]
+    [InlineData(0, "First city")]
+    [InlineData(1, "Selected city")]
+    public void RowDefaultsUseUnsavedTreeAndSelectedParent(int ParentIndex, string ExpectedCity)
     {
         string ConnectionName = $"Connection_{Guid.NewGuid():N}";
         Db.Connections.Add(new DbConnectionInfo { Name = ConnectionName, ConnectionString = "Data Source=:memory:" });
@@ -353,10 +427,11 @@ public class DataModuleTests
             Client.CurrentRow["Name"] = "Unsaved customer";
             MemTable Addresses = Client.GetTable("Address");
             Addresses.AddNewRow()["City"] = "First city";
-            DataRow Parent = Addresses.AddNewRow();
-            Parent["City"] = "Selected city";
+            Addresses.AddNewRow()["City"] = "Selected city";
+            Assert.Same(Addresses.Rows[1], Addresses.CurrentRow);
+            DataRow Parent = Addresses.Rows[ParentIndex];
             string ParentId = Parent.Field<string>("Id");
-            JsonDataModule Working = Client.JsonInitialize();
+            JsonDataModule Working = Json.Deserialize<JsonDataModule>(Json.Serialize(Client.JsonInitialize()));
 
             WorkingTreeDefaultsModule Server = new();
             Server.Initialize(Definition);
@@ -364,7 +439,9 @@ public class DataModuleTests
             JsonDataRow Draft = Assert.Single(Result.Rows);
             Assert.Equal((int)DataRowState.Added, Draft.State);
             Assert.Equal(ParentId, Draft.Data[Result.Columns.FindIndex(Column => Column.Name == "AddressId")]);
-            Assert.Equal("Unsaved customer / Selected city", Draft.Data[Result.Columns.FindIndex(Column => Column.Name == "Text")]);
+            Assert.Equal($"Unsaved customer / {ExpectedCity}", Draft.Data[Result.Columns.FindIndex(Column => Column.Name == "Text")]);
+            Assert.False(Server.ItemTable.EventsDisabled);
+            Assert.Equal(ParentId, Server.GetTable("Address").CurrentRowView.Row["Id"]);
             Assert.Empty(Client.GetTable("AddressNote").Rows);
 
             WorkingTreeDefaultsModule Invalid = new();

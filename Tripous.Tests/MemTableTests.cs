@@ -62,6 +62,225 @@ public class MemTableTests
 
     // ● public
     /// <summary>
+    /// Reloading bound tables publishes only complete branches after the outer load.
+    /// </summary>
+    [Fact]
+    public void DataLoadDefersViewsAndSelectionAcrossTheTree()
+    {
+        var (tblMaster, tblDetail, tblNotes) = CreateChangeTree();
+        tblMaster.DetailsActive = true;
+        tblMaster.DetailsActive = true;
+        tblDetail.UserRowFilter = "Id > 10";
+        tblDetail.DataView.Sort = "Id DESC";
+        List<string> Changes = new();
+        List<string> Resets = new();
+        List<string> Intermediate = new();
+        foreach (MemTable tbl in tblMaster.GetTreeAsFlatList())
+        {
+            tbl.DataView.ListChanged += (Sender, Args) =>
+            {
+                Resets.Add($"{tbl.TableName}:{Args.ListChangedType}");
+                if (tbl.IsLoadingData || tblNotes.CurrentRow?.Field<int>("Id") != 32)
+                {
+                    Intermediate.Add(tbl.TableName);
+                }
+            };
+            tbl.CurrentRowChanged += (Sender, Args) =>
+            {
+                Changes.Add(tbl.TableName);
+            };
+            tbl.RowChanged += (Sender, Args) =>
+            {
+                Intermediate.Add("RowChanged");
+            };
+            tbl.TableCleared += (Sender, Args) =>
+            {
+                Intermediate.Add("TableCleared");
+            };
+        }
+        tblMaster.BeginDataLoad();
+        try
+        {
+            tblMaster.ClearAll();
+            tblMaster.BeginDataLoad();
+            try
+            {
+                tblNotes.Rows.Add(31, 11);
+                tblNotes.Rows.Add(32, 12);
+                tblDetail.Rows.Add(9, 1);
+                tblDetail.Rows.Add(11, 1);
+                tblDetail.Rows.Add(12, 1);
+                tblDetail.Rows.Add(21, 2);
+                tblMaster.Rows.Add(1);
+                tblMaster.Rows.Add(2);
+            }
+            finally
+            {
+                tblMaster.EndDataLoad();
+            }
+            Assert.True(tblNotes.IsLoadingData);
+            Assert.Null(tblMaster.CurrentRow);
+            Assert.Empty(Changes);
+            Assert.Empty(Resets);
+        }
+        finally
+        {
+            tblMaster.EndDataLoad();
+        }
+        Assert.Empty(Intermediate);
+        Assert.Equal(new[] { "Master:Reset", "Detail:Reset", "SubDetail:Reset" }, Resets);
+        Assert.Equal(new[] { "Master", "Detail", "SubDetail" }, Changes);
+        Assert.Equal(1, tblMaster.CurrentRow["Id"]);
+        Assert.Equal(12, tblDetail.CurrentRow["Id"]);
+        Assert.Equal(32, tblNotes.CurrentRow["Id"]);
+        Assert.Equal(2, tblDetail.DataView.Count);
+        tblMaster.DetailsActive = false;
+        Assert.True(tblMaster.DetailsActive);
+        tblMaster.CurrentRow = tblMaster.Rows[1];
+        Assert.Equal(21, tblDetail.CurrentRow["Id"]);
+        Assert.Null(tblNotes.CurrentRow);
+    }
+
+    /// <summary>
+    /// Loading bypasses GUID and foreign key generation without losing an outer suspension.
+    /// </summary>
+    [Fact]
+    public void DataLoadPreservesSuppliedKeysAndRestoresNewRowInitialization()
+    {
+        MemTable tblMaster = new("Parent");
+        tblMaster.Columns.Add("Id", typeof(string));
+        MemTable tblDetail = new("Child") { DetailFields = new[] { "ParentId" }, AutoGenerateGuidKeys = true };
+        tblDetail.Columns.Add("Id", typeof(string));
+        tblDetail.Columns.Add("ParentId", typeof(string));
+        tblMaster.AddDetail(tblDetail);
+        tblMaster.DetailsActive = true;
+        tblDetail.EventsDisabled = true;
+        int Events = 0;
+        tblDetail.NewRowAdding += (Sender, Args) =>
+        {
+            Events++;
+        };
+        tblDetail.NewRowAdded += (Sender, Args) =>
+        {
+            Events++;
+        };
+        tblDetail.ColumnChanged += (Sender, Args) =>
+        {
+            Events++;
+        };
+        tblMaster.BeginDataLoad();
+        try
+        {
+            DataRow Row = tblDetail.NewRow();
+            Assert.True(Row.IsNull("Id"));
+            Assert.True(Row.IsNull("ParentId"));
+            Row["Id"] = "Incoming";
+            Row["ParentId"] = "B";
+            tblDetail.Rows.Add(Row);
+            tblMaster.Rows.Add("A");
+            tblMaster.Rows.Add("B");
+        }
+        finally
+        {
+            tblMaster.EndDataLoad();
+        }
+        Assert.Equal(0, Events);
+        Assert.True(tblDetail.EventsDisabled);
+        Assert.False(tblDetail.IsLoadingData);
+        tblDetail.EventsDisabled = false;
+        Assert.Null(tblDetail.CurrentRow);
+        Assert.Equal("Incoming", tblDetail.Rows[0]["Id"]);
+        Assert.Equal("B", tblDetail.Rows[0]["ParentId"]);
+        DataRow Added = tblDetail.AddNewRow();
+        Assert.True(Guid.TryParse(Added.Field<string>("Id"), out _));
+        Assert.Equal("A", Added["ParentId"]);
+        Assert.True(Events >= 2);
+    }
+
+    /// <summary>
+    /// A detail can nest its own load but cannot release a suspension owned by its master.
+    /// </summary>
+    [Fact]
+    public void DetailDataLoadBalancesOnlyItsOwnCalls()
+    {
+        var (tblMaster, tblDetail, tblNotes) = CreateChangeTree();
+        tblMaster.BeginDataLoad();
+        try
+        {
+            Assert.Throws<InvalidOperationException>(() => tblDetail.EndDataLoad());
+            tblDetail.BeginDataLoad();
+            try
+            {
+                tblNotes.Rows.Add(4, 2);
+            }
+            finally
+            {
+                tblDetail.EndDataLoad();
+            }
+            Assert.True(tblNotes.IsLoadingData);
+            Assert.True(tblDetail.EventsDisabled);
+        }
+        finally
+        {
+            tblMaster.EndDataLoad();
+        }
+        Assert.False(tblNotes.IsLoadingData);
+        Assert.False(tblDetail.EventsDisabled);
+        Assert.False(tblMaster.DetailsActive);
+        Assert.Equal(2, tblNotes.Rows.Count);
+    }
+
+    /// <summary>
+    /// A native constraint failure must still release every level for the next load.
+    /// </summary>
+    [Fact]
+    public void DataLoadReleasesTreeAfterConstraintFailure()
+    {
+        var (tblMaster, tblDetail, tblNotes) = CreateChangeTree();
+        tblMaster.Columns["Id"].Unique = true;
+        tblMaster.BeginDataLoad();
+        tblMaster.Rows.Add(1);
+        Assert.Throws<ConstraintException>(() => tblMaster.EndDataLoad());
+        foreach (MemTable tbl in tblMaster.GetTreeAsFlatList())
+        {
+            Assert.False(tbl.IsLoadingData);
+            Assert.False(tbl.EventsDisabled);
+        }
+        tblMaster.BeginDataLoad();
+        try
+        {
+            tblMaster.ClearAll();
+            tblMaster.Rows.Add(7);
+        }
+        finally
+        {
+            tblMaster.EndDataLoad();
+        }
+        Assert.Equal(7, tblMaster.CurrentRow["Id"]);
+        Assert.Equal(7, tblDetail.AddNewRow()["MasterId"]);
+        Assert.False(tblNotes.IsLoadingData);
+    }
+
+    /// <summary>
+    /// Malformed JSON cannot leave a table or its descendants in loading mode.
+    /// </summary>
+    [Fact]
+    public void FailedPacketReleasesTheTree()
+    {
+        var (tblMaster, tblDetail, tblNotes) = CreateChangeTree();
+        tblMaster.DetailsActive = true;
+        JsonDataTable Packet = new();
+        Packet.Rows.Add(new JsonDataRow { State = (int)DataRowState.Added, Data = new object[] { 1 } });
+        Assert.Throws<InvalidOperationException>(() => Packet.RowsTo(tblMaster));
+        foreach (MemTable tbl in tblMaster.GetTreeAsFlatList())
+        {
+            Assert.False(tbl.IsLoadingData);
+            Assert.False(tbl.EventsDisabled);
+        }
+        Assert.Equal(tblDetail.CurrentRow["Id"], tblNotes.AddNewRow()["DetailId"]);
+    }
+
+    /// <summary>
     /// A new row is selected only after it has been added to the table.
     /// </summary>
     [Fact]
@@ -1121,18 +1340,173 @@ public class MemTableTests
         Assert.Equal(3, Count);
     }
     /// <summary>
-    /// A current row hidden from the view has no corresponding row view.
+    /// Direct view filters reconcile both representations of the selection.
     /// </summary>
     [Fact]
-    public void CurrentRowViewIsNullWhenRowIsNotVisible()
+    public void DirectViewFilterSelectsVisibleRowOrNull()
     {
         MemTable Table = CreateTable();
         DataRow First = Table.Rows.Add(1);
-        Table.Rows.Add(2);
+        DataRow Second = Table.Rows.Add(2);
         Table.CurrentRow = First;
         Table.DataView.RowFilter = "Id = 2";
-        Assert.Same(First, Table.CurrentRow);
+        Assert.Same(Second, Table.CurrentRow);
+        Assert.Same(Second, Table.CurrentRowView.Row);
+        Table.DataView.RowFilter = "Id = 3";
+        Assert.Null(Table.CurrentRow);
         Assert.Null(Table.CurrentRowView);
+    }
+    /// <summary>
+    /// Neither a different parent nor a user filter can redirect a nested insert.
+    /// </summary>
+    [Fact]
+    public void HiddenAssignmentsKeepTheSelectedBranch()
+    {
+        var (tblMaster, tblDetail, tblNotes) = CreateChangeTree();
+        DataRow Selected = tblDetail.Rows[0];
+        DataRow OtherParent = tblDetail.Rows.Add(4, 9);
+        DataRow OtherValue = tblDetail.Rows.Add(5, 1);
+        tblMaster.DetailsActive = true;
+        tblDetail.UserRowFilter = "Id <> 5";
+        DataRow Note = tblNotes.CurrentRow;
+        int Changes = 0;
+        tblDetail.CurrentRowChanged += (Sender, Args) =>
+        {
+            Changes++;
+        };
+        tblDetail.CurrentRow = OtherParent;
+        tblDetail.CurrentRowView = MemTable.FindDataRowView(OtherValue, tblDetail.DefaultView);
+        Assert.Equal(0, Changes);
+        Assert.Same(Selected, tblDetail.CurrentRow);
+        Assert.Same(Note, tblNotes.CurrentRow);
+        Assert.Equal(Selected["Id"], tblNotes.AddNewRow()["DetailId"]);
+    }
+    /// <summary>
+    /// Selection reports success independently of whether it changed the row.
+    /// </summary>
+    [Fact]
+    public void TrySetCurrentRowReportsRejectedAndUnchangedSelections()
+    {
+        var (tblMaster, tblDetail, _, First, OtherParent) = CreateRelatedTables();
+        DataRow Second = tblDetail.Rows.Add(12, 1);
+        tblDetail.UserRowFilter = "Id <> 12";
+        List<DataRow> Changes = new();
+        tblDetail.CurrentRowChanged += (Sender, Args) =>
+        {
+            Changes.Add(tblDetail.CurrentRow);
+        };
+        Assert.False(tblDetail.TrySetCurrentRow(OtherParent));
+        Assert.False(tblDetail.TrySetCurrentRow(Second));
+        Assert.False(tblDetail.TrySetCurrentRow(tblMaster.CurrentRow));
+        Assert.True(tblDetail.TrySetCurrentRow(First));
+        Assert.Empty(Changes);
+        tblDetail.UserRowFilter = "";
+        Assert.True(tblDetail.TrySetCurrentRow(Second));
+        Assert.Same(Second, Assert.Single(Changes));
+        Assert.True(tblDetail.TrySetCurrentRow(null));
+        Assert.False(tblDetail.TrySetCurrentRow(OtherParent));
+        Assert.Null(tblDetail.CurrentRow);
+        Assert.Equal(2, Changes.Count);
+    }
+    /// <summary>
+    /// Invalid rows fail a try request but still clear a direct assignment.
+    /// </summary>
+    [Fact]
+    public void InvalidRowsAreDistinctFromHiddenRows()
+    {
+        MemTable tblItems = CreateTable();
+        DataRow Deleted = tblItems.Rows.Add(1);
+        DataRow Visible = tblItems.Rows.Add(2);
+        tblItems.AcceptChanges();
+        Deleted.Delete();
+        DataRow Detached = tblItems.NewRow();
+        DataRow Foreign = CreateTable().Rows.Add(3);
+        foreach (DataRow Invalid in new[] { Deleted, Detached, Foreign })
+        {
+            tblItems.CurrentRow = Visible;
+            Assert.False(tblItems.TrySetCurrentRow(Invalid));
+            Assert.Same(Visible, tblItems.CurrentRow);
+            tblItems.CurrentRow = Invalid;
+            Assert.Null(tblItems.CurrentRow);
+        }
+    }
+    /// <summary>
+    /// A hidden insert must never be published as the selected row.
+    /// </summary>
+    [Fact]
+    public void HiddenInsertDoesNotBecomeCurrent()
+    {
+        MemTable tblItems = CreateTable();
+        DataRow Visible = tblItems.Rows.Add(1);
+        tblItems.UserRowFilter = "Id = 1";
+        List<DataRow> Changes = new();
+        tblItems.CurrentRowChanged += (Sender, Args) =>
+        {
+            Changes.Add(tblItems.CurrentRow);
+        };
+        tblItems.Rows.Add(2);
+        Assert.Same(Visible, tblItems.CurrentRow);
+        DataRow Hidden = tblItems.NewRow();
+        Hidden["Id"] = 3;
+        tblItems.Rows.Add(Hidden);
+        Assert.Null(tblItems.CurrentRow);
+        Assert.Null(Assert.Single(Changes));
+        Assert.Equal(3, tblItems.Rows.Count);
+    }
+    /// <summary>
+    /// The fallback follows view order after deletion, rollback or a filter-changing edit.
+    /// </summary>
+    [Theory]
+    [InlineData("Delete")]
+    [InlineData("Rollback")]
+    [InlineData("Edit")]
+    public void FilteredSelectionFollowsViewOrder(string Operation)
+    {
+        MemTable tblItems = CreateTable();
+        tblItems.Rows.Add(1);
+        tblItems.Rows.Add(2);
+        DataRow Expected = tblItems.Rows.Add(3);
+        tblItems.AcceptChanges();
+        tblItems.DataView.Sort = "Id DESC";
+        tblItems.UserRowFilter = "Id > 1";
+        DataRow Current = tblItems.Rows.Add(4);
+        Assert.Same(Current, tblItems.CurrentRow);
+        switch (Operation)
+        {
+            case "Delete":
+                Current.Delete();
+                break;
+            case "Rollback":
+                Current.RejectChanges();
+                break;
+            case "Edit":
+                Current["Id"] = 0;
+                break;
+        }
+        Assert.Same(Expected, tblItems.CurrentRow);
+        Assert.Same(Expected, tblItems.CurrentRowView.Row);
+    }
+    /// <summary>
+    /// A suspended view change is reported once at the outermost resume.
+    /// </summary>
+    [Fact]
+    public void SuspendedFilterChangeReconcilesSelection()
+    {
+        MemTable tblItems = CreateTable();
+        DataRow First = tblItems.Rows.Add(1);
+        tblItems.Rows.Add(2);
+        List<DataRow> Changes = new();
+        tblItems.CurrentRowChanged += (Sender, Args) =>
+        {
+            Changes.Add(tblItems.CurrentRow);
+        };
+        tblItems.EventsDisabled = true;
+        tblItems.EventsDisabled = true;
+        tblItems.DataView.RowFilter = "Id = 1";
+        tblItems.EventsDisabled = false;
+        Assert.Empty(Changes);
+        tblItems.EventsDisabled = false;
+        Assert.Same(First, Assert.Single(Changes));
     }
     /// <summary>
     /// Provider lookup includes the owner and direct details, ignoring case.

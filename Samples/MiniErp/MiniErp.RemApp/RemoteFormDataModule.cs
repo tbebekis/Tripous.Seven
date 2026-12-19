@@ -11,7 +11,6 @@ internal sealed class RemoteFormDataModule : IDataModule, IDetailReferenceSource
     readonly TableList fTables = new();
     readonly Dictionary<FieldDef, LookupSource> fLookups = new();
     JsonDataModule fItemPacket;
-    bool fLoadingItem;
     long fEditVersion;
     DataRow fChangedRow;
     string fChangedField;
@@ -52,19 +51,18 @@ internal sealed class RemoteFormDataModule : IDataModule, IDetailReferenceSource
             }
         }
 
-        fLoadingItem = true;
+        ItemTable.BeginDataLoad();
         try
         {
             ItemTable.ClearAll();
             foreach (MemTable Table in fTables)
             {
                 Packets[Table.TableName].RowsTo(Table);
-                Table.UpdateCurrentRow();
             }
         }
         finally
         {
-            fLoadingItem = false;
+            ItemTable.EndDataLoad();
         }
 
         fItemPacket = Packet;
@@ -144,7 +142,7 @@ internal sealed class RemoteFormDataModule : IDataModule, IDetailReferenceSource
         fEditVersion++;
         fChangedRow = Args.Row;
         fChangedField = Args.Column.ColumnName;
-        if (fLoadingItem || fModuleName != "StockCount" || Args.Row.RowState == DataRowState.Detached)
+        if (fModuleName != "StockCount" || Args.Row.RowState == DataRowState.Detached)
         {
             return;
         }

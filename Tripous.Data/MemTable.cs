@@ -13,12 +13,56 @@ namespace Tripous.Data;
 /// </summary>
 public class MemTable : DataTable, IRowProvider, IRowProviderHost
 {
+    /// <summary>
+    /// Coalesces working view notifications until every level has its final selection.
+    /// DataTable.BeginLoadData alone does not silence populated views.
+    /// </summary>
+    sealed class WorkingView : DataView
+    {
+        bool fResetPending;
+
+        /// <summary>
+        /// Creates the bound view for its owning table.
+        /// </summary>
+        internal WorkingView(MemTable Table) : base(Table)
+        {
+        }
+
+        /// <summary>
+        /// Defers changes during a tree load, including changes to the master filter.
+        /// </summary>
+        protected override void OnListChanged(ListChangedEventArgs Args)
+        {
+            if (Table is MemTable Owner && Owner.IsLoadingData)
+            {
+                fResetPending = true;
+                return;
+            }
+            base.OnListChanged(Args);
+        }
+
+        /// <summary>
+        /// Publishes a single reset for all changes made during loading.
+        /// </summary>
+        internal void PublishChanges()
+        {
+            if (fResetPending)
+            {
+                fResetPending = false;
+                base.OnListChanged(new ListChangedEventArgs(ListChangedType.Reset, -1));
+            }
+        }
+    }
+
     // ● private fields
     static int fTableNameCounter;
     int fEventsDisableCount;
     DataRow fCurrentRow;
     DataRow fRowBeforeEventsDisabled;
-    DataView fDataView;
+    WorkingView fDataView;
+    int fDataLoadCount;
+    int fLocalDataLoadCount;
+    bool fNativeLoad;
     string fDetailRowFilter = "";
     string fUserRowFilter = "";
     MemTable fMaster;
@@ -53,26 +97,86 @@ public class MemTable : DataTable, IRowProvider, IRowProviderHost
             fApplyingRowFilters = false;
         }
     }
+    /// <summary>
+    /// Checks the working view without creating it or scanning unfiltered current rows.
+    /// </summary>
+    bool IsVisibleRow(DataRow Row)
+    {
+        if (!IsValidRow(Row))
+        {
+            return false;
+        }
+        if (fDataView == null || (fDataView.RowStateFilter == DataViewRowState.CurrentRows
+            && string.IsNullOrEmpty(fDataView.RowFilter)))
+        {
+            return true;
+        }
+        // An appended row normally appears last in an unsorted view.
+        for (int Index = fDataView.Count - 1; Index >= 0; Index--)
+        {
+            if (ReferenceEquals(fDataView[Index].Row, Row))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+    /// <summary>
+    /// Retains a visible selection and otherwise follows the working view.
+    /// </summary>
     void SynchronizeCurrentRowWithView()
     {
-        bool IsVisible = fCurrentRow != null && DataView.Cast<DataRowView>().Any(Item => ReferenceEquals(Item.Row, fCurrentRow));
-        if (!IsVisible)
-            CurrentRow = DataView.Count > 0 ? DataView[0].Row : null;
+        if (!IsVisibleRow(fCurrentRow))
+        {
+            SelectFirstValidRow();
+        }
     }
-    void SelectFirstValidRow()
+    /// <summary>
+    /// Selects the first valid row in view order, or clears an empty selection.
+    /// </summary>
+    void SelectFirstValidRow(bool Force = false)
     {
-        CurrentRow = IsDetail
-            ? DataView.Cast<DataRowView>().Select(Item => Item.Row).FirstOrDefault(IsValidRow)
-            : Rows.Cast<DataRow>().FirstOrDefault(IsValidRow);
+        DataView View = DataView;
+        for (int Index = 0; Index < View.Count; Index++)
+        {
+            DataRow Row = View[Index].Row;
+            if (IsValidRow(Row))
+            {
+                SetCurrentRow(Row, Force);
+                return;
+            }
+        }
+        SetCurrentRow(null, Force);
     }
-    void DataView_ListChanged(object Sender, System.ComponentModel.ListChangedEventArgs Args)
+    /// <summary>
+    /// Reconciles direct view changes and edits that remove the selected row.
+    /// Active details also select a row when their first match appears.
+    /// </summary>
+    void DataView_ListChanged(object Sender, ListChangedEventArgs Args)
     {
-        if (fApplyingRowFilters || Master == null || !Master.Details.Active)
+        if (fApplyingRowFilters)
+        {
             return;
+        }
+        if (fCurrentRow == null)
+        {
+            if (Master == null || !Master.Details.Active)
+            {
+                return;
+            }
+        }
+        else if (Args.ListChangedType is not (ListChangedType.Reset or ListChangedType.ItemDeleted))
+        {
+            return;
+        }
         if (EventsDisabled)
+        {
             fViewSyncPending = true;
+        }
         else
+        {
             SynchronizeCurrentRowWithView();
+        }
     }
     void RefreshDetailsForCurrentRowChange(DataRow Row)
     {
@@ -83,14 +187,20 @@ public class MemTable : DataTable, IRowProvider, IRowProviderHost
         else
             fDetails.RefreshFromMaster();
     }
+    /// <summary>
+    /// Publishes an already verified selection, respecting notification suspension.
+    /// </summary>
     void SetCurrentRow(DataRow Row, bool Force = false)
     {
-        DataRow Value = IsValidRow(Row) ? Row : null;
-        if (!Force && ReferenceEquals(fCurrentRow, Value))
+        if (!Force && ReferenceEquals(fCurrentRow, Row))
+        {
             return;
-        fCurrentRow = Value;
+        }
+        fCurrentRow = Row;
         if (!EventsDisabled)
+        {
             CurrentRowChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
     /// <summary>
     /// The handler is intentionally empty. DataTable calls OnTableNewRow only
@@ -217,6 +327,10 @@ public class MemTable : DataTable, IRowProvider, IRowProviderHost
     protected override void OnTableNewRow(DataTableNewRowEventArgs Args)
     {
         ArgumentNullException.ThrowIfNull(Args.Row);
+        if (IsLoadingData)
+        {
+            return;
+        }
         if (AutoGenerateGuidKeys && KeyFields != null && KeyFields.Length == 1)
         {
             int Index = Columns.IndexOf(KeyFields[0]);
@@ -248,10 +362,14 @@ public class MemTable : DataTable, IRowProvider, IRowProviderHost
         }
     }
     /// <summary>
-    /// Selects a row after it is added to the table.
+    /// Selects an added row only when it is visible in the working view.
     /// </summary>
     protected override void OnRowChanged(DataRowChangeEventArgs Args)
     {
+        if (IsLoadingData)
+        {
+            return;
+        }
         if (Args.Action == DataRowAction.Add && Args.Row.RowState != DataRowState.Deleted)
             CurrentRow = Args.Row;
         if (!EventsDisabled)
@@ -271,6 +389,10 @@ public class MemTable : DataTable, IRowProvider, IRowProviderHost
     /// </summary>
     protected override void OnRowDeleted(DataRowChangeEventArgs Args)
     {
+        if (IsLoadingData)
+        {
+            return;
+        }
         if (!EventsDisabled)
             base.OnRowDeleted(Args);
         if (!IsValidRow(fCurrentRow))
@@ -366,6 +488,109 @@ public class MemTable : DataTable, IRowProvider, IRowProviderHost
     }
 
     // ● public
+    /// <summary>
+    /// Loads existing data into this tree without initializing new records or
+    /// publishing intermediate selections. Pair each call with EndDataLoad in finally.
+    /// Keep the tree structure unchanged during the load.
+    /// </summary>
+    public void BeginDataLoad()
+    {
+        List<MemTable> Tables = GetTreeAsFlatList();
+        EventsDisabled = true;
+        fLocalDataLoadCount++;
+        foreach (MemTable tbl in Tables)
+        {
+            tbl.fDataLoadCount++;
+        }
+        try
+        {
+            foreach (MemTable tbl in Tables)
+            {
+                // A DataSet owns its constraint state across all its tables.
+                if (tbl.fDataLoadCount == 1 && tbl.DataSet == null)
+                {
+                    tbl.BeginLoadData();
+                    tbl.fNativeLoad = true;
+                }
+            }
+        }
+        catch
+        {
+            EndDataLoad();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Finishes loading, reconciles working views from the root down and releases
+    /// notifications only after the outermost load has completed.
+    /// </summary>
+    public void EndDataLoad()
+    {
+        if (fLocalDataLoadCount == 0)
+        {
+            throw new InvalidOperationException("EndDataLoad requires a matching BeginDataLoad.");
+        }
+        fLocalDataLoadCount--;
+        List<MemTable> Tables = GetTreeAsFlatList();
+        ExceptionDispatchInfo Failure = null;
+        try
+        {
+            foreach (MemTable tbl in Tables)
+            {
+                if (tbl.fDataLoadCount == 1 && tbl.fNativeLoad)
+                {
+                    tbl.fNativeLoad = false;
+                    try
+                    {
+                        tbl.EndLoadData();
+                    }
+                    catch (Exception Error)
+                    {
+                        // Finish the other tables even if constraint validation fails.
+                        Failure ??= ExceptionDispatchInfo.Capture(Error);
+                    }
+                }
+            }
+            foreach (MemTable tbl in Tables)
+            {
+                if (tbl.fDataLoadCount == 1)
+                {
+                    if (tbl.Master != null && tbl.Master.DetailsActive)
+                    {
+                        tbl.UpdateFromMaster();
+                    }
+                    else
+                    {
+                        tbl.SynchronizeCurrentRowWithView();
+                    }
+                }
+            }
+        }
+        finally
+        {
+            foreach (MemTable tbl in Tables)
+            {
+                tbl.fDataLoadCount--;
+            }
+            try
+            {
+                foreach (MemTable tbl in Tables)
+                {
+                    if (!tbl.IsLoadingData)
+                    {
+                        tbl.fDataView?.PublishChanges();
+                    }
+                }
+            }
+            finally
+            {
+                EventsDisabled = false;
+            }
+        }
+        Failure?.Throw();
+    }
+
     /// <summary>
     /// Creates, adds and returns a new row.
     /// </summary>
@@ -479,7 +704,21 @@ public class MemTable : DataTable, IRowProvider, IRowProviderHost
     /// </summary>
     public void UpdateCurrentRow()
     {
-        SetCurrentRow(DataView.Count > 0 ? DataView[0].Row : null, Force: true);
+        SelectFirstValidRow(Force: true);
+    }
+    /// <summary>
+    /// Selects a visible row or clears the selection for null. Returns false for a
+    /// hidden, foreign, deleted or detached row without changing the selection.
+    /// Selecting the current row again succeeds without raising a notification.
+    /// </summary>
+    public bool TrySetCurrentRow(DataRow Row)
+    {
+        if (Row != null && !IsVisibleRow(Row))
+        {
+            return false;
+        }
+        SetCurrentRow(Row);
+        return true;
     }
 
     /// <summary>
@@ -495,7 +734,7 @@ public class MemTable : DataTable, IRowProvider, IRowProviderHost
     /// </summary>
     public void MasterRowChanged()
     {
-        if (Master == null)
+        if (Master == null || IsLoadingData)
             return;
         if (!Master.DetailsActive)
         {
@@ -877,7 +1116,7 @@ public class MemTable : DataTable, IRowProvider, IRowProviderHost
         {
             if (fDataView == null)
             {
-                fDataView = new DataView(this);
+                fDataView = new WorkingView(this);
                 fDataView.ListChanged += DataView_ListChanged;
             }
             return fDataView;
@@ -916,9 +1155,18 @@ public class MemTable : DataTable, IRowProvider, IRowProviderHost
         }
     }
     /// <summary>
-    /// Gets or sets the current row without changing it on read.
+    /// Gets the selected row or null. Assigning a hidden row preserves the selection.
+    /// Null, foreign, deleted and detached rows clear the selection as before.
+    /// Use TrySetCurrentRow to reject invalid rows without clearing the selection.
     /// </summary>
-    public DataRow CurrentRow { get => fCurrentRow; set => SetCurrentRow(value); }
+    public DataRow CurrentRow
+    {
+        get => fCurrentRow;
+        set
+        {
+            TrySetCurrentRow(IsValidRow(value) ? value : null);
+        }
+    }
     /// <summary>
     /// Gets or sets the current row through this table's separate data view.
     /// Returns null when the current row is not visible in that view.
@@ -932,6 +1180,11 @@ public class MemTable : DataTable, IRowProvider, IRowProviderHost
     /// Gets a read-only snapshot of the direct detail row providers.
     /// </summary>
     public ReadOnlyCollection<IRowProvider> RowProviders => Details.Cast<IRowProvider>().ToList().AsReadOnly();
+    /// <summary>
+    /// Gets whether a data load is in progress on this table or an ancestor.
+    /// </summary>
+    public bool IsLoadingData => fDataLoadCount > 0;
+
     /// <summary>
     /// Disables or enables notifications using a nested counter.
     /// A changed current row is reported when the outermost disable ends.

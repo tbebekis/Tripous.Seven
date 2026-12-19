@@ -48,11 +48,18 @@ internal sealed class RemoteFormDataModule : IDataModule, IDetailReferenceSource
             }
         }
 
-        ItemTable.ClearAll();
-        foreach (MemTable Table in fTables)
+        ItemTable.BeginDataLoad();
+        try
         {
-            Packets[Table.TableName].RowsTo(Table);
-            Table.UpdateCurrentRow();
+            ItemTable.ClearAll();
+            foreach (MemTable Table in fTables)
+            {
+                Packets[Table.TableName].RowsTo(Table);
+            }
+        }
+        finally
+        {
+            ItemTable.EndDataLoad();
         }
 
         fItemPacket = Packet;

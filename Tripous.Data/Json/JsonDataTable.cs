@@ -173,7 +173,23 @@ public class JsonDataTable
     /// Adds packet rows to an existing table and restores their states.
     /// Each row must contain exactly one value for every target column.
     /// </summary>
-    public void RowsTo(DataTable Table) => RowsTo(Table, null);
+    public void RowsTo(DataTable Table)
+    {
+        if (Table is not MemTable tblTarget || tblTarget.IsLoadingData)
+        {
+            RowsTo(Table, null);
+            return;
+        }
+        tblTarget.BeginDataLoad();
+        try
+        {
+            RowsTo(Table, null);
+        }
+        finally
+        {
+            tblTarget.EndDataLoad();
+        }
+    }
 
     // ● internal
     /// <summary>

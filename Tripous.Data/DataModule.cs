@@ -261,7 +261,6 @@ public class DataModule : IDataModule
         Packet.RowsTo(Table, DeferredDeletes);
         foreach (MemTable Detail in Table.Details)
         {
-            Detail.UpdateFromMaster();
             JsonApplyTableRows(Detail, Source, DeferredDeletes);
         }
     }
@@ -272,7 +271,7 @@ public class DataModule : IDataModule
     protected void RestoreJsonItemTree(JsonDataModule Source)
     {
         State = (DataMode)Source.State;
-        ItemTable.EventsDisabled = true;
+        ItemTable.BeginDataLoad();
         try
         {
             List<DataRow> DeferredDeletes = new();
@@ -282,7 +281,7 @@ public class DataModule : IDataModule
         }
         finally
         {
-            ItemTable.EventsDisabled = false;
+            ItemTable.EndDataLoad();
         }
     }
     /// <summary>
@@ -305,7 +304,10 @@ public class DataModule : IDataModule
             SelectPacketRow(Master, Parent);
         }
 
-        Table.CurrentRow = Row;
+        if (!Table.TrySetCurrentRow(Row))
+        {
+            throw new InvalidOperationException($"The packet row in '{Table.TableName}' is not visible.");
+        }
     }
 
     // ● item editing
