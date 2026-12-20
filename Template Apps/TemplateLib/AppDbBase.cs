@@ -170,7 +170,7 @@ public abstract class AppDbBase
                 {
                     Name = DbConfig.DefaultConnectionName,
                     DbServerType = ServerType.Value,
-                    ConnectionString = ConnectionString.Trim(),
+                    ConnectionString = ConnectionString,
                 };
                 if (CommandTimeoutSeconds.HasValue)
                 {

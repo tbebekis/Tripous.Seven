@@ -18,6 +18,8 @@ public partial class DbConnectionEditDialog : Window
     /// True while connection information is being loaded.
     /// </summary>
     private bool fLoading;
+    private List<DbConProp> fOriginal = [];
+    private List<DbConProp> fInitialControls = [];
     /// <summary>
     /// The dialog result.
     /// </summary>
@@ -48,7 +50,7 @@ public partial class DbConnectionEditDialog : Window
     /// <returns>True if the property is supported; otherwise, false.</returns>
     private bool IsValidProp(DbConPropType PropType)
     {
-        return GetPropDef(PropType) != null;
+        return GetAdapter().IsValid(PropType);
     }
     /// <summary>
     /// Configures a text box for a connection property.
@@ -66,7 +68,10 @@ public partial class DbConnectionEditDialog : Window
         if (isValid)
         {
             Label.Text = def.Label;
-            TextBox.Text = def.DefaultValue;
+            if (fOriginal.Count == 0)
+            {
+                TextBox.Text = def.DefaultValue;
+            }
         }
     }
     /// <summary>
@@ -91,7 +96,7 @@ public partial class DbConnectionEditDialog : Window
         cboSslMode.IsEnabled = isValid;
         cboSslMode.ItemsSource = isValid ? def.ValidValues : Array.Empty<string>();
         cboSslMode.SelectedIndex = -1;
-        if (isValid && def.ValidValues.Length > 0)
+        if (fOriginal.Count == 0 && isValid && def.ValidValues.Length > 0)
             cboSslMode.SelectedIndex = 0;
     }
     /// <summary>
@@ -101,6 +106,12 @@ public partial class DbConnectionEditDialog : Window
     {
         if (fLoading)
             return;
+        fOriginal = [];
+        if (ConnectionInfo != null && ConnectionInfo.DbServerType == GetAdapter().ServerType
+            && !string.IsNullOrWhiteSpace(ConnectionInfo.ConnectionString))
+        {
+            fOriginal = GetAdapter().Parse(ConnectionInfo.ConnectionString);
+        }
         SetTextBox(edtServer, lblServer, DbConPropType.Server);
         SetTextBox(edtPort, lblPort, DbConPropType.Port);
         SetTextBox(edtDatabase, lblDatabase, DbConPropType.Database);
@@ -110,6 +121,11 @@ public partial class DbConnectionEditDialog : Window
         SetCheckBox(chTrustServerCertificate, DbConPropType.TrustServerCertificate);
         SetSslMode();
         SetTextBox(edtCharset, lblCharset, DbConPropType.Charset);
+        foreach (DbConProp Prop in fOriginal)
+        {
+            SetPropToControls(Prop);
+        }
+        fInitialControls = ReadControls();
         edtConnectionString.Text = "";
         txtMessage.Text = "";
     }
@@ -130,21 +146,21 @@ public partial class DbConnectionEditDialog : Window
     /// <param name="Value">The property value.</param>
     private void AddProp(List<DbConProp> Props, DbConPropType PropType, string Value)
     {
-        if (IsValidProp(PropType) && !string.IsNullOrWhiteSpace(Value))
+        if (IsValidProp(PropType) && !string.IsNullOrEmpty(Value))
             Props.Add(new DbConProp { PropType = PropType, Value = Value });
     }
     /// <summary>
     /// Returns connection properties from the UI controls.
     /// </summary>
     /// <returns>The connection properties.</returns>
-    private List<DbConProp> GetPropsFromControls()
+    private List<DbConProp> ReadControls()
     {
         var result = new List<DbConProp>();
         AddProp(result, DbConPropType.Server, GetText(edtServer));
         AddProp(result, DbConPropType.Port, GetText(edtPort));
         AddProp(result, DbConPropType.Database, GetText(edtDatabase));
         AddProp(result, DbConPropType.UserId, GetText(edtUserId));
-        AddProp(result, DbConPropType.Password, GetText(edtPassword));
+        AddProp(result, DbConPropType.Password, edtPassword.Text);
         if (IsValidProp(DbConPropType.IntegratedSecurity))
             AddProp(result, DbConPropType.IntegratedSecurity, chIntegratedSecurity.IsChecked == true ? "True" : "False");
         if (IsValidProp(DbConPropType.TrustServerCertificate))
@@ -153,6 +169,32 @@ public partial class DbConnectionEditDialog : Window
             AddProp(result, DbConPropType.SslMode, cboSslMode.SelectedItem.ToString());
         AddProp(result, DbConPropType.Charset, GetText(edtCharset));
         return result;
+    }
+    /// <summary>
+    /// Preserves unedited values, including explicit empty values and driver options
+    /// that have no matching control. Missing options remain absent until edited.
+    /// </summary>
+    private List<DbConProp> GetPropsFromControls()
+    {
+        List<DbConProp> Current = ReadControls();
+        if (fOriginal.Count == 0)
+        {
+            return Current;
+        }
+        List<DbConProp> Result = [.. fOriginal];
+        foreach (DbConPropDef Def in GetAdapter().PropDefs)
+        {
+            DbConProp Edited = Current.Find(Def.PropType);
+            if (Edited?.Value != fInitialControls.Find(Def.PropType)?.Value)
+            {
+                Result.RemoveAll(Item => Item.PropType == Def.PropType);
+                if (Edited != null)
+                {
+                    Result.Add(Edited);
+                }
+            }
+        }
+        return Result;
     }
     /// <summary>
     /// Applies a connection property to the UI controls.
@@ -191,12 +233,6 @@ public partial class DbConnectionEditDialog : Window
         edtCommandTimeoutSeconds.Text = ConnectionInfo.CommandTimeoutSeconds.ToString();
         fLoading = false;
         ApplyProvider();
-        if (!string.IsNullOrWhiteSpace(ConnectionInfo.ConnectionString))
-        {
-            var props = GetAdapter().Parse(ConnectionInfo.ConnectionString);
-            foreach (var prop in props)
-                SetPropToControls(prop);
-        }
     }
     /// <summary>
     /// Validates the connection information.
@@ -236,7 +272,19 @@ public partial class DbConnectionEditDialog : Window
     {
         try
         {
-            edtConnectionString.Text = ConstructConnectionString();
+            List<DbConProp> Preview = [];
+            foreach (DbConProp Item in GetPropsFromControls())
+            {
+                if (Item.PropType is DbConPropType.Password or DbConPropType.Other)
+                {
+                    Preview.Add(new DbConProp { PropType = Item.PropType, Keyword = Item.Keyword, Value = "********" });
+                }
+                else
+                {
+                    Preview.Add(Item);
+                }
+            }
+            edtConnectionString.Text = GetAdapter().Construct(Preview);
         }
         catch (Exception ex)
         {
@@ -248,10 +296,11 @@ public partial class DbConnectionEditDialog : Window
     /// </summary>
     private void SaveConnectionInfo()
     {
+        string Native = ConstructConnectionString();
         ConnectionInfo.Name = GetText(edtName);
         ConnectionInfo.DbServerType = (DbServerType)cboDbServerType.SelectedItem;
         ConnectionInfo.CommandTimeoutSeconds = edtCommandTimeoutSeconds.AsInt(ConnectionInfo.CommandTimeoutSeconds);
-        ConnectionInfo.ConnectionString = ConstructConnectionString();
+        ConnectionInfo.ConnectionString = Native;
     }
     /// <summary>
     /// Tests the current connection information.
@@ -289,7 +338,6 @@ public partial class DbConnectionEditDialog : Window
     {
         try
         {
-            SaveConnectionInfo();
             await TestConnection();
         }
         catch (Exception ex)

@@ -52,12 +52,11 @@ static public partial class AppHost
     {
         DbConnectionInfo ConnectionInfo = Db.GetDefaultConnectionInfo();
         SqlProvider Provider = ConnectionInfo.GetSqlProvider();
-        string ConnectionString = ConnectionInfo.ConnectionString;
 
-        if (!Provider.DatabaseExists(ConnectionString) && Provider.CanCreateDatabases)
+        if (!Provider.DatabaseExists(ConnectionInfo) && Provider.CanCreateDatabases)
         {
-            Provider.CreateDatabase(ConnectionString);
-            await MessageBox.Info($"An empty SQLite database has been created.{Environment.NewLine}{Environment.NewLine}{ConnectionString}", StartupMainWindow);
+            Provider.CreateDatabase(ConnectionInfo);
+            await MessageBox.Info($"An empty SQLite database has been created.{Environment.NewLine}{Environment.NewLine}{Provider.GetDatabaseName(ConnectionInfo.NativeConnectionString)}", StartupMainWindow);
         }
     }
     /// <summary>

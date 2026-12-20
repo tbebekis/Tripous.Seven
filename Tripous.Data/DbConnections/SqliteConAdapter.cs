@@ -14,46 +14,24 @@ namespace Tripous.Data;
 /// </summary>
 public class SqliteConAdapter : DbConAdapter
 {
-    // ● protected methods
     /// <summary>
-    /// Does nothing because SQLite does not use a server value.
+    /// Defines the native keywords and additional input aliases for this driver.
     /// </summary>
-    protected override void WriteServer(List<string> Parts, List<DbConProp> Props)
+    public SqliteConAdapter() : base([
+        new DbConPropDef { PropType = DbConPropType.Database, NativeKey = "Data Source", Label = "File Path", IsRequired = true, Aliases = ["DataSource", "Filename"] },
+        new DbConPropDef { PropType = DbConPropType.Password, NativeKey = "Password", Label = "Password", Aliases = ["Pwd"] }
+    ])
     {
-    }
-    /// <summary>
-    /// Does nothing because SQLite does not use a port value.
-    /// </summary>
-    protected override void WritePort(List<string> Parts, List<DbConProp> Props)
-    {
-    }
-    /// <summary>
-    /// Writes the database file path using the Data Source key.
-    /// </summary>
-    protected override void WriteDatabase(List<string> Parts, List<DbConProp> Props)
-    {
-        Add(Parts, "Data Source", Find(Props, DbConPropType.Database));
     }
 
-    /// <summary>
-    /// Reads the database file path from the Data Source or Database key.
-    /// </summary>
-    protected override void ReadDatabase(Dictionary<string, string> Dict, List<DbConProp> Props)
-    {
-        string FilePath = Read(Dict, "Data Source", "Database");
-        Add(Props, DbConPropType.Database, FilePath);
-    }
-
-    // ● properties
     /// <summary>
     /// Gets the database server type handled by this adapter.
     /// </summary>
-    public override DbServerType ServerType => DbServerType.Sqlite;
-    /// <summary>
-    /// Gets the connection property definitions supported by SQLite.
-    /// </summary>
-    public override DbConPropDef[] PropDefs => [
-        new DbConPropDef { PropType = DbConPropType.Database, Label = "File Path", IsRequired = true, Aliases = ["Data Source", "Database"] },
-        new DbConPropDef { PropType = DbConPropType.Password, Label = "Password", Aliases = ["Password"] }
-    ];
+    public override DbServerType ServerType
+    {
+        get
+        {
+            return DbServerType.Sqlite;
+        }
+    }
 }

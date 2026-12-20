@@ -287,11 +287,11 @@ public partial class DbConnectionExplorerControl : UserControl
         if (!Options.AllowCreateDatabases)
             return;
         SqlProvider Provider = ConnectionInfo.GetSqlProvider();
-        if (!Provider.CanCreateDatabases || Provider.DatabaseExists(ConnectionInfo.ConnectionString))
+        if (!Provider.CanCreateDatabases || Provider.DatabaseExists(ConnectionInfo))
             return;
         bool Flag = await MessageBox.YesNo($"Create database for connection '{ConnectionInfo.Name}'?", this);
         if (Flag)
-            Provider.CreateDatabase(ConnectionInfo.ConnectionString);
+            Provider.CreateDatabase(ConnectionInfo);
     }
     async Task RefreshSchema()
     {

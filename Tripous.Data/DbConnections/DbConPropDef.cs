@@ -13,7 +13,23 @@ namespace Tripous.Data;
 /// </summary>
 public class DbConPropDef
 {
+    /// <summary>
+    /// Copies the definition so editor changes cannot affect the shared adapter.
+    /// </summary>
+    internal DbConPropDef Copy()
+    {
+        DbConPropDef Result = (DbConPropDef)MemberwiseClone();
+        Result.Aliases = [.. Aliases];
+        Result.ValidValues = [.. ValidValues];
+        return Result;
+    }
+
     // ● properties
+    /// <summary>
+    /// Gets or sets the native output keyword. Composite components may omit it.
+    /// </summary>
+    public string NativeKey { get; set; }
+
     /// <summary>
     /// Gets or sets the connection property type.
     /// </summary>

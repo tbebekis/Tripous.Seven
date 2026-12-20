@@ -13,78 +13,61 @@ namespace Tripous.Data;
 /// </summary>
 public class MsSqlConAdapter : DbConAdapter
 {
-    // ● protected methods
     /// <summary>
-    /// Writes the server and port using the SQL Server Data Source syntax.
+    /// Defines the native keywords and additional input aliases for this driver.
     /// </summary>
-    protected override void WriteServer(List<string> Parts, List<DbConProp> Props)
+    public MsSqlConAdapter() : base([
+        new DbConPropDef { PropType = DbConPropType.Server, NativeKey = "Data Source", Label = "Server", IsRequired = true, Aliases = ["DataSource", "Address", "Addr", "Network Address"] },
+        new DbConPropDef { PropType = DbConPropType.Port, Label = "Port", DefaultValue = "1433" },
+        new DbConPropDef { PropType = DbConPropType.Database, NativeKey = "Initial Catalog", Label = "Database", IsRequired = true },
+        new DbConPropDef { PropType = DbConPropType.UserId, NativeKey = "User Id", Label = "User Id", Aliases = ["UID", "User", "Username"] },
+        new DbConPropDef { PropType = DbConPropType.Password, NativeKey = "Password", Label = "Password", Aliases = ["Pwd"] },
+        new DbConPropDef { PropType = DbConPropType.IntegratedSecurity, NativeKey = "Integrated Security", Label = "Integrated Security", ValidValues = ["True", "False"], Aliases = ["Trusted_Connection"] },
+        new DbConPropDef { PropType = DbConPropType.TrustServerCertificate, NativeKey = "TrustServerCertificate", Label = "Trust Server Certificate", ValidValues = ["True", "False"], Aliases = ["Trust Server Certificate"] }
+    ])
     {
-        var server = Find(Props, DbConPropType.Server);
-        var port = Find(Props, DbConPropType.Port);
-        if (string.IsNullOrWhiteSpace(server))
-            return;
-        Add(Parts, "Data Source", string.IsNullOrWhiteSpace(port) ? server : server + "," + port);
-    }
-    /// <summary>
-    /// Does nothing because SQL Server stores the port as part of the Data Source value.
-    /// </summary>
-    protected override void WritePort(List<string> Parts, List<DbConProp> Props)
-    {
-    }
-    /// <summary>
-    /// Writes the database name using the Initial Catalog key.
-    /// </summary>
-    protected override void WriteDatabase(List<string> Parts, List<DbConProp> Props)
-    {
-        Add(Parts, "Initial Catalog", Find(Props, DbConPropType.Database));
-    }
-    /// <summary>
-    /// Writes the TrustServerCertificate setting.
-    /// </summary>
-    protected override void WriteTrustServerCertificate(List<string> Parts, List<DbConProp> Props)
-    {
-        Add(Parts, "TrustServerCertificate", Find(Props, DbConPropType.TrustServerCertificate));
     }
 
     /// <summary>
-    /// Reads the server name from the SQL Server Data Source value.
+    /// Reads the port from a SQL Server Data Source or Server value.
     /// </summary>
-    protected override void ReadServer(Dictionary<string, string> Dict, List<DbConProp> Props)
+    protected override void ReadOption(List<DbConProp> Props, DbConPropType Type, string Key, string Value)
     {
-        var value = Read(Dict, "Data Source", "Server");
-        if (string.IsNullOrWhiteSpace(value))
-            return;
-        var index = value.LastIndexOf(',');
-        Add(Props, DbConPropType.Server, index > 0 ? value.Substring(0, index) : value);
-    }
-    /// <summary>
-    /// Reads the port from the SQL Server Data Source value.
-    /// </summary>
-    protected override void ReadPort(Dictionary<string, string> Dict, List<DbConProp> Props)
-    {
-        var value = Read(Dict, "Data Source", "Server");
-        if (string.IsNullOrWhiteSpace(value))
-            return;
-        var index = value.LastIndexOf(',');
-        if (index > 0 && index < value.Length - 1)
-            Add(Props, DbConPropType.Port, value.Substring(index + 1));
+        int Comma = Value.LastIndexOf(',');
+        if (Type == DbConPropType.Server && Comma > 0 && Comma < Value.Length - 1
+            && Value[(Comma + 1)..].All(char.IsAsciiDigit))
+        {
+            Merge(Props, DbConPropType.Port, Key, Value[(Comma + 1)..]);
+            Value = Value[..Comma];
+        }
+        base.ReadOption(Props, Type, Key, Value);
     }
 
-    // ● properties
+    /// <summary>
+    /// Writes a single SQL Server endpoint, rejecting ambiguous port combinations.
+    /// </summary>
+    protected override string NativeValue(List<DbConProp> Props, DbConPropType Type)
+    {
+        string Value = base.NativeValue(Props, Type);
+        if (Type == DbConPropType.Server && Props.Find(DbConPropType.Port) is DbConProp Port)
+        {
+            if (string.IsNullOrWhiteSpace(Value) || Value.Contains(',') || Value.StartsWith("np:", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new FormatException("Cannot combine Port with a missing or opaque SQL Server Data Source.");
+            }
+            return Value + "," + Port.Value;
+        }
+        return Value;
+    }
+
     /// <summary>
     /// Gets the database server type handled by this adapter.
     /// </summary>
-    public override DbServerType ServerType => DbServerType.MsSql;
-    /// <summary>
-    /// Gets the connection property definitions supported by SQL Server.
-    /// </summary>
-    public override DbConPropDef[] PropDefs => [
-        new DbConPropDef { PropType = DbConPropType.Server, Label = "Server", IsRequired = true, Aliases = ["Server", "Data Source"] },
-        new DbConPropDef { PropType = DbConPropType.Port, Label = "Port", DefaultValue = "1433", Aliases = ["Port"] },
-        new DbConPropDef { PropType = DbConPropType.Database, Label = "Database", IsRequired = true, Aliases = ["Database", "Initial Catalog"] },
-        new DbConPropDef { PropType = DbConPropType.UserId, Label = "User Id", Aliases = ["User Id", "UID"] },
-        new DbConPropDef { PropType = DbConPropType.Password, Label = "Password", Aliases = ["Password", "Pwd"] },
-        new DbConPropDef { PropType = DbConPropType.IntegratedSecurity, Label = "Integrated Security", Aliases = ["Integrated Security", "Trusted_Connection"], ValidValues = ["True", "False"] },
-        new DbConPropDef { PropType = DbConPropType.TrustServerCertificate, Label = "Trust Server Certificate", Aliases = ["TrustServerCertificate"], ValidValues = ["True", "False"] }
-    ];
+    public override DbServerType ServerType
+    {
+        get
+        {
+            return DbServerType.MsSql;
+        }
+    }
 }

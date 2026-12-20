@@ -130,7 +130,7 @@ public sealed class HomeController : Controller
         try
         {
             DbConnectionInfo Connection = Database.GetConfiguredConnection() ?? Form.BuildConnection();
-            string ConnectionString = Connection.ConnectionString;
+            string ConnectionString = Connection.NativeConnectionString;
             if (Connection.DbServerType == DbServerType.Sqlite)
             {
                 SqliteConnectionStringBuilder Settings = new(ConnectionString);

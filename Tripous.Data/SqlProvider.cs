@@ -100,7 +100,14 @@ public abstract class SqlProvider
     public virtual bool CanConnect(DbConnectionInfo ConnectionInfo, bool ThrowIfNot = false)
     {
         ArgumentNullException.ThrowIfNull(ConnectionInfo);
-        return CanConnect(ConnectionInfo.ConnectionString, ThrowIfNot);
+        try
+        {
+            return CanConnect(ConnectionInfo.NativeConnectionString, ThrowIfNot);
+        }
+        catch when (!ThrowIfNot)
+        {
+            return false;
+        }
     }
     /// <summary>
     /// Checks whether the database accepts connections, retrying up to the supplied attempt count.
@@ -132,7 +139,7 @@ public abstract class SqlProvider
     public virtual DbConnection OpenConnection(DbConnectionInfo ConnectionInfo)
     {
         ArgumentNullException.ThrowIfNull(ConnectionInfo);
-        return OpenConnection(ConnectionInfo.ConnectionString);
+        return OpenConnection(ConnectionInfo.NativeConnectionString);
     }
     /// <summary>
     /// Opens a connection and disposes it if opening fails.
@@ -159,7 +166,7 @@ public abstract class SqlProvider
     public virtual string GetServerVersion(DbConnectionInfo ConnectionInfo)
     {
         ArgumentNullException.ThrowIfNull(ConnectionInfo);
-        return GetServerVersion(ConnectionInfo.ConnectionString);
+        return GetServerVersion(ConnectionInfo.NativeConnectionString);
     }
     /// <summary>
     /// Reads the database engine version reported by an open connection.
@@ -182,8 +189,8 @@ public abstract class SqlProvider
         ArgumentNullException.ThrowIfNull(ConnectionInfo);
         IsolationLevel Level = ConnectionInfo.TransactionIsolationLevel;
         return Level == IsolationLevel.Unspecified
-            ? BeginTransactionContext(ConnectionInfo.ConnectionString)
-            : BeginTransactionContext(ConnectionInfo.ConnectionString, Level);
+            ? BeginTransactionContext(ConnectionInfo.NativeConnectionString)
+            : BeginTransactionContext(ConnectionInfo.NativeConnectionString, Level);
     }
     /// <summary>
     /// Starts a transaction and returns its owning context.
@@ -233,7 +240,7 @@ public abstract class SqlProvider
     public virtual bool DatabaseExists(DbConnectionInfo ConnectionInfo)
     {
         ArgumentNullException.ThrowIfNull(ConnectionInfo);
-        return DatabaseExists(ConnectionInfo.ConnectionString);
+        return DatabaseExists(ConnectionInfo.NativeConnectionString);
     }
 
     /// <summary>
@@ -343,7 +350,7 @@ public abstract class SqlProvider
     public virtual bool CreateDatabase(DbConnectionInfo ConnectionInfo)
     {
         ArgumentNullException.ThrowIfNull(ConnectionInfo);
-        return CreateDatabase(ConnectionInfo.ConnectionString);
+        return CreateDatabase(ConnectionInfo.NativeConnectionString);
     }
 
     /// <summary>

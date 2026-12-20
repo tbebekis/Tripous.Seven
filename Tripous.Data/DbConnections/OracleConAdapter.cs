@@ -13,105 +13,98 @@ namespace Tripous.Data;
 /// </summary>
 public class OracleConAdapter : DbConAdapter
 {
-    // ● protected methods
     /// <summary>
-    /// Does nothing because Oracle writes the server as part of the Data Source value.
+    /// Defines the native keywords and additional input aliases for this driver.
     /// </summary>
-    protected override void WriteServer(List<string> Parts, List<DbConProp> Props)
+    public OracleConAdapter() : base([
+        new DbConPropDef { PropType = DbConPropType.Server, Label = "Server", Aliases = ["Host"] },
+        new DbConPropDef { PropType = DbConPropType.Port, Label = "Port", DefaultValue = "1521" },
+        new DbConPropDef { PropType = DbConPropType.Database, NativeKey = "Data Source", Label = "Service Name / Data Source", IsRequired = true, Aliases = ["DataSource"] },
+        new DbConPropDef { PropType = DbConPropType.UserId, NativeKey = "User Id", Label = "User Id", IsRequired = true, Aliases = ["UID", "User", "Username"] },
+        new DbConPropDef { PropType = DbConPropType.Password, NativeKey = "Password", Label = "Password", Aliases = ["Pwd"] },
+        new DbConPropDef { PropType = DbConPropType.IntegratedSecurity, NativeKey = "Integrated Security", Label = "Integrated Security", ValidValues = ["True", "False"], Aliases = ["Trusted_Connection"] }
+    ])
     {
-    }
-    /// <summary>
-    /// Does nothing because Oracle writes the port as part of the Data Source value.
-    /// </summary>
-    protected override void WritePort(List<string> Parts, List<DbConProp> Props)
-    {
-    }
-    /// <summary>
-    /// Writes the Oracle Data Source value using server, port and service name when available.
-    /// </summary>
-    protected override void WriteDatabase(List<string> Parts, List<DbConProp> Props)
-    {
-        var server = Find(Props, DbConPropType.Server);
-        var port = Find(Props, DbConPropType.Port);
-        var service = Find(Props, DbConPropType.Database);
-        if (!string.IsNullOrWhiteSpace(server) && !string.IsNullOrWhiteSpace(service))
-            Add(Parts, "Data Source", string.IsNullOrWhiteSpace(port) ? "//" + server + "/" + service : "//" + server + ":" + port + "/" + service);
-        else
-            Add(Parts, "Data Source", service);
     }
 
     /// <summary>
-    /// Reads the Oracle server from the Data Source value.
+    /// Splits simple Easy Connect endpoints. Retains aliases and complex descriptors unchanged.
     /// </summary>
-    protected override void ReadServer(Dictionary<string, string> Dict, List<DbConProp> Props)
+    protected override void ReadOption(List<DbConProp> Props, DbConPropType Type, string Key, string Value)
     {
-        string dataSource = Read(Dict, "Data Source");
-        if (string.IsNullOrEmpty(dataSource) || dataSource.StartsWith('('))
-            return;
-        if (dataSource.StartsWith("//", StringComparison.Ordinal))
-            dataSource = dataSource[2..];
-        var slashIndex = dataSource.IndexOf('/');
-        if (slashIndex < 0)
-            return;
-        var hostPart = dataSource.Substring(0, slashIndex);
-        var colonIndex = hostPart.EndsWith(']') ? -1 : hostPart.LastIndexOf(':');
-        if (colonIndex > 0)
-            Add(Props, DbConPropType.Server, hostPart.Substring(0, colonIndex));
-        else
-            Add(Props, DbConPropType.Server, hostPart);
-    }
-    /// <summary>
-    /// Reads the Oracle port from the Data Source value.
-    /// </summary>
-    protected override void ReadPort(Dictionary<string, string> Dict, List<DbConProp> Props)
-    {
-        string dataSource = Read(Dict, "Data Source");
-        if (string.IsNullOrEmpty(dataSource) || dataSource.StartsWith('('))
-            return;
-        if (dataSource.StartsWith("//", StringComparison.Ordinal))
-            dataSource = dataSource[2..];
-        var slashIndex = dataSource.IndexOf('/');
-        if (slashIndex < 0)
-            return;
-        var hostPart = dataSource.Substring(0, slashIndex);
-        var colonIndex = hostPart.EndsWith(']') ? -1 : hostPart.LastIndexOf(':');
-        if (colonIndex > 0 && colonIndex < hostPart.Length - 1)
-            Add(Props, DbConPropType.Port, hostPart.Substring(colonIndex + 1));
-    }
-    /// <summary>
-    /// Reads the Oracle service name or data source value.
-    /// </summary>
-    protected override void ReadDatabase(Dictionary<string, string> Dict, List<DbConProp> Props)
-    {
-        string dataSource = Read(Dict, "Data Source");
-        if (string.IsNullOrEmpty(dataSource) || dataSource.StartsWith('('))
+        if (Type != DbConPropType.Database)
         {
-            Add(Props, DbConPropType.Database, dataSource);
+            base.ReadOption(Props, Type, Key, Value);
             return;
         }
-        if (dataSource.StartsWith("//", StringComparison.Ordinal))
-            dataSource = dataSource[2..];
-        var slashIndex = dataSource.IndexOf('/');
-        if (slashIndex >= 0 && slashIndex < dataSource.Length - 1)
-            Add(Props, DbConPropType.Database, dataSource.Substring(slashIndex + 1));
-        else
-            Add(Props, DbConPropType.Database, dataSource);
+        bool Opaque = !Key.Equals("Database", StringComparison.OrdinalIgnoreCase);
+        if (Opaque)
+        {
+            var Match = System.Text.RegularExpressions.Regex.Match(Value,
+                @"^(?://)?(?<host>\[[^\]]+\]|[\w.-]+)(?::(?<port>[0-9]+))?/(?<service>[\w.$-]+)\z");
+            if (Match.Success)
+            {
+                Merge(Props, DbConPropType.Server, Key, Match.Groups["host"].Value);
+                if (Match.Groups["port"].Success)
+                {
+                    Merge(Props, DbConPropType.Port, Key, Match.Groups["port"].Value);
+                }
+                Value = Match.Groups["service"].Value;
+                Key = "Database";
+                Opaque = false;
+            }
+        }
+        if (Props.Find(Type) is DbConProp Existing && IsOpaque(Existing) != Opaque)
+        {
+            throw new FormatException("Cannot verify Database against an opaque Oracle Data Source.");
+        }
+        base.ReadOption(Props, Type, Key, Value);
     }
 
-    // ● properties
+    /// <summary>
+    /// Identifies a native source which could not be decomposed.
+    /// </summary>
+    private static bool IsOpaque(DbConProp Prop)
+    {
+        return Prop?.Keyword != null && !Prop.Keyword.Equals("Database", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Combines the server, port and service name into one Oracle Data Source.
+    /// </summary>
+    protected override string NativeValue(List<DbConProp> Props, DbConPropType Type)
+    {
+        if (Type != DbConPropType.Database)
+        {
+            return base.NativeValue(Props, Type);
+        }
+        DbConProp Service = Props.Find(Type);
+        string Server = Props.Find(DbConPropType.Server)?.Value;
+        string Port = Props.Find(DbConPropType.Port)?.Value;
+        if (Server == null && Port == null)
+        {
+            return Service?.Value;
+        }
+        if (IsOpaque(Service) || Service?.Value.StartsWith('(') == true)
+        {
+            throw new FormatException("Cannot verify Server or Port against an opaque Oracle Data Source.");
+        }
+        if (string.IsNullOrWhiteSpace(Server) || string.IsNullOrWhiteSpace(Service?.Value))
+        {
+            throw new FormatException("Oracle needs both Server and Database to compose a Data Source.");
+        }
+        string Endpoint = Port == null ? Server : Server + ":" + Port;
+        return "//" + Endpoint + "/" + Service.Value;
+    }
+
     /// <summary>
     /// Gets the database server type handled by this adapter.
     /// </summary>
-    public override DbServerType ServerType => DbServerType.Oracle;
-    /// <summary>
-    /// Gets the connection property definitions supported by Oracle.
-    /// </summary>
-    public override DbConPropDef[] PropDefs => [
-        new DbConPropDef { PropType = DbConPropType.Server, Label = "Server" },
-        new DbConPropDef { PropType = DbConPropType.Port, Label = "Port", DefaultValue = "1521" },
-        new DbConPropDef { PropType = DbConPropType.Database, Label = "Service Name / Data Source", IsRequired = true, Aliases = ["Data Source"] },
-        new DbConPropDef { PropType = DbConPropType.UserId, Label = "User Id", IsRequired = true, Aliases = ["User Id"] },
-        new DbConPropDef { PropType = DbConPropType.Password, Label = "Password", Aliases = ["Password"] },
-        new DbConPropDef { PropType = DbConPropType.IntegratedSecurity, Label = "Integrated Security", Aliases = ["Integrated Security"], ValidValues = ["True", "False"] }
-    ];
+    public override DbServerType ServerType
+    {
+        get
+        {
+            return DbServerType.Oracle;
+        }
+    }
 }

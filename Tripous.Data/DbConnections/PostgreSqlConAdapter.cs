@@ -13,51 +13,29 @@ namespace Tripous.Data;
 /// </summary>
 public class PostgreSqlConAdapter : DbConAdapter
 {
-    // ● protected methods
     /// <summary>
-    /// Writes the server value using the PostgreSQL Host key.
+    /// Defines the native keywords and additional input aliases for this driver.
     /// </summary>
-    protected override void WriteServer(List<string> Parts, List<DbConProp> Props)
+    public PostgreSqlConAdapter() : base([
+        new DbConPropDef { PropType = DbConPropType.Server, NativeKey = "Host", Label = "Host", IsRequired = true, Aliases = ["DataSource", "Data Source"] },
+        new DbConPropDef { PropType = DbConPropType.Port, NativeKey = "Port", Label = "Port", DefaultValue = "5432" },
+        new DbConPropDef { PropType = DbConPropType.Database, NativeKey = "Database", Label = "Database", IsRequired = true, Aliases = ["Initial Catalog"] },
+        new DbConPropDef { PropType = DbConPropType.UserId, NativeKey = "Username", Label = "Username", IsRequired = true, Aliases = ["User Id", "UID", "User"] },
+        new DbConPropDef { PropType = DbConPropType.Password, NativeKey = "Password", Label = "Password", Aliases = ["Pwd"] },
+        new DbConPropDef { PropType = DbConPropType.SslMode, NativeKey = "SSL Mode", Label = "SSL Mode", ValidValues = ["Disable", "Prefer", "Require", "VerifyCA", "VerifyFull"] },
+        new DbConPropDef { PropType = DbConPropType.TrustServerCertificate, NativeKey = "Trust Server Certificate", Label = "Trust Server Certificate", ValidValues = ["True", "False"] }
+    ])
     {
-        Add(Parts, "Host", Find(Props, DbConPropType.Server));
-    }
-    /// <summary>
-    /// Writes the user id value using the PostgreSQL Username key.
-    /// </summary>
-    protected override void WriteUserId(List<string> Parts, List<DbConProp> Props)
-    {
-        Add(Parts, "Username", Find(Props, DbConPropType.UserId));
-    }
-    /// <summary>
-    /// Writes the SSL mode setting.
-    /// </summary>
-    protected override void WriteSslMode(List<string> Parts, List<DbConProp> Props)
-    {
-        Add(Parts, "SSL Mode", Find(Props, DbConPropType.SslMode));
-    }
-    /// <summary>
-    /// Writes the trust server certificate setting.
-    /// </summary>
-    protected override void WriteTrustServerCertificate(List<string> Parts, List<DbConProp> Props)
-    {
-        Add(Parts, "Trust Server Certificate", Find(Props, DbConPropType.TrustServerCertificate));
     }
 
-    // ● properties
     /// <summary>
     /// Gets the database server type handled by this adapter.
     /// </summary>
-    public override DbServerType ServerType => DbServerType.PostgreSql;
-    /// <summary>
-    /// Gets the connection property definitions supported by PostgreSQL.
-    /// </summary>
-    public override DbConPropDef[] PropDefs => [
-        new DbConPropDef { PropType = DbConPropType.Server, Label = "Host", IsRequired = true, Aliases = ["Host", "Server"] },
-        new DbConPropDef { PropType = DbConPropType.Port, Label = "Port", DefaultValue = "5432", Aliases = ["Port"] },
-        new DbConPropDef { PropType = DbConPropType.Database, Label = "Database", IsRequired = true, Aliases = ["Database"] },
-        new DbConPropDef { PropType = DbConPropType.UserId, Label = "Username", IsRequired = true, Aliases = ["Username", "User Id", "User"] },
-        new DbConPropDef { PropType = DbConPropType.Password, Label = "Password", Aliases = ["Password", "Pwd"] },
-        new DbConPropDef { PropType = DbConPropType.SslMode, Label = "SSL Mode", Aliases = ["SSL Mode", "SslMode"], ValidValues = ["Disable", "Prefer", "Require", "VerifyCA", "VerifyFull"] },
-        new DbConPropDef { PropType = DbConPropType.TrustServerCertificate, Label = "Trust Server Certificate", Aliases = ["Trust Server Certificate"], ValidValues = ["True", "False"] }
-    ];
+    public override DbServerType ServerType
+    {
+        get
+        {
+            return DbServerType.PostgreSql;
+        }
+    }
 }

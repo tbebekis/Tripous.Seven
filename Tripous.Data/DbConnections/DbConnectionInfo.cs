@@ -17,6 +17,11 @@ namespace Tripous.Data;
 /// </summary>
 public class DbConnectionInfo
 {
+    private readonly object fSync = new();
+    private DbServerType fDbServerType = DbServerType.Sqlite;
+    private string fConnectionString = "";
+    private string fNativeConnectionString;
+
     // ● public
     /// <summary>
     /// Returns the adapter for editing this connection's string.
@@ -35,11 +40,67 @@ public class DbConnectionInfo
     /// <summary>
     /// Gets or sets the type of database server.
     /// </summary>
-    public DbServerType DbServerType { get; set; } = DbServerType.Sqlite;
+    public DbServerType DbServerType
+    {
+        get
+        {
+            lock (fSync)
+            {
+                return fDbServerType;
+            }
+        }
+        set
+        {
+            lock (fSync)
+            {
+                if (fDbServerType != value)
+                {
+                    fDbServerType = value;
+                    fNativeConnectionString = null;
+                }
+            }
+        }
+    }
     /// <summary>
     /// Gets or sets the connection string.
     /// </summary>
-    public string ConnectionString { get; set; } = "";
+    public string ConnectionString
+    {
+        get
+        {
+            lock (fSync)
+            {
+                return fConnectionString;
+            }
+        }
+        set
+        {
+            lock (fSync)
+            {
+                if (fConnectionString != value)
+                {
+                    fConnectionString = value;
+                    fNativeConnectionString = null;
+                }
+            }
+        }
+    }
+    /// <summary>
+    /// Gets the cached driver text before runtime path normalization.
+    /// Failed conversions leave the original settings available for correction.
+    /// </summary>
+    [JsonIgnore]
+    public string NativeConnectionString
+    {
+        get
+        {
+            lock (fSync)
+            {
+                fNativeConnectionString ??= DbConAdapters.Get(fDbServerType).ToNativeConnectionString(fConnectionString);
+                return fNativeConnectionString;
+            }
+        }
+    }
     /// <summary>
     /// Gets or sets this connection's command timeout in seconds.
     /// New connections start with the default from Db.Settings.

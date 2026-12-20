@@ -13,297 +13,231 @@ namespace Tripous.Data;
 /// </summary>
 public abstract class DbConAdapter
 {
-    // ● private types
-    /// <summary>
-    /// Tracks which connection options are represented by the adapter's logical properties.
-    /// </summary>
-    sealed class ParsedProperties : Dictionary<string, string>
-    {
-        /// <summary>
-        /// Creates a case-insensitive dictionary of parsed options.
-        /// </summary>
-        public ParsedProperties() : base(StringComparer.OrdinalIgnoreCase) { }
-        /// <summary>
-        /// Gets the keywords consumed by the adapter's property readers.
-        /// </summary>
-        public HashSet<string> ReadKeys { get; } = new(StringComparer.OrdinalIgnoreCase);
-    }
+    private readonly DbConPropDef[] fDefinitions;
+    private readonly Dictionary<string, DbConPropType> fKeys = new(StringComparer.OrdinalIgnoreCase);
 
-    // ● protected methods
     /// <summary>
-    /// Returns the value of a connection property.
+    /// Captures the definitions and validates the keyword map once per adapter.
     /// </summary>
-    protected string Find(List<DbConProp> Props, DbConPropType Type)
+    protected DbConAdapter(DbConPropDef[] Definitions)
     {
-        var prop = Props.FirstOrDefault(item => item.PropType == Type);
-        return prop?.Value;
-    }
-    /// <summary>
-    /// Adds a connection string part when the value is present, quoting it as needed.
-    /// </summary>
-    protected void Add(List<string> Parts, string Name, string Value)
-    {
-        if (Value != null)
+        fDefinitions = Definitions.Select(Item => Item.Copy()).ToArray();
+        foreach (DbConPropDef Def in fDefinitions)
         {
-            DbConnectionStringBuilder Builder = new();
-            Builder[Name] = Value;
-            Parts.Add(Builder.ConnectionString);
-        }
-    }
-    /// <summary>
-    /// Adds a connection property when the keyword was present.
-    /// </summary>
-    protected void Add(List<DbConProp> Props, DbConPropType Type, string Value)
-    {
-        if (Value != null)
-            Props.Add(new DbConProp { PropType = Type, Value = Value });
-    }
-    /// <summary>
-    /// Returns true if the dictionary contains any of the specified names.
-    /// </summary>
-    protected bool Contains(Dictionary<string, string> Dict, params string[] Names)
-    {
-        foreach (var name in Names)
-        {
-            if (Dict.ContainsKey(name))
-                return true;
-        }
-        return false;
-    }
-    /// <summary>
-    /// Reads the first available value from the specified dictionary names.
-    /// </summary>
-    protected string Read(Dictionary<string, string> Dict, params string[] Names)
-    {
-        string Result = null;
-        foreach (string Name in Names)
-        {
-            if (Dict.TryGetValue(Name, out string Value))
+            Register(Def.PropType.ToString(), Def.PropType);
+            Register(Def.NativeKey, Def.PropType);
+            foreach (string Alias in Def.Aliases)
             {
-                if (Dict is ParsedProperties Parsed)
-                    Parsed.ReadKeys.Add(Name);
-                Result ??= Value;
+                Register(Alias, Def.PropType);
             }
         }
-        return Result;
-    }
-    /// <summary>
-    /// Parses a connection string into a case-insensitive dictionary, honoring quoted values.
-    /// </summary>
-    protected Dictionary<string, string> ParseToDictionary(string ConnectionString)
-    {
-        DbConnectionStringBuilder Builder = new() { ConnectionString = ConnectionString };
-        ParsedProperties Result = new();
-        foreach (string Key in Builder.Keys)
-            Result[Key] = (string)Builder[Key];
-        return Result;
-    }
-    /// <summary>
-    /// Writes the server property to the connection string parts.
-    /// </summary>
-    protected virtual void WriteServer(List<string> Parts, List<DbConProp> Props)
-    {
-        Add(Parts, "Server", Find(Props, DbConPropType.Server));
-    }
-    /// <summary>
-    /// Writes the port property to the connection string parts.
-    /// </summary>
-    protected virtual void WritePort(List<string> Parts, List<DbConProp> Props)
-    {
-        Add(Parts, "Port", Find(Props, DbConPropType.Port));
-    }
-    /// <summary>
-    /// Writes the database property to the connection string parts.
-    /// </summary>
-    protected virtual void WriteDatabase(List<string> Parts, List<DbConProp> Props)
-    {
-        Add(Parts, "Database", Find(Props, DbConPropType.Database));
-    }
-    /// <summary>
-    /// Writes the user id property to the connection string parts.
-    /// </summary>
-    protected virtual void WriteUserId(List<string> Parts, List<DbConProp> Props)
-    {
-        Add(Parts, "User Id", Find(Props, DbConPropType.UserId));
-    }
-    /// <summary>
-    /// Writes the password property to the connection string parts.
-    /// </summary>
-    protected virtual void WritePassword(List<string> Parts, List<DbConProp> Props)
-    {
-        Add(Parts, "Password", Find(Props, DbConPropType.Password));
-    }
-    /// <summary>
-    /// Writes the integrated security property to the connection string parts.
-    /// </summary>
-    protected virtual void WriteIntegratedSecurity(List<string> Parts, List<DbConProp> Props)
-    {
-        Add(Parts, "Integrated Security", Find(Props, DbConPropType.IntegratedSecurity));
-    }
-    /// <summary>
-    /// Writes the trust server certificate property to the connection string parts.
-    /// </summary>
-    protected virtual void WriteTrustServerCertificate(List<string> Parts, List<DbConProp> Props)
-    {
-        Add(Parts, "Trust Server Certificate", Find(Props, DbConPropType.TrustServerCertificate));
-    }
-    /// <summary>
-    /// Writes the SSL mode property to the connection string parts.
-    /// </summary>
-    protected virtual void WriteSslMode(List<string> Parts, List<DbConProp> Props)
-    {
-        Add(Parts, "SslMode", Find(Props, DbConPropType.SslMode));
-    }
-    /// <summary>
-    /// Writes the charset property to the connection string parts.
-    /// </summary>
-    protected virtual void WriteCharset(List<string> Parts, List<DbConProp> Props)
-    {
-        Add(Parts, "Charset", Find(Props, DbConPropType.Charset));
-    }
-    /// <summary>
-    /// Reads the server property from a parsed connection string.
-    /// </summary>
-    protected virtual void ReadServer(Dictionary<string, string> Dict, List<DbConProp> Props)
-    {
-        Add(Props, DbConPropType.Server, Read(Dict, "Server", "Data Source", "DataSource", "Host"));
-    }
-    /// <summary>
-    /// Reads the port property from a parsed connection string.
-    /// </summary>
-    protected virtual void ReadPort(Dictionary<string, string> Dict, List<DbConProp> Props)
-    {
-        Add(Props, DbConPropType.Port, Read(Dict, "Port"));
-    }
-    /// <summary>
-    /// Reads the database property from a parsed connection string.
-    /// </summary>
-    protected virtual void ReadDatabase(Dictionary<string, string> Dict, List<DbConProp> Props)
-    {
-        Add(Props, DbConPropType.Database, Read(Dict, "Database", "Initial Catalog", "Data Source"));
-    }
-    /// <summary>
-    /// Reads the user id property from a parsed connection string.
-    /// </summary>
-    protected virtual void ReadUserId(Dictionary<string, string> Dict, List<DbConProp> Props)
-    {
-        Add(Props, DbConPropType.UserId, Read(Dict, "User Id", "UID", "User", "Username"));
-    }
-    /// <summary>
-    /// Reads the password property from a parsed connection string.
-    /// </summary>
-    protected virtual void ReadPassword(Dictionary<string, string> Dict, List<DbConProp> Props)
-    {
-        Add(Props, DbConPropType.Password, Read(Dict, "Password", "Pwd"));
-    }
-    /// <summary>
-    /// Reads the integrated security property from a parsed connection string.
-    /// </summary>
-    protected virtual void ReadIntegratedSecurity(Dictionary<string, string> Dict, List<DbConProp> Props)
-    {
-        Add(Props, DbConPropType.IntegratedSecurity, Read(Dict, "Integrated Security", "Trusted_Connection"));
-    }
-    /// <summary>
-    /// Reads the trust server certificate property from a parsed connection string.
-    /// </summary>
-    protected virtual void ReadTrustServerCertificate(Dictionary<string, string> Dict, List<DbConProp> Props)
-    {
-        Add(Props, DbConPropType.TrustServerCertificate, Read(Dict, "Trust Server Certificate", "TrustServerCertificate"));
-    }
-    /// <summary>
-    /// Reads the SSL mode property from a parsed connection string.
-    /// </summary>
-    protected virtual void ReadSslMode(Dictionary<string, string> Dict, List<DbConProp> Props)
-    {
-        Add(Props, DbConPropType.SslMode, Read(Dict, "SslMode", "SSL Mode"));
-    }
-    /// <summary>
-    /// Reads the charset property from a parsed connection string.
-    /// </summary>
-    protected virtual void ReadCharset(Dictionary<string, string> Dict, List<DbConProp> Props)
-    {
-        Add(Props, DbConPropType.Charset, Read(Dict, "Charset", "Character Set"));
     }
 
-    // ● public methods
     /// <summary>
-    /// Constructs a connection string from the specified connection properties.
+    /// Allows multiple spellings only when their ownership is unambiguous.
+    /// </summary>
+    private void Register(string Key, DbConPropType Type)
+    {
+        if (string.IsNullOrWhiteSpace(Key))
+        {
+            return;
+        }
+        if (fKeys.TryGetValue(Key, out DbConPropType Existing) && Existing != Type)
+        {
+            throw new InvalidOperationException($"{GetType().Name} assigns '{Key}' to both {Existing} and {Type}.");
+        }
+        fKeys[Key] = Type;
+    }
+
+    /// <summary>
+    /// Finds the end of one value, skipping delimiters inside quotes and doubled quotes.
+    /// </summary>
+    private static int ValueEnd(string Text, int Index)
+    {
+        while (Index < Text.Length && char.IsWhiteSpace(Text[Index]))
+        {
+            Index++;
+        }
+        if (Index < Text.Length && Text[Index] is '"' or '\'')
+        {
+            char Quote = Text[Index++];
+            while (Index < Text.Length)
+            {
+                if (Text[Index++] != Quote)
+                {
+                    continue;
+                }
+                if (Index < Text.Length && Text[Index] == Quote)
+                {
+                    Index++;
+                    continue;
+                }
+                return Index;
+            }
+            throw new FormatException("Unterminated quoted connection option.");
+        }
+        int End = Text.IndexOf(';', Index);
+        return End < 0 ? Text.Length : End;
+    }
+
+    /// <summary>
+    /// Decodes one option at a time so the framework builder cannot overwrite duplicates.
+    /// Retains the original keyword spelling and explicit empty values.
+    /// </summary>
+    private static IEnumerable<KeyValuePair<string, string>> ReadPairs(string Text)
+    {
+        int Index = 0;
+        DbConnectionStringBuilder Builder = new();
+        while (Index < Text.Length)
+        {
+            if (Text[Index] == ';' || char.IsWhiteSpace(Text[Index]))
+            {
+                Index++;
+                continue;
+            }
+            int Start = Index;
+            while (Index < Text.Length && Text[Index] != ';')
+            {
+                if (Text[Index] == '=')
+                {
+                    if (Index + 1 == Text.Length || Text[Index + 1] != '=')
+                    {
+                        break;
+                    }
+                    Index++;
+                }
+                Index++;
+            }
+            if (Index == Text.Length || Text[Index] != '=' || Start == Index)
+            {
+                throw new FormatException("Expected a connection keyword and value.");
+            }
+            string Key = Text[Start..Index].TrimEnd().Replace("==", "=");
+            int End = ValueEnd(Text, Index + 1);
+            Index = End;
+            while (Index < Text.Length && char.IsWhiteSpace(Text[Index]))
+            {
+                Index++;
+            }
+            if (Index < Text.Length && Text[Index] != ';')
+            {
+                throw new FormatException("Expected a delimiter after a quoted connection option.");
+            }
+            try
+            {
+                Builder.ConnectionString = Text[Start..End];
+            }
+            catch (ArgumentException)
+            {
+                throw new FormatException("Invalid connection option syntax.");
+            }
+            Builder.TryGetValue(Key, out object Value);
+            yield return new KeyValuePair<string, string>(Key, (string)Value ?? "");
+        }
+    }
+
+    /// <summary>
+    /// Merges identical options without disclosing conflicting values.
+    /// </summary>
+    protected static void Merge(List<DbConProp> Props, DbConPropType Type, string Key, string Value)
+    {
+        DbConProp Existing = Props.FirstOrDefault(Item => Item.PropType == Type
+            && (Type != DbConPropType.Other || string.Equals(Item.Keyword, Key, StringComparison.OrdinalIgnoreCase)));
+        if (Existing == null)
+        {
+            Props.Add(new DbConProp { PropType = Type, Keyword = Key, Value = Value });
+        }
+        else if (Existing.Value != Value)
+        {
+            throw new FormatException($"Conflicting connection options '{Existing.Keyword}' and '{Key}' ({Type}).");
+        }
+    }
+
+    /// <summary>
+    /// Expands a recognized option into its logical components.
+    /// </summary>
+    protected virtual void ReadOption(List<DbConProp> Props, DbConPropType Type, string Key, string Value)
+    {
+        Merge(Props, Type, Key, Value);
+    }
+
+    /// <summary>
+    /// Returns the output value for a native keyword, including composite values.
+    /// </summary>
+    protected virtual string NativeValue(List<DbConProp> Props, DbConPropType Type)
+    {
+        return Props.Find(Type)?.Value;
+    }
+
+    /// <summary>
+    /// Reads standard and driver keywords in input order without applying editor defaults.
+    /// </summary>
+    public List<DbConProp> Parse(string ConnectionString)
+    {
+        ArgumentNullException.ThrowIfNull(ConnectionString);
+        List<DbConProp> Result = [];
+        foreach ((string Key, string Value) in ReadPairs(ConnectionString))
+        {
+            DbConPropType Type = fKeys.GetValueOrDefault(Key, DbConPropType.Other);
+            ReadOption(Result, Type, Key, Value);
+        }
+        return Result;
+    }
+
+    /// <summary>
+    /// Emits driver keywords and quotes each value using ADO.NET syntax.
     /// </summary>
     public string Construct(List<DbConProp> Props)
     {
         ArgumentNullException.ThrowIfNull(Props);
-        var parts = new List<string>();
-        if (IsValid(DbConPropType.Server))
-            WriteServer(parts, Props);
-        if (IsValid(DbConPropType.Port))
-            WritePort(parts, Props);
-        if (IsValid(DbConPropType.Database))
-            WriteDatabase(parts, Props);
-        if (IsValid(DbConPropType.UserId))
-            WriteUserId(parts, Props);
-        if (IsValid(DbConPropType.Password))
-            WritePassword(parts, Props);
-        if (IsValid(DbConPropType.IntegratedSecurity))
-            WriteIntegratedSecurity(parts, Props);
-        if (IsValid(DbConPropType.TrustServerCertificate))
-            WriteTrustServerCertificate(parts, Props);
-        if (IsValid(DbConPropType.SslMode))
-            WriteSslMode(parts, Props);
-        if (IsValid(DbConPropType.Charset))
-            WriteCharset(parts, Props);
-        foreach (DbConProp Prop in Props.Where(Item => Item.PropType == DbConPropType.Other))
-            Add(parts, Prop.Keyword, Prop.Value);
-        return string.Join(";", parts);
-    }
-    /// <summary>
-    /// Parses a connection string into logical properties and retains additional provider options.
-    /// </summary>
-    public List<DbConProp> Parse(string ConnectionString)
-    {
-        var result = new List<DbConProp>();
-        ArgumentNullException.ThrowIfNull(ConnectionString);
-        var dict = (ParsedProperties)ParseToDictionary(ConnectionString);
-        if (IsValid(DbConPropType.Server))
-            ReadServer(dict, result);
-        if (IsValid(DbConPropType.Port))
-            ReadPort(dict, result);
-        if (IsValid(DbConPropType.Database))
-            ReadDatabase(dict, result);
-        if (IsValid(DbConPropType.UserId))
-            ReadUserId(dict, result);
-        if (IsValid(DbConPropType.Password))
-            ReadPassword(dict, result);
-        if (IsValid(DbConPropType.IntegratedSecurity))
-            ReadIntegratedSecurity(dict, result);
-        if (IsValid(DbConPropType.TrustServerCertificate))
-            ReadTrustServerCertificate(dict, result);
-        if (IsValid(DbConPropType.SslMode))
-            ReadSslMode(dict, result);
-        if (IsValid(DbConPropType.Charset))
-            ReadCharset(dict, result);
-        foreach (var Entry in dict)
+        System.Text.StringBuilder Result = new();
+        foreach (DbConPropDef Def in fDefinitions)
         {
-            if (!dict.ReadKeys.Contains(Entry.Key))
-                result.Add(new DbConProp { PropType = DbConPropType.Other, Keyword = Entry.Key, Value = Entry.Value });
+            if (!string.IsNullOrEmpty(Def.NativeKey))
+            {
+                string Value = NativeValue(Props, Def.PropType);
+                if (Value != null)
+                {
+                    DbConnectionStringBuilder.AppendKeyValuePair(Result, Def.NativeKey, Value);
+                }
+            }
         }
-        return result;
+        foreach (DbConProp Prop in Props.Where(Item => Item.PropType == DbConPropType.Other))
+        {
+            DbConnectionStringBuilder.AppendKeyValuePair(Result, Prop.Keyword, Prop.Value);
+        }
+        return Result.ToString();
     }
+
     /// <summary>
-    /// Returns true if the specified connection property type is supported by this adapter.
+    /// Translates stored text without opening a connection or resolving runtime paths.
+    /// </summary>
+    public string ToNativeConnectionString(string ConnectionString)
+    {
+        return Construct(Parse(ConnectionString));
+    }
+
+    /// <summary>
+    /// Reports whether a logical option is defined by this adapter.
     /// </summary>
     public bool IsValid(DbConPropType Type)
     {
-        return PropDefs.Any(item => item.PropType == Type);
+        return fDefinitions.Any(Item => Item.PropType == Type);
     }
 
-
-    // ● properties
     /// <summary>
     /// Gets the database server type handled by this adapter.
     /// </summary>
     public abstract DbServerType ServerType { get; }
+
     /// <summary>
-    /// Gets the connection property definitions supported by this adapter.
+    /// Gets an isolated copy of the definitions for editors.
     /// </summary>
-    public abstract DbConPropDef[] PropDefs { get; }
+    public DbConPropDef[] PropDefs
+    {
+        get
+        {
+            return fDefinitions.Select(Item => Item.Copy()).ToArray();
+        }
+    }
 }

@@ -20,7 +20,10 @@ public sealed class DatabaseConnectionForm
         foreach (DbConPropDef Definition in Adapter.PropDefs)
         {
             Properties.TryGetValue(Definition.PropType, out string Value);
-            Value = Value?.Trim();
+            if (Definition.PropType != DbConPropType.Password)
+            {
+                Value = Value?.Trim();
+            }
             if (string.IsNullOrEmpty(Value))
             {
                 if (!ForPreview && Definition.IsRequired)

@@ -57,7 +57,7 @@ internal sealed class AppDb : AppDbBase
 
         string Version = Sys.GetAssemblyReleaseVersion(typeof(AppDb).Assembly);
         DbConnectionInfo Connection = CreateSqliteConnection(Path);
-        SqliteConnectionStringBuilder Settings = new(Connection.ConnectionString);
+        SqliteConnectionStringBuilder Settings = new(Connection.NativeConnectionString);
         if (PreparingSnapshot)
         {
             using (FileStream File = new(Path, FileMode.CreateNew, FileAccess.Write, FileShare.None))

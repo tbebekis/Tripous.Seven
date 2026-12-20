@@ -21,7 +21,7 @@ public class DbConProp
 
     // ● properties
     /// <summary>
-    /// Gets or sets the connection string keyword for an unmodeled provider option.
+    /// Gets or sets the input keyword, including the original spelling of unmodeled options.
     /// </summary>
     public string Keyword { get; set; }
 
