@@ -373,6 +373,28 @@ static public class SchemaParser
     }
 
     /// <summary>
+    /// Recognizes the literal constraint or an exact placeholder outside quoted values.
+    /// </summary>
+    static bool HasInlinePrimaryKey(List<Match> Entry, int TypeEnd)
+    {
+        for (int Index = TypeEnd; Index + 1 < Entry.Count; Index++)
+        {
+            Match First = Entry[Index];
+            Match Second = Entry[Index + 1];
+            if (Is(First.Value, "PRIMARY") && Is(Second.Value, "KEY"))
+            {
+                return true;
+            }
+            if (First.Value == "@" && First.Index + 1 == Second.Index
+                && "@" + Second.Value == Tripous.Data.SqlTypeTokens.CPRIMARY_KEY)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
     /// Reads the type, nullability and simple default for a completed column declaration.
     /// </summary>
     static void ReadColumnDefinition(List<Match> Entry, SchemaColumn Column)
@@ -391,8 +413,8 @@ static public class SchemaParser
 
         Column.TypeSql = string.Concat(Entry.Skip(1).Take(TypeEnd - 1).Select(Token => Token.Value));
         string[] Tail = Entry.Skip(TypeEnd).Select(Token => Token.Value.ToUpperInvariant()).ToArray();
+        Column.IsPrimaryKey = HasInlinePrimaryKey(Entry, TypeEnd);
         string Constraints = string.Join(" ", Tail);
-        Column.IsPrimaryKey = Constraints.Contains("PRIMARY KEY", StringComparison.Ordinal);
         Column.IsNullable = !Column.IsPrimaryKey && !Constraints.Contains("NOT NULL", StringComparison.Ordinal)
             && !Tail.Contains("NOT_NULL", StringComparer.Ordinal);
         int Default = Array.IndexOf(Tail, "DEFAULT");

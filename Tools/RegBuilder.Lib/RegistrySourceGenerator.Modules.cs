@@ -280,7 +280,7 @@ static public partial class RegistrySourceGenerator
         {
             "NVARCHAR" or "VARCHAR" or "CHAR" or "NCHAR" => (DataFieldType.String, Size, -1),
             "INT" or "INTEGER" or "SMALLINT" => (DataFieldType.Integer, -1, -1),
-            "BIGINT" => (DataFieldType.Int64, -1, -1),
+            "BIGINT" or "INT64" => (DataFieldType.Int64, -1, -1),
             "BOOL" or "BOOLEAN" => (DataFieldType.Boolean, -1, -1),
             "DATE" => (DataFieldType.Date, -1, -1),
             "DATE_TIME" or "DATETIME" or "TIMESTAMP" => (DataFieldType.DateTime, -1, -1),

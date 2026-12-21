@@ -339,9 +339,15 @@ END";
 
     // ● SQL type mappings
     /// <summary>
-    /// Gets the declaration for an integer identity column.
+    /// Gets the SQL Server identity modifier.
     /// </summary>
-    public override string AutoIncSql => "int identity(1,1)";
+    public override string AutoIncSql
+    {
+        get
+        {
+            return "identity(1,1)";
+        }
+    }
     /// <summary>
     /// Gets the type used for date and time fields.
     /// </summary>

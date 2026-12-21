@@ -344,14 +344,6 @@ public class SqlProviderPostgreSql : SqlProvider
 
     // ● SQL type mappings
     /// <summary>
-    /// Gets the PostgreSQL declaration for an auto-incrementing integer primary key.
-    /// </summary>
-    public override string PrimaryKeySql => "serial not null primary key";
-    /// <summary>
-    /// Gets the PostgreSQL declaration for an auto-incrementing integer field.
-    /// </summary>
-    public override string AutoIncSql => "serial";
-    /// <summary>
     /// Gets the PostgreSQL variable-length character type for Unicode text.
     /// </summary>
     public override string NVarcharSql => "varchar";

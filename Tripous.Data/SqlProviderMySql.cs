@@ -340,13 +340,15 @@ public class SqlProviderMySql : SqlProvider
 
     // ● SQL type mappings
     /// <summary>
-    /// Gets the declaration for an auto-incrementing integer primary key.
+    /// Gets the MySQL modifier for an indexed integer column.
     /// </summary>
-    public override string PrimaryKeySql => "integer auto_increment not null primary key";
-    /// <summary>
-    /// Gets the declaration for an auto-incrementing integer column.
-    /// </summary>
-    public override string AutoIncSql => "integer auto_increment";
+    public override string AutoIncSql
+    {
+        get
+        {
+            return "auto_increment";
+        }
+    }
     /// <summary>
     /// Gets the MySQL type name used for variable-length Unicode text.
     /// </summary>

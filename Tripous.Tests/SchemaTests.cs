@@ -521,4 +521,47 @@ VALUES ('2', 'M', 'Monthly', '{YYYY}-{MM}-{XXXX}', 4)");
                 File.Delete(FilePath);
         }
     }
+
+    /// <summary>
+    /// Executes both forms of key through the schema executor and verifies SQLite rowid behavior.
+    /// </summary>
+    [Fact]
+    public void SqliteGeneratesIntegerKeysAndPreservesStringKeys()
+    {
+        string FilePath = Path.Combine(Path.GetTempPath(), $"tripous-keys-{Guid.NewGuid():N}.db");
+        string Name = $"keys-{Guid.NewGuid():N}";
+        DbConnectionInfo Info = new() { Name = Name, ConnectionString = $"Data Source={FilePath};Pooling=False" };
+        try
+        {
+            Db.Connections.Add(Info);
+            Schema Schema = new() { Domain = "Keys", ConnectionName = Name };
+            SchemaVersion Version = Schema.FindOrAdd(1);
+            Version.Tables.Add(new SchemaItem
+            {
+                Name = "Customer",
+                SqlText = "CREATE TABLE Customer (Id INTEGER @AUTO_INC @NOT_NULL @PRIMARY_KEY)"
+            });
+            Version.Tables.Add(new SchemaItem
+            {
+                Name = "Product",
+                SqlText = "CREATE TABLE Product (Id @NVARCHAR(40) @NOT_NULL @PRIMARY_KEY)"
+            });
+            Version.Statements.Add("INSERT INTO Customer DEFAULT VALUES");
+            Version.Statements.Add("INSERT INTO Customer DEFAULT VALUES");
+            Version.StatementsAfter.Add("INSERT INTO Product VALUES ('A01')");
+            Schema.Execute();
+
+            SqlStore Store = new(Info);
+            Assert.Equal(2L, Store.Int64Result("SELECT MAX(Id) FROM Customer", -1));
+            Assert.Equal(1L, Store.Int64Result("SELECT pk FROM pragma_table_info('Customer') WHERE name = 'Id'", -1));
+            Assert.Equal(0L, Store.Int64Result("SELECT COUNT(*) FROM sqlite_master WHERE name = 'sqlite_sequence'", -1));
+            Assert.Equal("A01", Store.SelectResult("SELECT Id FROM Product"));
+            Assert.Throws<SqliteException>(() => Store.ExecSql("INSERT INTO Product VALUES ('A01')"));
+        }
+        finally
+        {
+            Db.Connections.Remove(Name);
+            File.Delete(FilePath);
+        }
+    }
 }

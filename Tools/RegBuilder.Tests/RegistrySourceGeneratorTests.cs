@@ -215,4 +215,59 @@ CREATE TABLE ReservationLine (Id int PRIMARY KEY, ResourceId int REFERENCES Reso
         Assert.Contains("ItemClassName: @\"ResourceItemPage\", IsReadOnly: true", Forms);
         Assert.Contains("Locator.Form = @\"Resources\";", RegistrySourceGenerator.GenerateLocators(Sql, "Demo", 1));
     }
+
+    /// <summary>
+    /// Keeps the DDL intact and derives the module key from the declared type.
+    /// </summary>
+    [Theory]
+    [InlineData("@NVARCHAR(40) @NOT_NULL @PRIMARY_KEY", "String", 40)]
+    [InlineData("INTEGER @NOT_NULL @PRIMARY_KEY", "Integer", -1)]
+    [InlineData("INTEGER @AUTO_INC @NOT_NULL @PRIMARY_KEY", "Integer", -1)]
+    [InlineData("@INT64 @AUTO_INC @PRIMARY_KEY", "Int64", -1)]
+    [InlineData("INTEGER @AUTO_INC PRIMARY KEY", "Integer", -1)]
+    public void GeneratesTypedKeys(string Definition, string Type, int Length)
+    {
+        string Sql = $@"/*
+Module: Customer
+*/
+CREATE TABLE Customer (Id {Definition});";
+        Assert.Contains("Id " + Definition, SchemaSourceGenerator.Generate(Sql, "Demo", 1));
+        string Source = RegistrySourceGenerator.GenerateModules(Sql, "Demo", 1);
+        Assert.Contains($".AddId(@\"Id\", DataFieldType.{Type}, MaxLength: {Length}).SetNullable(false)", Source);
+    }
+
+    /// <summary>
+    /// A modifier or a quoted token does not declare a primary key.
+    /// </summary>
+    [Theory]
+    [InlineData("INTEGER @AUTO_INC")]
+    [InlineData("INTEGER @PRIMARY_KEY_EXTRA")]
+    [InlineData("VARCHAR(40) DEFAULT '@PRIMARY_KEY'")]
+    [InlineData("VARCHAR(40) DEFAULT 'PRIMARY KEY'")]
+    public void RequiresAnActualKeyConstraint(string Definition)
+    {
+        string Sql = $@"/*
+Module: Customer
+*/
+CREATE TABLE Customer (Id {Definition});";
+        var Error = Assert.Throws<FormatException>(() => RegistrySourceGenerator.GenerateModules(Sql, "Demo", 1));
+        Assert.Contains("inline primary key", Error.Message);
+    }
+
+    /// <summary>
+    /// The sample master, detail and reference descriptors must be independent of key spelling.
+    /// </summary>
+    [Fact]
+    public void SampleRegistrationsAcceptEitherPrimaryKeySpelling()
+    {
+        string Literal = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Schema1.sql"));
+        string Tokens = Literal.Replace("PRIMARY KEY", "@PRIMARY_KEY", StringComparison.Ordinal);
+        Assert.NotEqual(Literal, Tokens);
+        Assert.Equal(RegistrySourceGenerator.GenerateModules(Literal, "Demo", 1),
+            RegistrySourceGenerator.GenerateModules(Tokens, "Demo", 1));
+        Assert.Equal(RegistrySourceGenerator.GenerateLookups(Literal, "Demo", 1),
+            RegistrySourceGenerator.GenerateLookups(Tokens, "Demo", 1));
+        Assert.Equal(RegistrySourceGenerator.GenerateLocators(Literal, "Demo", 1),
+            RegistrySourceGenerator.GenerateLocators(Tokens, "Demo", 1));
+    }
 }

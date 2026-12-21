@@ -320,13 +320,15 @@ public class SqlProviderSqlite : SqlProvider
 
     // ● SQL type mappings
     /// <summary>
-    /// Gets SQLite's SQL for the primary key declaration.
+    /// SQLite generates rowids for INTEGER PRIMARY KEY without a modifier. Deleted rowids may be reused.
     /// </summary>
-    public override string PrimaryKeySql => "integer not null primary key autoincrement";
-    /// <summary>
-    /// Gets SQLite's SQL for the auto-increment field declaration.
-    /// </summary>
-    public override string AutoIncSql => "integer autoincrement";
+    public override string AutoIncSql
+    {
+        get
+        {
+            return string.Empty;
+        }
+    }
     /// <summary>
     /// Gets SQLite's SQL for the signed 64-bit integer type.
     /// </summary>

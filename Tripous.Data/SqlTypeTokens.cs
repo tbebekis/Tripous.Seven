@@ -15,11 +15,11 @@ static public class SqlTypeTokens
 {
     // ● constants
     /// <summary>
-    /// The PRIMARY_KEY SQL placeholder.
+    /// The primary key constraint for an explicitly typed column.
     /// </summary>
     public const string CPRIMARY_KEY = "@PRIMARY_KEY";
     /// <summary>
-    /// The AUTO_INC SQL placeholder.
+    /// The generated value modifier following an integer type. SQLite relies on INTEGER PRIMARY KEY.
     /// </summary>
     public const string CAUTO_INC = "@AUTO_INC";
     /// <summary>
