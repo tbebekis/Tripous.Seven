@@ -28,7 +28,7 @@ public class SystemSchemaVersion1 : SchemaVersionDef
     static internal DataTableDef CreateNumberSeriesTable()
     {
         DataTableDef Table = new() { Name = DbConfig.SysNumberSeriesTableName };
-        Table.AddId();
+        Table.AddId().DataType = DataFieldType.String;
         Table.AddString("Code", 40, Required: true).SetUnique();
         Table.AddString("Name", 96, Required: true).SetUnique();
         Table.AddString("Pattern", 64, Required: true);
@@ -45,7 +45,7 @@ public class SystemSchemaVersion1 : SchemaVersionDef
     static internal DataTableDef CreateLanguageTable()
     {
         DataTableDef Table = new() { Name = DbConfig.SysLangTableName };
-        Table.AddId();
+        Table.AddId().DataType = DataFieldType.String;
         Table.AddString("Code", 16, Required: true).SetUnique();
         Table.AddString("Name", 96, Required: true).SetUnique();
         Table.AddString("CultureName", 32);
@@ -59,7 +59,7 @@ public class SystemSchemaVersion1 : SchemaVersionDef
     static DataTableDef CreateResourcesTable(string LanguageTableName)
     {
         DataTableDef Table = new() { Name = DbConfig.SysStrResTableName };
-        Table.AddId();
+        Table.AddId().DataType = DataFieldType.String;
         Table.AddString("LanguageId", 40, Required: true).SetForeignKey(LanguageTableName + ".Id");
         Table.AddString("ResKey", 96, Required: true);
         Table.AddTextBlob("ResValue", Required: true);
