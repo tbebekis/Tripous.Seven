@@ -22,6 +22,43 @@ Host=localhost;Port=5432;Database=Customers;Username=teo;
 
 **Compatibility note for existing applications.** Rejecting conflicting repetitions is an intentional change. Earlier builders could silently collapse repeated keys. Conversion will now fail if the values disagree, including for additional driver options. Keep only the intended value. Loading the original text from JSON remains possible even when conversion would fail. Include this change in the release notes.
 
+## Writing a Tripous connection string
+
+Use the adapter to create portable text or to write an edited list of logical properties.
+
+```csharp
+DbConAdapter Adapter = SqlProviders.PostgreSql.ConnectionStringAdapter;
+string Text = Adapter.CreateConnectionString("localhost", "Sales", "teo", "a;b=c");
+// Server=localhost;Database=Sales;UserId=teo;Password="a;b=c";
+
+List<DbConProp> Props = Adapter.Parse(Text);
+Props.SetValue(DbConPropType.Database, "Archive");
+string Edited = Adapter.ToConnectionString(Props);
+string Native = Adapter.ToNativeConnectionString(Edited);
+```
+
+| C# method | Output |
+| --- | --- |
+| `Adapter.Parse(text)` | Ordered logical properties |
+| `Adapter.ToConnectionString(props)` | Tripous text from existing properties |
+| `Adapter.CreateConnectionString(server, database, userName, password)` | Tripous text for a new connection |
+| `Adapter.Construct(props)` | Native ADO.NET text from logical properties |
+| `Adapter.ToNativeConnectionString(text)` | Native ADO.NET text from standard, native or mixed input |
+| `Provider.CreateConnectionString(server, database, userName, password)` | Native ADO.NET text in C#. The Java provider delegates to its adapter and returns Tripous text. |
+
+`ToConnectionString` preserves logical order and never edits the supplied list. It applies the parser's alias and repetition rules to a fresh list. It omits null values, writes an empty string as `Key=;` and adds no defaults. Unknown keys keep their first spelling. An equals sign in a keyword is doubled. Each option ends with a semicolon.
+
+The shared writer surrounds values containing whitespace, controls, quotes, semicolons or equals signs with double quotes and doubles embedded double quotes. It rejects embedded NUL characters and malformed additional keywords. Treat the result as sensitive because it can contain credentials.
+
+### Creation rules
+
+- SQLite requires a database path and accepts an optional password. It ignores server and user name.
+- Firebird adds `Charset=UTF8` and MySQL adds `Charset=utf8mb4` only when creating a new connection.
+- SQL Server splits a numeric port from the endpoint. C# retains the `tcp:` prefix for ADO.NET.
+- Oracle accepts a host and service, or a full source in the server argument with a null database. Simple Easy Connect addresses become separate logical properties. Opaque aliases and descriptors retain the `Data Source` keyword so later native conversion can detect unverifiable overlaps.
+
+These helpers are opt-in. They do not rewrite saved settings, change editor output or update the native cache.
+
 ## What gets stored and what reaches the driver
 
 [DbConnectionInfo](DbConnectionInfo.cs) owns the original text and the cached conversion. [DbConAdapter](DbConAdapter.cs) translates the text for the selected database. [SqlProvider](../SqlProvider.cs) handles runtime normalization and database access.

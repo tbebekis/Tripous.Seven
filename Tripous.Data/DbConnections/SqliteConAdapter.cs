@@ -25,6 +25,15 @@ public class SqliteConAdapter : DbConAdapter
     }
 
     /// <summary>
+    /// Uses only the required database path and optional password.
+    /// </summary>
+    protected override List<DbConProp> CreateProperties(string Server, string Database, string UserName, string Password)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(Database);
+        return base.CreateProperties(null, Database, null, Password);
+    }
+
+    /// <summary>
     /// Gets the database server type handled by this adapter.
     /// </summary>
     public override DbServerType ServerType

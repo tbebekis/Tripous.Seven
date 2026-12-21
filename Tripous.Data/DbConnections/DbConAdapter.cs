@@ -185,6 +185,91 @@ public abstract class DbConAdapter
     }
 
     /// <summary>
+    /// Quotes values using the Tripous text format shared with Java.
+    /// </summary>
+    private static string EncodeValue(string Value)
+    {
+        if (Value.Contains('\0'))
+        {
+            throw new FormatException("Invalid connection option syntax.");
+        }
+        if (Value.Any(Ch => Ch is ';' or '=' or '"' or '\'' || char.IsControl(Ch) || char.IsWhiteSpace(Ch)))
+        {
+            return "\"" + Value.Replace("\"", "\"\"") + "\"";
+        }
+        return Value;
+    }
+
+    /// <summary>
+    /// Builds the logical options for a new connection without applying editor defaults.
+    /// </summary>
+    protected virtual List<DbConProp> CreateProperties(string Server, string Database, string UserName, string Password)
+    {
+        return
+        [
+            new DbConProp { PropType = DbConPropType.Server, Value = Server },
+            new DbConProp { PropType = DbConPropType.Database, Value = Database },
+            new DbConProp { PropType = DbConPropType.UserId, Value = UserName },
+            new DbConProp { PropType = DbConPropType.Password, Value = Password }
+        ];
+    }
+
+    /// <summary>
+    /// Returns the standard option name or validates the original keyword for a driver option.
+    /// </summary>
+    protected virtual string OutputKey(DbConProp Prop)
+    {
+        if (Prop.PropType != DbConPropType.Other)
+        {
+            return Prop.PropType.ToString();
+        }
+
+        string Key = Prop.Keyword;
+        if (string.IsNullOrEmpty(Key) || char.IsWhiteSpace(Key[0]) || char.IsWhiteSpace(Key[^1])
+            || Key.Contains(';') || Key.Any(char.IsControl))
+        {
+            throw new FormatException("Invalid additional connection keyword.");
+        }
+        return Key;
+    }
+
+    /// <summary>
+    /// Writes ordered Tripous text without changing the source properties.
+    /// Null values are omitted and explicit empty values are retained.
+    /// </summary>
+    public string ToConnectionString(List<DbConProp> Props)
+    {
+        ArgumentNullException.ThrowIfNull(Props);
+        List<DbConProp> Options = [];
+        foreach (DbConProp Prop in Props)
+        {
+            ArgumentNullException.ThrowIfNull(Prop);
+            if (Prop.Value != null)
+            {
+                string Key = OutputKey(Prop);
+                DbConPropType Type = fKeys.GetValueOrDefault(Key, DbConPropType.Other);
+                ReadOption(Options, Type, Key, Prop.Value);
+            }
+        }
+
+        StringBuilder Result = new();
+        foreach (DbConProp Option in Options)
+        {
+            Result.Append(OutputKey(Option).Replace("=", "=="));
+            Result.Append('=').Append(EncodeValue(Option.Value)).Append(';');
+        }
+        return Result.ToString();
+    }
+
+    /// <summary>
+    /// Creates a Tripous connection string. SqlProvider.CreateConnectionString produces native text.
+    /// </summary>
+    public string CreateConnectionString(string Server, string Database, string UserName, string Password)
+    {
+        return ToConnectionString(CreateProperties(Server, Database, UserName, Password));
+    }
+
+    /// <summary>
     /// Emits driver keywords and quotes each value using ADO.NET syntax.
     /// </summary>
     public string Construct(List<DbConProp> Props)

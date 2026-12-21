@@ -13,6 +13,9 @@ namespace Tripous.Data;
 /// </summary>
 public class OracleConAdapter : DbConAdapter
 {
+    private static readonly System.Text.RegularExpressions.Regex EasyConnect = new(
+        @"^(?://)?(?<host>\[[^\]]+\]|[\w.-]+)(?::(?<port>[0-9]+))?/(?<service>[\w.$-]+)\z");
+
     /// <summary>
     /// Defines the native keywords and additional input aliases for this driver.
     /// </summary>
@@ -40,8 +43,7 @@ public class OracleConAdapter : DbConAdapter
         bool Opaque = !Key.Equals("Database", StringComparison.OrdinalIgnoreCase);
         if (Opaque)
         {
-            var Match = System.Text.RegularExpressions.Regex.Match(Value,
-                @"^(?://)?(?<host>\[[^\]]+\]|[\w.-]+)(?::(?<port>[0-9]+))?/(?<service>[\w.$-]+)\z");
+            var Match = EasyConnect.Match(Value);
             if (Match.Success)
             {
                 Merge(Props, DbConPropType.Server, Key, Match.Groups["host"].Value);
@@ -95,6 +97,42 @@ public class OracleConAdapter : DbConAdapter
         }
         string Endpoint = Port == null ? Server : Server + ":" + Port;
         return "//" + Endpoint + "/" + Service.Value;
+    }
+
+    /// <summary>
+    /// Accepts a host and service or a complete Oracle Data Source in Server.
+    /// </summary>
+    protected override List<DbConProp> CreateProperties(string Server, string Database, string UserName, string Password)
+    {
+        if (string.IsNullOrWhiteSpace(Server))
+        {
+            return base.CreateProperties(null, Database, UserName, Password);
+        }
+
+        string Source = Server;
+        if (!string.IsNullOrWhiteSpace(Database))
+        {
+            Source = Server + "/" + Database;
+            if (!EasyConnect.IsMatch(Source))
+            {
+                return base.CreateProperties(Server, Database, UserName, Password);
+            }
+        }
+        List<DbConProp> Props = base.CreateProperties(null, Source, UserName, Password);
+        Props.Get(DbConPropType.Database).Keyword = "Data Source";
+        return Props;
+    }
+
+    /// <summary>
+    /// Keeps opaque aliases and descriptors distinct from service names on the next parse.
+    /// </summary>
+    protected override string OutputKey(DbConProp Prop)
+    {
+        if (Prop.PropType == DbConPropType.Database && IsOpaque(Prop))
+        {
+            return "Data Source";
+        }
+        return base.OutputKey(Prop);
     }
 
     /// <summary>

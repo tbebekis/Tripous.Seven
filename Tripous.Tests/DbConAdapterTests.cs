@@ -6,6 +6,8 @@
  * See LICENSE for details.
  */
 
+using FirebirdSql.Data.FirebirdClient;
+
 namespace Tripous.Tests;
 
 /// <summary>
@@ -74,6 +76,8 @@ public class DbConAdapterTests
         var Before = Provider.CreateConnectionStringBuilder(Text);
         var After = Provider.CreateConnectionStringBuilder(Native);
         Assert.True(Before.EquivalentTo(After));
+        string Standard = Adapter.ToConnectionString(Adapter.Parse(Text));
+        Assert.True(After.EquivalentTo(Provider.CreateConnectionStringBuilder(Adapter.ToNativeConnectionString(Standard))));
         Assert.Equal(JsonText, Json.Serialize(Info));
     }
 
@@ -95,6 +99,10 @@ public class DbConAdapterTests
         foreach (string Input in new[] { Standard, Mixed, Native })
         {
             string Output = Adapter.ToNativeConnectionString(Input);
+            string StandardText = Adapter.ToConnectionString(Adapter.Parse(Input));
+            string Restored = Adapter.Construct(Adapter.Parse(StandardText));
+            Assert.True(Provider.CreateConnectionStringBuilder(Output).EquivalentTo(Provider.CreateConnectionStringBuilder(Restored)));
+            Assert.Equal(StandardText, Adapter.ToConnectionString(Adapter.Parse(StandardText)));
             Assert.True(Expected.EquivalentTo(Provider.CreateConnectionStringBuilder(Output)));
             Assert.Equal(Output, Adapter.ToNativeConnectionString(Output));
         }
@@ -269,6 +277,152 @@ public class DbConAdapterTests
         finally
         {
             File.Delete(FileName);
+        }
+    }
+
+    /// <summary>
+    /// Compares the shared Java examples with native C# settings for each provider.
+    /// </summary>
+    [Theory]
+    [InlineData(DbServerType.Sqlite, "Database=Catalog;Password=\"a;b=c\";")]
+    [InlineData(DbServerType.MsSql, "Server=db;Database=Catalog;UserId=tester;Password=\"a;b=c\";")]
+    [InlineData(DbServerType.PostgreSql, "Server=db;Database=Catalog;UserId=tester;Password=\"a;b=c\";")]
+    [InlineData(DbServerType.Oracle, "Server=db;Database=Catalog;UserId=tester;Password=\"a;b=c\";")]
+    [InlineData(DbServerType.Firebird, "Server=db;Database=Catalog;UserId=tester;Password=\"a;b=c\";Charset=UTF8;")]
+    [InlineData(DbServerType.MySql, "Server=db;Database=Catalog;UserId=tester;Password=\"a;b=c\";Charset=utf8mb4;")]
+    public void CreatesTripousConnections(DbServerType Type, string Expected)
+    {
+        SqlProvider Provider = SqlProviders.GetSqlProvider(Type);
+        DbConAdapter Adapter = Provider.ConnectionStringAdapter;
+        string Text = Adapter.CreateConnectionString("db", "Catalog", "tester", "a;b=c");
+        Assert.Equal(Expected, Text);
+        string Native = Provider.CreateConnectionString("db", "Catalog", "tester", "a;b=c");
+        var Original = Provider.CreateConnectionStringBuilder(Native);
+        var Restored = Provider.CreateConnectionStringBuilder(Adapter.ToNativeConnectionString(Text));
+        if (Original is FbConnectionStringBuilder Firebird)
+        {
+            // Firebird keeps aliases such as "initial catalog" and "database" as different keys.
+            var Actual = Assert.IsType<FbConnectionStringBuilder>(Restored);
+            Assert.Equal(Firebird.DataSource, Actual.DataSource);
+            Assert.Equal(Firebird.Port, Actual.Port);
+            Assert.Equal(Firebird.Database, Actual.Database);
+            Assert.Equal(Firebird.UserID, Actual.UserID);
+            Assert.Equal(Firebird.Password, Actual.Password);
+            Assert.Equal(Firebird.Charset, Actual.Charset);
+        }
+        else
+        {
+            Assert.True(Original.EquivalentTo(Restored));
+        }
+        Assert.Equal("Database=Catalog;", Adapter.ToConnectionString(Adapter.Parse("Database=Catalog")));
+    }
+
+    /// <summary>
+    /// Verifies SQLite path validation, quoting and the distinction between absent and empty credentials.
+    /// </summary>
+    [Fact]
+    public void CreatesTripousSqliteConnections()
+    {
+        DbConAdapter Adapter = DbConAdapters.Get(DbServerType.Sqlite);
+        string Path = " Δεδομένα;\"α\".db ";
+        string Text = Adapter.CreateConnectionString(null, Path, null, "");
+        Assert.Equal("Database=\" Δεδομένα;\"\"α\"\".db \";Password=;", Text);
+        Assert.Equal(Path, Adapter.Parse(Text).GetValue(DbConPropType.Database));
+        Assert.Equal("", Adapter.Parse(Text).GetValue(DbConPropType.Password));
+        Assert.Equal("Database=:memory:;", Adapter.CreateConnectionString(null, ":memory:", null, null));
+        Assert.Throws<ArgumentException>(() => Adapter.CreateConnectionString(null, " ", null, null));
+    }
+
+    /// <summary>
+    /// Exercises edited values, escaped keywords and ordered output without mutating the caller's list.
+    /// </summary>
+    [Fact]
+    public void TripousOutputPreservesEditsAndOrder()
+    {
+        DbConAdapter Adapter = DbConAdapters.Get(DbServerType.PostgreSql);
+        var Props = Adapter.Parse("Host=db;UID=test;Pwd=old;A==B=;extra=One");
+        string Password = "\u00a0'π\";=x\nServer=other\u0085";
+        Props.SetValue(DbConPropType.Password, Password);
+        Props.Add(new DbConProp { PropType = DbConPropType.Other, Keyword = "EXTRA", Value = "One" });
+        Props.Add(new DbConProp { PropType = DbConPropType.Port, Value = null });
+        Props.Add(new DbConProp { PropType = DbConPropType.Other, Keyword = "Username", Value = "test" });
+        string Before = Json.Serialize(Props);
+        string Text = Adapter.ToConnectionString(Props);
+        Assert.Equal(Before, Json.Serialize(Props));
+        Assert.StartsWith("Server=db;UserId=test;Password=\"", Text);
+        Assert.EndsWith(";A==B=;extra=One;", Text);
+        var Restored = Adapter.Parse(Text);
+        Assert.Equal(Password, Restored.GetValue(DbConPropType.Password));
+        Assert.Equal("", Restored.Single(Item => Item.Keyword == "A=B").Value);
+        Assert.Equal(Text, Adapter.ToConnectionString(Restored));
+    }
+
+    /// <summary>
+    /// Rejects conflicting logical and additional options without reporting values.
+    /// </summary>
+    [Theory]
+    [InlineData(DbConPropType.Password, "Pwd")]
+    [InlineData(DbConPropType.Other, "Extra")]
+    public void TripousOutputRejectsConflicts(DbConPropType Type, string Key)
+    {
+        DbConAdapter Adapter = DbConAdapters.Get(DbServerType.PostgreSql);
+        List<DbConProp> Props = [
+            new DbConProp { PropType = Type, Keyword = Key, Value = "secret1" },
+            new DbConProp { PropType = DbConPropType.Other, Keyword = Key.ToUpperInvariant(), Value = "secret2" }
+        ];
+        var Error = Assert.Throws<FormatException>(() => Adapter.ToConnectionString(Props));
+        Assert.DoesNotContain("secret", Error.ToString());
+    }
+
+    /// <summary>
+    /// Rejects malformed additional keys and embedded null characters.
+    /// </summary>
+    [Fact]
+    public void TripousOutputRejectsMalformedOptions()
+    {
+        DbConAdapter Adapter = DbConAdapters.Get(DbServerType.PostgreSql);
+        foreach (string Key in new string[] { null, "", " leading", "trailing ", "A;B", "A\tB" })
+        {
+            DbConProp Option = new() { PropType = DbConPropType.Other, Keyword = Key, Value = "secret" };
+            var Error = Assert.Throws<FormatException>(() => Adapter.ToConnectionString([Option]));
+            Assert.DoesNotContain("secret", Error.ToString());
+        }
+        Assert.Throws<FormatException>(() => Adapter.CreateConnectionString("db", "test", "u", "a\0b"));
+    }
+
+    /// <summary>
+    /// Keeps the SQL Server protocol and checks a separately supplied port.
+    /// </summary>
+    [Fact]
+    public void TripousOutputPreservesSqlServerProtocol()
+    {
+        DbConAdapter Adapter = DbConAdapters.Get(DbServerType.MsSql);
+        string Text = Adapter.CreateConnectionString("tcp:db,1433", "test", null, null);
+        var Props = Adapter.Parse(Text);
+        Assert.Equal("tcp:db", Props.GetValue(DbConPropType.Server));
+        Assert.Equal("1433", Props.GetValue(DbConPropType.Port));
+        Assert.Equal("Data Source=tcp:db,1433;Initial Catalog=test", Adapter.Construct(Props));
+        Props.Get(DbConPropType.Server).Value = "tcp:db,1434";
+        Assert.Throws<FormatException>(() => Adapter.ToConnectionString(Props));
+    }
+
+    /// <summary>
+    /// Preserves the difference between Easy Connect endpoints and opaque Oracle sources.
+    /// </summary>
+    [Fact]
+    public void TripousOutputPreservesOracleSources()
+    {
+        DbConAdapter Adapter = DbConAdapters.Get(DbServerType.Oracle);
+        string Expected = "Server=db;Port=1521;Database=test;";
+        Assert.Equal(Expected, Adapter.CreateConnectionString("db:1521", "test", null, null));
+        Assert.Equal(Expected, Adapter.CreateConnectionString("//db:1521/test", null, null, null));
+        foreach (string Source in new[] { "SALES_ALIAS", "(DESCRIPTION=(ADDRESS=(HOST=db)))" })
+        {
+            string Text = Adapter.CreateConnectionString(Source, null, "u", null);
+            Assert.StartsWith("Data Source=", Text);
+            Assert.Equal(Text, Adapter.ToConnectionString(Adapter.Parse(Text)));
+            Assert.Equal(Source, Adapter.Parse(Text).GetValue(DbConPropType.Database));
+            Assert.Throws<FormatException>(() => Adapter.ToNativeConnectionString(Text + "Port=1521"));
         }
     }
 }

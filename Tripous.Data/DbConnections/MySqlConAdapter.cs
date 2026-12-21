@@ -29,6 +29,16 @@ public class MySqlConAdapter : DbConAdapter
     }
 
     /// <summary>
+    /// Includes the application character set only when creating a new connection.
+    /// </summary>
+    protected override List<DbConProp> CreateProperties(string Server, string Database, string UserName, string Password)
+    {
+        List<DbConProp> Props = base.CreateProperties(Server, Database, UserName, Password);
+        Props.Add(new DbConProp { PropType = DbConPropType.Charset, Value = "utf8mb4" });
+        return Props;
+    }
+
+    /// <summary>
     /// Gets the database server type handled by this adapter.
     /// </summary>
     public override DbServerType ServerType
