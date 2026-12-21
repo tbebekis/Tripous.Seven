@@ -182,13 +182,7 @@ public class SelectView
             ? DbConfig.DefaultConnectionName : Definition.ConnectionName);
         SqlFilterDefs Filters = BindFilters(Select, Values);
         SqlParams Params = new();
-        string Sql = Select.SqlText;
-        if (Filters.Count > 0)
-        {
-            string Where = SqlWhereFilterFormatter.FormatParameterized(Filters, Params, Sql);
-            string InnerSql = SqlTextScanner.PrepareForAppend(Sql, Store.Provider.ServerType);
-            Sql = $"select * from ({InnerSql}) X where {Where}";
-        }
+        string Sql = SqlWhereFilterFormatter.ApplyFilters(Select.SqlText, Filters, Params, Store.Provider.ServerType);
 
         DataTable tblSource = Store.Select(Sql, Params);
         try

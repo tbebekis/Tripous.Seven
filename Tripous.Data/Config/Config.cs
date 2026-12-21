@@ -58,7 +58,7 @@ static public class Config
     {
         string Table = DbConfig.SysConfigTableName;
         DataTableDef.ValidateIdentifier(Table);
-        string Field = Definition.Kind is ConfigValueKind.Memo or ConfigValueKind.Object ? "TextValue" : "Value";
+        string Field = Definition.Kind is ConfigValueKind.Memo or ConfigValueKind.Object ? "TextValue" : "ConfigValue";
         return Store.SelectResult($"SELECT {Field} FROM {Table} WHERE ScopeId = :ScopeId AND OwnerKey = :OwnerKey AND Name = :Name",
             null, CreateParams(Definition, Scope, OwnerKey)) as string;
     }
@@ -88,16 +88,21 @@ static public class Config
             SqlParams Params = CreateParams(Definition, Scope, OwnerKey);
             const string Where = "ScopeId = :ScopeId AND OwnerKey = :OwnerKey AND Name = :Name";
             object Id = Store.SelectResult(Transaction, $"SELECT Id FROM {Table} WHERE {Where}", null, Params);
-            Params.Add("Value", IsLongText ? null : Value).Add("TextValue", IsLongText ? Value : null)
+            Params.Add("ConfigValue", IsLongText ? null : Value).Add("TextValue", IsLongText ? Value : null)
                 .Add("ModifiedAt", DateTime.UtcNow).Add("ModifiedBy", UserId);
             if (Id == null)
             {
                 Params.Add("Id", Guid.NewGuid().ToString("D").ToUpperInvariant());
-                Store.ExecSql(Transaction, $"INSERT INTO {Table} (Id, ScopeId, OwnerKey, Name, Value, TextValue, ModifiedAt, ModifiedBy) VALUES (:Id, :ScopeId, :OwnerKey, :Name, :Value, :TextValue, :ModifiedAt, :ModifiedBy)", Params);
+                Store.ExecSql(Transaction, $@"INSERT INTO {Table}
+                    (Id, ScopeId, OwnerKey, Name, ConfigValue, TextValue, ModifiedAt, ModifiedBy)
+                    VALUES (:Id, :ScopeId, :OwnerKey, :Name, :ConfigValue, :TextValue, :ModifiedAt, :ModifiedBy)", Params);
             }
             else
             {
-                Store.ExecSql(Transaction, $"UPDATE {Table} SET Value = :Value, TextValue = :TextValue, ModifiedAt = :ModifiedAt, ModifiedBy = :ModifiedBy WHERE {Where}", Params);
+                Store.ExecSql(Transaction, $@"UPDATE {Table}
+                    SET ConfigValue = :ConfigValue, TextValue = :TextValue,
+                        ModifiedAt = :ModifiedAt, ModifiedBy = :ModifiedBy
+                    WHERE {Where}", Params);
             }
         });
         Definition.ApplyValueFunc?.Invoke(Definition, Value);

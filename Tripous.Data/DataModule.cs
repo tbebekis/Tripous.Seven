@@ -990,9 +990,7 @@ public class DataModule : IDataModule
 
         // Validate the original statement before it becomes a nested query.
         Store.ApplyRowLimit(SqlText, Db.Settings.DefaultRowLimit);
-        string Where = SqlWhereFilterFormatter.FormatParameterized(Filters, Params, SqlText);
-        string InnerSql = SqlTextScanner.PrepareForAppend(SqlText, Store.Provider.ServerType);
-        return $"select * from ({InnerSql}) X where {Where}";
+        return SqlWhereFilterFormatter.ApplyFilters(SqlText, Filters, Params, Store.Provider.ServerType);
     }
     
     // ● batch operations

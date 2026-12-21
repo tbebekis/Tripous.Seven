@@ -65,7 +65,7 @@ VALUES ('admin', 'admin', 'fixture', 'fixture', 'Admin', 4), ('user', 'user', 'f
             Config.SetValue(Layout.Name, "{\"Count\":3}", ConfigScope.User, User, Store);
             Assert.Equal(3, Config.GetObjectValue<Dictionary<string, int>>(Layout.Name, User, Store)["Count"]);
             Assert.Throws<InvalidOperationException>(() => Config.SetValue(Layout.Name, "Invalid scope", ConfigScope.System, Admin, Store));
-            Assert.Equal(1L, Store.Int64Result("SELECT COUNT(*) FROM SYS_CONFIG WHERE TextValue IS NOT NULL AND Value IS NULL", -1));
+            Assert.Equal(1L, Store.Int64Result("SELECT COUNT(*) FROM SYS_CONFIG WHERE TextValue IS NOT NULL AND ConfigValue IS NULL", -1));
         }
         finally
         {

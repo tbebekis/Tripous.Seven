@@ -88,7 +88,7 @@ public class SystemSchemaVersion1 : SchemaVersionDef
         Table.AddInteger("ScopeId", Required: true);
         Table.AddString("OwnerKey", 96, Required: true);
         Table.AddString("Name", 128, Required: true);
-        Table.AddString("Value", 512);
+        Table.AddString("ConfigValue", 512);
         Table.AddTextBlob("TextValue");
         Table.AddDateTime("ModifiedAt");
         Table.AddString("ModifiedBy", 40).SetForeignKey(AppUserTableName + ".Id");
@@ -126,8 +126,8 @@ public class SystemSchemaVersion1 : SchemaVersionDef
     {
         DataTableDef Table = new() { Name = DbConfig.SysLogTableName };
         Table.AddId().DataType = DataFieldType.String;
-        Table.AddInteger("Year", Required: true);
-        Table.AddInteger("Month", Required: true);
+        Table.AddInteger("LogYear", Required: true);
+        Table.AddInteger("LogMonth", Required: true);
         Table.AddInteger("DayOfMonth", Required: true);
         Table.AddString("LogTime", 23, Required: true);
         Table.AddString("LogUser", 96);

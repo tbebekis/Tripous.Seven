@@ -13,6 +13,23 @@ namespace Tripous.Data;
 /// </summary>
 static public class SqlWhereFilterFormatter
 {
+    // ● static internal
+    /// <summary>
+    /// Filters the projected columns of a registered query before applying its final sort.
+    /// </summary>
+    static internal string ApplyFilters(string Sql, SqlFilterDefs Filters, SqlParams Params, DbServerType ServerType)
+    {
+        if (Filters.Count == 0)
+        {
+            return Sql;
+        }
+
+        string Where = FormatParameterized(Filters, Params, Sql);
+        string Inner = SqlTextScanner.PrepareForAppend(Sql, ServerType);
+        string OrderBy = SqlTextScanner.ExtractOrderBy(ref Inner, ServerType);
+        return $"select * from ({Inner}) X where {Where}{OrderBy}";
+    }
+
     // ● static public
     /// <summary>
     /// Formats conditions without a WHERE keyword and adds values to Params.

@@ -80,6 +80,39 @@ public class DataModuleSelectListTests
             Assert.Equal(1, Module.ListSelect(Select, new SqlFilterDefs()));
             Assert.Equal("Alice", Module.ListTable.Rows[0]["Name"]);
 
+            SelectDef Ordered = new()
+            {
+                Name = "Ordered",
+                SqlText = @"SELECT C.Id, C.Name AS Customer, C.IsActive,
+                                   ROW_NUMBER() OVER (ORDER BY C.Name) AS PositionNumber
+                            FROM (SELECT * FROM Customer ORDER BY Id DESC) C
+                            WHERE 'order by' = 'order by'
+                            ORDER -- ignore ORDER BY Id
+                            BY C.Name DESC, C.Id; -- end"
+            };
+            SqlFilterDefs Inactive = new();
+            Inactive.Add("IsActive", FilterDataType: DataFieldType.Integer).Value = 0;
+            Assert.Equal(1, Module.ListSelect(Ordered, Inactive));
+            Assert.Equal("Bob", Module.ListTable.Rows[0]["Customer"]);
+            Assert.Equal(2L, Module.ListTable.Rows[0]["PositionNumber"]);
+
+            Ordered.SqlText = @"SELECT Id, IsActive FROM Customer ORDER BY Name DESC";
+            Ordered.AddFilter("IsActive", FilterDataType: DataFieldType.Integer);
+            SelectViewDef View = new() { Name = "OrderedView", ConnectionName = ConnectionName, Select = Ordered };
+            Dictionary<string, string> Values = new() { ["IsActive"] = "0" };
+            using (DataTable tblRows = View.Create().Execute(Values))
+            {
+                Assert.Equal("C3", tblRows.Rows[0]["Id"]);
+                Assert.False(tblRows.Columns.Contains("Name"));
+            }
+
+            Ordered.SqlText = @"SELECT Id, Name, IsActive FROM Customer
+                                ORDER BY Name DESC LIMIT 1";
+            using (DataTable tblRows = View.Create().Execute(Values))
+            {
+                Assert.Empty(tblRows.Rows.Cast<DataRow>());
+            }
+
             RemOp.Initialize();
             RemoteRequest Request = new() { Id = Guid.NewGuid().ToString(), OperationName = "DataModule.SelectList" };
             Request.Params["ModuleName"] = ModuleName;

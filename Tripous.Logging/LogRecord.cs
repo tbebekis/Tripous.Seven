@@ -76,8 +76,8 @@ public class LogRecord
     public void AddToRow(DataRow Row)
     {
         Row["Id"] = Id;
-        Row["Year"] = TimeStamp.Year;
-        Row["Month"] = TimeStamp.Month;
+        Row["LogYear"] = TimeStamp.Year;
+        Row["LogMonth"] = TimeStamp.Month;
         Row["DayOfMonth"] = TimeStamp.Day;
         Row["LogTime"] = TimeStamp.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture);
         Row["LogUser"] = User ?? string.Empty;
