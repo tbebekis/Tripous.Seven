@@ -26,4 +26,3 @@ global using System.Text.Encodings.Web;
 global using System.Text.Json.Serialization.Metadata;
 global using System.Text.Json.Nodes;
 global using Tripous;
-global using Tripous.Logging;

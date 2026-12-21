@@ -2,6 +2,8 @@
 
 Core Tripous services and types shared by the data, desktop and web libraries.
 
+[Tripous.Data](../Tripous.Data/ReadMe.md) and [Tripous.Logging](../Tripous.Logging/ReadMe.md) both reference this core library. The optional [Tripous.Data.Logging](../Tripous.Data.Logging/ReadMe.md) project connects them. See the [framework library table](../ReadMe.md#framework-libraries) for the full dependency list.
+
 ## Code tour
 
 - [Commands](Commands/) defines command descriptors and access-checked execution.

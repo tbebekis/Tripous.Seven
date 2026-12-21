@@ -6,7 +6,10 @@
  * See LICENSE for details.
  */
 
-namespace Tripous.Data;
+using System.Data;
+using Tripous.Logging;
+
+namespace Tripous.Data.Logging;
 
 /// <summary>
 /// Writes logger entries to the system log on the logger worker.
@@ -27,6 +30,26 @@ public class DbLogListener : LogListener
         fDefinition.SecurityLevel = UserLevel.None;
     }
 
+    // ● private
+    /// <summary>
+    /// Maps a log entry to the fields of the system log table.
+    /// </summary>
+    static void FillRow(DataRow Row, LogEntry Entry)
+    {
+        Row["Id"] = Entry.Id;
+        Row["LogYear"] = Entry.TimeStamp.Year;
+        Row["LogMonth"] = Entry.TimeStamp.Month;
+        Row["DayOfMonth"] = Entry.TimeStamp.Day;
+        Row["LogTime"] = Entry.TimeStampText;
+        Row["LogUser"] = Entry.User ?? string.Empty;
+        Row["Host"] = Entry.Host;
+        Row["LogLevel"] = Entry.LevelText;
+        Row["Source"] = Entry.Source;
+        Row["Scope"] = Entry.ScopeId;
+        Row["EventId"] = Entry.EventId;
+        Row["Message"] = new LogRecord(Entry).MessageFull();
+    }
+
     // ● public
     /// <summary>
     /// Appends a log entry using an independent module instance and transaction.
@@ -35,6 +58,6 @@ public class DbLogListener : LogListener
     {
         SysLogDataModule Module = new();
         Module.Initialize(fDefinition);
-        Module.Append(new LogRecord(Entry));
+        Module.Append(Row => FillRow(Row, Entry));
     }
 }

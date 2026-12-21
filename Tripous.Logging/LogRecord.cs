@@ -70,26 +70,6 @@ public class LogRecord
     }
 
     /// <summary>
-    /// Adds this log record to a data row.
-    /// </summary>
-    /// <param name="Row">The data row to populate.</param>
-    public void AddToRow(DataRow Row)
-    {
-        Row["Id"] = Id;
-        Row["LogYear"] = TimeStamp.Year;
-        Row["LogMonth"] = TimeStamp.Month;
-        Row["DayOfMonth"] = TimeStamp.Day;
-        Row["LogTime"] = TimeStamp.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture);
-        Row["LogUser"] = User ?? string.Empty;
-        Row["Host"] = Host;
-        Row["LogLevel"] = Level;
-        Row["Source"] = Source;
-        Row["Scope"] = Scope;
-        Row["EventId"] = EventId;
-        Row["Message"] = MessageFull();
-    }
-
-    /// <summary>
     /// Gets the log entry identifier.
     /// </summary>
     public string Id { get; }

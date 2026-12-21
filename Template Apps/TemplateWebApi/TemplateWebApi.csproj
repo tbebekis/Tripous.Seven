@@ -5,6 +5,7 @@
     <UserSecretsId>Tripous.Seven.TemplateWebApi</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../../Tripous.Logging/Tripous.Logging.csproj" />
     <ProjectReference Include="../TemplateLib/TemplateLib.csproj" />
     <ProjectReference Include="../../Tripous.RemoteOps/Tripous.RemoteOps.csproj" />
   </ItemGroup>

@@ -2,6 +2,8 @@
 
 HTTPS host for RemoteDesktopTemplateApp and RemoteWebTemplateApp. The service uses [TemplateLib](../TemplateLib/ReadMe.md) for its application schema and data descriptors. It provides startup and login endpoints, server-side sessions, the authorized form registry and remote operations.
 
+[AppHost.cs](AppHost.cs) initializes [Tripous.Logging](../../Tripous.Logging/ReadMe.md) and uses `FileLogListener`. The API does not register a database listener.
+
 ## Run locally
 
 From the repository root with the .NET 10 SDK:

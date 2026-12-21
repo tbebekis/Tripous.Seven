@@ -98,15 +98,18 @@ Data modules provide hooks for defaults, validation and application-specific beh
 
 ## Framework libraries
 
-| Project | Responsibility |
-| --- | --- |
-| [Tripous](Tripous/ReadMe.md) | Core types, registries, commands, localization, security and configuration helpers. |
-| [Tripous.Data](Tripous.Data/ReadMe.md) | Database providers, schema execution, data modules, in-memory table trees and data descriptors. |
-| [Tripous.Logging](Tripous.Logging/ReadMe.md) | Logging and listeners. |
-| [Tripous.RemoteOps](Tripous.RemoteOps/ReadMe.md) | Transport-neutral operation handlers and request and response contracts. |
-| [Tripous.Avalon.Desktop](Tripous.Avalon.Desktop/ReadMe.md) | Avalonia forms, bindings, dialogs, commands and desktop workspace infrastructure. |
-| [Tripous.Avalon.Controls](Tripous.Avalon.Controls/ReadMe.md) | GroupGrid, PivotGrid and ChartControl for Avalonia applications. |
-| [Tripous.Web](Tripous.Web/ReadMe.md) | ASP.NET Core integration and WebDesk form and workspace infrastructure. |
+| Project | Responsibility | Direct Tripous references |
+| --- | --- | --- |
+| [Tripous](Tripous/ReadMe.md) | Core types, registries, commands, localization, security and configuration helpers. | None |
+| [Tripous.Data](Tripous.Data/ReadMe.md) | Database providers, schema execution, data modules, in-memory table trees and data descriptors. | `Tripous` |
+| [Tripous.Logging](Tripous.Logging/ReadMe.md) | Logger, log entries and file listeners. | `Tripous` |
+| [Tripous.Data.Logging](Tripous.Data.Logging/ReadMe.md) | Optional `DbLogListener` for `SYS_LOG`. | `Tripous.Data`, `Tripous.Logging` |
+| [Tripous.RemoteOps](Tripous.RemoteOps/ReadMe.md) | Transport-neutral operation handlers and request and response contracts. | `Tripous.Data` |
+| [Tripous.Avalon.Desktop](Tripous.Avalon.Desktop/ReadMe.md) | Avalonia forms, bindings, dialogs, commands and desktop workspace infrastructure. | `Tripous`, `Tripous.Data`, `Tripous.Avalon.Controls` |
+| [Tripous.Avalon.Controls](Tripous.Avalon.Controls/ReadMe.md) | GroupGrid, PivotGrid and ChartControl for Avalonia applications. | None |
+| [Tripous.Web](Tripous.Web/ReadMe.md) | ASP.NET Core integration and WebDesk form and workspace infrastructure. | `Tripous.RemoteOps` |
+
+Choose logging in the application host. For file logging, reference [Tripous.Logging](Tripous.Logging/ReadMe.md). To write to `SYS_LOG`, reference [Tripous.Data.Logging](Tripous.Data.Logging/ReadMe.md) and register `DbLogListener` after the system schema is ready. Creating the table alone does not start logging.
 
 ## Avalonia controls
 
@@ -160,6 +163,7 @@ Tripous.Seven/
 ├── Tripous/                   Core framework
 ├── Tripous.Data/              Schemas, providers and data modules
 ├── Tripous.Logging/           Logging and listeners
+├── Tripous.Data.Logging/      Optional database listener
 ├── Tripous.RemoteOps/         Remote operation handlers
 ├── Tripous.Avalon.Desktop/    Avalonia desktop infrastructure
 ├── Tripous.Avalon.Controls/   GroupGrid, PivotGrid and ChartControl

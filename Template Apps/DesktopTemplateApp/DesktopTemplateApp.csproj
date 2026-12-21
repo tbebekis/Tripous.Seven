@@ -5,6 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../../Tripous.Data.Logging/Tripous.Data.Logging.csproj" />
     <ProjectReference Include="../TemplateLib/TemplateLib.csproj" />
     <ProjectReference Include="../../Tripous.Avalon.Desktop/Tripous.Avalon.Desktop.csproj" />
   </ItemGroup>

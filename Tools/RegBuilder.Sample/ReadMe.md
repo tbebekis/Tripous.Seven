@@ -4,6 +4,8 @@ Resource Reservations is a Tripous Avalonia desktop sample. It demonstrates how 
 
 The sample manages rooms, laptops and projectors. Users create reservations with one or more resource lines. A new line defaults its assigned user to the reservation's requester, and choosing a resource captures its current name on the line. The assigned user is the person responsible for the resource.
 
+[AppHost.Startup.cs](AppHost.Startup.cs) registers `DbLogListener` from [Tripous.Data.Logging](../../Tripous.Data.Logging/ReadMe.md) and logs a startup message to `SYS_LOG`. The host owns this registration so regenerating the descriptors leaves it intact.
+
 ## Run the sample
 
 From the repository root with the .NET 10 SDK:

@@ -16,6 +16,22 @@ public class LogEntryTests
 {
     // ● public
     /// <summary>
+    /// Only the optional database listener needs both the data and logging assemblies.
+    /// </summary>
+    [Fact]
+    public void DatabaseListenerKeepsDataAndLoggingIndependent()
+    {
+        var Data = typeof(SysLogDataModule).Assembly;
+        var Logging = typeof(Tripous.Logging.Logger).Assembly;
+        var Listener = typeof(Tripous.Data.Logging.DbLogListener).Assembly;
+        Assert.Equal("Tripous.Data.Logging", Listener.GetName().Name);
+        Assert.DoesNotContain(Data.GetReferencedAssemblies(), A => A.Name == Logging.GetName().Name);
+        Assert.DoesNotContain(Logging.GetReferencedAssemblies(), A => A.Name == Data.GetName().Name);
+        Assert.Contains(Listener.GetReferencedAssemblies(), A => A.Name == Data.GetName().Name);
+        Assert.Contains(Listener.GetReferencedAssemblies(), A => A.Name == Logging.GetName().Name);
+    }
+
+    /// <summary>
     /// An entry copies its property dictionary and retains its original exception.
     /// </summary>
     [Fact]

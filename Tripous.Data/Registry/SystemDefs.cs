@@ -64,11 +64,11 @@ static public class SystemDefs
         return Definition;
     }
 
-    // ● internal
+    // ● static public
     /// <summary>
-    /// Creates the system log module definition.
+    /// Creates an independent system log module definition without registering it.
     /// </summary>
-    static internal ModuleDef CreateSysLogModule(string ConnectionName)
+    static public ModuleDef CreateSysLogModule(string ConnectionName)
     {
         DataTableDef Schema = SystemSchemaVersion1.CreateLogTable();
         ModuleDef Definition = CreateSingleTableModule(Schema, "SysLog", "System log", typeof(SysLogDataModule), ConnectionName);
@@ -89,7 +89,6 @@ order by LogTime desc, Id");
         return Definition;
     }
 
-    // ● static public
     /// <summary>
     /// Registers the system log module with timestamp and source filters.
     /// </summary>

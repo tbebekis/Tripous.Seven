@@ -8,6 +8,8 @@ Follow the startup prompts to select a connection, create the initial account an
 
 The host owns startup and the workspace. [MiniErp.Lib](../MiniErp.Lib/ReadMe.md) supplies the ERP data modules and [MiniErp.Desktop](../MiniErp.Desktop/ReadMe.md) adds the desktop forms.
 
+[AppHost.Startup.cs](AppHost/AppHost.Startup.cs) registers `DbLogListener` from [Tripous.Data.Logging](../../../Tripous.Data.Logging/ReadMe.md) after database setup. The listener writes to `SYS_LOG` on the selected connection.
+
 ## Run
 
 From the repository root with the .NET 10 SDK:

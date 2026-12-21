@@ -11,6 +11,8 @@ The templates provide four .NET 10 clients, a common application data library an
 | [RemoteDesktopTemplateApp](RemoteDesktopTemplateApp/ReadMe.md) | Avalonia client of TemplateWebApi. |
 | [RemoteWebTemplateApp](RemoteWebTemplateApp/ReadMe.md) | ASP.NET Core MVC and TripousJS client of TemplateWebApi. |
 
+Choose the logging destination in each host. DesktopTemplateApp references [Tripous.Data.Logging](../Tripous.Data.Logging/ReadMe.md) for database logging. TemplateWebApi references [Tripous.Logging](../Tripous.Logging/ReadMe.md) for file logging. TemplateLib needs neither reference.
+
 ## Run the starters
 
 - **Direct desktop.** Run DesktopTemplateApp and follow its database and first-account setup.

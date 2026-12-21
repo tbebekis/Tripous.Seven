@@ -2,11 +2,11 @@
 
 The full integration suite requires access to SQL Server, Oracle, PostgreSQL, MySQL and Firebird. Each database must be running and reachable from the test process, whether installed locally, running in a container or hosted remotely. SQLite runs in-process in the regular suite and needs no separate server.
 
-The regular suite runs without external database credentials. The live tests currently execute a scalar query through `SqlStore` for each configured provider.
+The regular suite runs without external database credentials. [DatabaseIntegrationTests](DatabaseIntegrationTests.cs) runs a scalar query through `SqlStore` for each configured provider. [SystemSchemaIntegrationTests](SystemSchemaIntegrationTests.cs) uses separate connections for tests that create tables and write data.
 
-## Select the providers to test
+## Scalar connection checks
 
-Each connection-string variable also enables that provider's integration tests. A missing or blank variable skips the provider. If a connection string is supplied, connection and SQL failures fail the test.
+Each connection string enables one scalar check. A missing or blank variable skips that check. If a connection string is supplied, connection and SQL failures fail the test.
 
 | Variable | Example with placeholder credentials |
 | --- | --- |
@@ -18,6 +18,20 @@ Each connection-string variable also enables that provider's integration tests. 
 
 The SQL Server example assumes a local development certificate. Use a dedicated test database or schema.
 
+## System schema and database logging
+
+These tests install and replay the system schema, then use [Tripous.Data.Logging](../Tripous.Data.Logging/ReadMe.md) to write a log entry. They verify the entry through a filtered data module and a select view.
+
+By default each test creates and removes its own SQLite file. To test a server, set `TRIPOUS_SCHEMA_PROVIDER` to `MsSql`, `PostgreSql`, `MySql`, `Firebird` or `Oracle`. Supply three distinct connection strings, each pointing to a fresh, empty, disposable database or schema.
+
+| Variable | Application key default |
+| --- | --- |
+| `TRIPOUS_SCHEMA_STRING` | `String` |
+| `TRIPOUS_SCHEMA_INTEGER` | `Integer` |
+| `TRIPOUS_SCHEMA_INT64` | `Int64` |
+
+The tests leave server tables and data in place. Discard the three targets after the run. Use fresh targets for each rerun, including after a failure.
+
 ## Run from Bash
 
 Paste the complete connection string when prompted. Bash hides the input and keeps it out of command history. Repeat for each provider you want to enable, using the corresponding variable from the table.
@@ -28,7 +42,7 @@ printf '\n'
 export TRIPOUS_TEST_ORACLE_CONNECTION_STRING
 ```
 
-Run from the same shell, in the `CSharp` directory.
+Run from the same shell in the repository root.
 
 ```bash
 # Regular suite and any configured integration tests
@@ -39,6 +53,9 @@ dotnet test Tripous.Tests/Tripous.Tests.csproj --filter 'Category!=Integration'
 
 # Integration tests only
 dotnet test Tripous.Tests/Tripous.Tests.csproj --filter 'Category=Integration'
+
+# System schema and logging only
+dotnet test Tripous.Tests/Tripous.Tests.csproj --filter 'FullyQualifiedName~SystemSchemaIntegrationTests'
 ```
 
-Clear variables you set when you finish, for example with `unset TRIPOUS_TEST_ORACLE_CONNECTION_STRING`. In CI, inject the variables from the secret store. For a job intended to cover all five providers, configure all five variables and verify that the integration test run reports zero skipped tests.
+Clear variables you set when you finish. In CI, inject credentials from the secret store. A run with all five scalar checks enabled can still use SQLite for the schema tests. Run the schema tests separately for each server provider.

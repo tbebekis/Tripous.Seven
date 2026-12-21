@@ -26,7 +26,7 @@ Open **Customers**, select a sample customer and inspect its **Contact** and **A
 
 ## How startup fits together
 
-`AppHost.Startup.cs` shows a maximized startup window while it checks connection settings and prepares the database. It applies the system and CRM schema domains, then calls `SampleData.Load`. The sample rows and installation marker are committed together so repeated launches preserve the existing records. The host then enables database logging, installs the localizer, scans types, and registers data descriptors before desktop forms. It registers commands for the signed-in session before showing the main window.
+`AppHost.Startup.cs` shows a maximized startup window while it checks connection settings and prepares the database. It applies the system and CRM schema domains, then calls `SampleData.Load`. The sample rows and installation marker are committed together so repeated launches preserve the existing records. The host then registers `DbLogListener` from [Tripous.Data.Logging](../../../Tripous.Data.Logging/ReadMe.md) to write entries to `SYS_LOG`. It installs the localizer, scans types and registers data descriptors before desktop forms. It registers commands for the signed-in session before showing the main window.
 
 [Schema.sql](../MiniCrm.Lib/Registry/Schema.sql) describes the application tables. [SchemaVersion1.cs](../MiniCrm.Lib/Registry/SchemaVersion1.cs) registers one table per method in dependency order. The system tables are supplied by the shared System Schema.
 

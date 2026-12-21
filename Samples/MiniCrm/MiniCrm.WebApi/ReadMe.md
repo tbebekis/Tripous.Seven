@@ -4,6 +4,8 @@ ASP.NET Core service for the remote MiniCrm clients. It uses `MiniCrm.Lib`
 for shared definitions and `Tripous.RemoteOps` to dispatch operations with
 a server-created `UserContext`.
 
+[AppHost.cs](AppHost.cs) initializes [Tripous.Logging](../../../Tripous.Logging/ReadMe.md) and uses `FileLogListener`. The API does not register a database listener.
+
 ## Run locally
 
 Set `ConnectionStrings__MiniCrm` to a connection string and

@@ -6,6 +6,8 @@
  * See LICENSE for details.
  */
 
+using Tripous.Data.Logging;
+
 namespace Tripous.Tests;
 
 /// <summary>

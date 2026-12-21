@@ -56,11 +56,12 @@ public class SysLogDataModule : DataModule
     /// <summary>
     /// Appends one record to the system log.
     /// </summary>
-    public void Append(LogRecord Record)
+    /// <param name="FillRow">Populates a new SYS_LOG row before the transaction starts.</param>
+    public void Append(Action<DataRow> FillRow)
     {
-        ArgumentNullException.ThrowIfNull(Record);
+        ArgumentNullException.ThrowIfNull(FillRow);
         DataRow Row = ItemTable.NewRow();
-        Record.AddToRow(Row);
+        FillRow(Row);
         SqlParams Params = new();
         foreach (DataColumn Column in ItemTable.Columns)
         {

@@ -17,6 +17,7 @@ global using Tripous.Data;
 global using Tripous.Avalon.Desktop;
 
 global using Microsoft.Data.Sqlite;
+global using Tripous.Data.Logging;
 global using Tripous.Logging;
 
 global using MiniCrm.Desktop;

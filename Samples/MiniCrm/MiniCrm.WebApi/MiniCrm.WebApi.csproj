@@ -5,6 +5,7 @@
     <UserSecretsId>Tripous.Seven.MiniCrm.WebApi</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../../../Tripous.Logging/Tripous.Logging.csproj" />
     <ProjectReference Include="../MiniCrm.Lib/MiniCrm.Lib.csproj" />
     <ProjectReference Include="../../../Tripous.RemoteOps/Tripous.RemoteOps.csproj" />
   </ItemGroup>
