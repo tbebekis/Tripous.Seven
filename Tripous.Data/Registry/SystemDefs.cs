@@ -72,20 +72,21 @@ static public class SystemDefs
     {
         DataTableDef Schema = SystemSchemaVersion1.CreateLogTable();
         ModuleDef Definition = CreateSingleTableModule(Schema, "SysLog", "System log", typeof(SysLogDataModule), ConnectionName);
-        Definition.Table.Fields.Get("Message").SetLargeMemo();
+        Definition.Table.Fields.Get("LogMessage").SetLargeMemo();
         SelectDef Select = Definition.SelectList.Add("Default",
-            $@"select Id, LogTime, LogUser, Host, LogLevel, Source, Scope, EventId, LogYear, LogMonth, DayOfMonth
+            $@"select Id, LogTime, LogUser, LogHost, LogLevel, LogSource, LogScope, LogEventId,
+       LogYear, LogMonth, LogDayOfMonth
 from {Schema.Name}
 order by LogTime desc, Id");
         Select.AddFilter("LogTime", ConditionOp: ConditionOp.Between, TitleKey: "UTC timestamp");
         Select.AddFilter("Level", FieldName: "LogLevel");
         Select.AddFilter("LogUser", TitleKey: "User");
-        Select.AddFilter("Source");
-        Select.AddFilter("Host");
-        Select.AddFilter("Scope");
+        Select.AddFilter("Source", FieldName: "LogSource");
+        Select.AddFilter("Host", FieldName: "LogHost");
+        Select.AddFilter("Scope", FieldName: "LogScope");
         Select.AddFilter("Year", FieldName: "LogYear", FilterDataType: DataFieldType.Integer);
         Select.AddFilter("Month", FieldName: "LogMonth", FilterDataType: DataFieldType.Integer);
-        Select.AddFilter("DayOfMonth", FilterDataType: DataFieldType.Integer, TitleKey: "Day of Month");
+        Select.AddFilter("DayOfMonth", FieldName: "LogDayOfMonth", FilterDataType: DataFieldType.Integer, TitleKey: "Day of Month");
         return Definition;
     }
 

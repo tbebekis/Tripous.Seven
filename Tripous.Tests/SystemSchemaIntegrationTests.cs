@@ -115,6 +115,13 @@ public class SystemSchemaIntegrationTests
             Assert.Equal(Field, Key.Columns, ignoreCase: true);
             CheckColumn(Table, Field, Name == "SYS_INI" ? 512 : 40);
         }
+        Assert.All(Tables["SYS_LOG"].Columns, Column =>
+        {
+            if (!Column.Name.Equals("Id", StringComparison.OrdinalIgnoreCase))
+            {
+                Assert.StartsWith("Log", Column.Name, StringComparison.OrdinalIgnoreCase);
+            }
+        });
         CheckReference(Tables["SYS_STR_RES"], "LanguageId", "SYS_LANG");
         CheckReference(Tables["SYS_CONFIG"], "ModifiedBy", "SYS_APP_USER");
         CheckUnique(Tables["SYS_LANG"], "Code", "Name");
@@ -223,7 +230,15 @@ public class SystemSchemaIntegrationTests
                 new() { Name = "Year", Value = Entry.TimeStamp.Year },
                 new() { Name = "Month", Value = Entry.TimeStamp.Month }
             ];
-            JsonDataTable Result = Module.JsonSelectList("Default", Filters, out _);
+            JsonSelectFilters LogFilters =
+            [
+                .. Filters,
+                new() { Name = "DayOfMonth", Value = Entry.TimeStamp.Day },
+                new() { Name = "Source", Value = Entry.Source },
+                new() { Name = "Host", Value = Entry.Host },
+                new() { Name = "Scope", Value = Entry.ScopeId }
+            ];
+            JsonDataTable Result = Module.JsonSelectList("Default", LogFilters, out _);
             Assert.Equal(Entry.Id, Assert.Single(Result.Rows).Data[0]);
 
             SelectDef Select = new()

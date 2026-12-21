@@ -248,13 +248,18 @@ VALUES ('lookup-el', 'EL', 'Greek', 'el-GR', 1),
             Listener.ProcessLog(Entry);
             Listener.ProcessLog(new Tripous.Logging.LogEntry("other", "", "", Tripous.Logging.LogLevel.Info, null, "Another entry"));
 
-            using (DataTable Rows = Store.Select("SELECT Id, LogTime, LogUser, Source, Message FROM SYS_LOG ORDER BY LogTime"))
+            using (DataTable tblLog = Store.Select(@"SELECT Id, LogTime, LogUser, LogHost, LogSource,
+                LogScope, LogEventId, LogDayOfMonth, LogMessage FROM SYS_LOG ORDER BY LogTime"))
             {
-                DataRow Row = Assert.Single(Rows.Rows.Cast<DataRow>(), Item => Equals(Item["Id"], Entry.Id));
+                DataRow Row = Assert.Single(tblLog.Rows.Cast<DataRow>(), Item => Equals(Item["Id"], Entry.Id));
                 Assert.Equal(Entry.TimeStampText, Row["LogTime"]);
                 Assert.Equal(Entry.User, Row["LogUser"]);
-                Assert.Equal(new string('x', 512), Row["Source"]);
-                string Message = Assert.IsType<string>(Row["Message"]);
+                Assert.Equal(Entry.Host, Row["LogHost"]);
+                Assert.Equal(Entry.ScopeId, Row["LogScope"]);
+                Assert.Equal(Entry.EventId, Row["LogEventId"]);
+                Assert.Equal(Entry.TimeStamp.Day, Convert.ToInt32(Row["LogDayOfMonth"]));
+                Assert.Equal(new string('x', 512), Row["LogSource"]);
+                string Message = Assert.IsType<string>(Row["LogMessage"]);
                 Assert.Contains("Test log", Message);
                 Assert.Contains("42", Message);
                 Assert.Contains("Test exception", Message);
@@ -264,11 +269,13 @@ VALUES ('lookup-el', 'EL', 'Greek', 'el-GR', 1),
             JsonSelectFilters Filters = [new() { Name = "LogTime", Value = Entry.TimeStampText, Value2 = Entry.TimeStampText },
                 new() { Name = "Level", Value = "Error" }, new() { Name = "Scope", Value = Entry.ScopeId },
                 new() { Name = "Year", Value = Entry.TimeStamp.Year }, new() { Name = "Month", Value = Entry.TimeStamp.Month },
-                new() { Name = "DayOfMonth", Value = Entry.TimeStamp.Day }];
+                new() { Name = "DayOfMonth", Value = Entry.TimeStamp.Day },
+                new() { Name = "Host", Value = Entry.Host },
+                new() { Name = "Source", Value = new string('x', 512) }];
             JsonDataTable Result = LogModule.JsonSelectList("Default", Filters, out _);
             Assert.Equal(Entry.Id, Assert.Single(Result.Rows).Data[0]);
             Assert.True(LogModule.Edit(Entry.Id));
-            Assert.Contains("Test log", Assert.IsType<string>(LogModule.CurrentRow["Message"]));
+            Assert.Contains("Test log", Assert.IsType<string>(LogModule.CurrentRow["LogMessage"]));
 
             SysAppUserDataModule UserModule = Assert.IsType<SysAppUserDataModule>(Users.Create(Admin));
             Assert.False(UserModule.ItemTable.Columns.Contains("Password"));

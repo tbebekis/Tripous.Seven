@@ -128,15 +128,15 @@ public class SystemSchemaVersion1 : SchemaVersionDef
         Table.AddId().DataType = DataFieldType.String;
         Table.AddInteger("LogYear", Required: true);
         Table.AddInteger("LogMonth", Required: true);
-        Table.AddInteger("DayOfMonth", Required: true);
+        Table.AddInteger("LogDayOfMonth", Required: true);
         Table.AddString("LogTime", 23, Required: true);
         Table.AddString("LogUser", 96);
-        Table.AddString("Host", 96);
+        Table.AddString("LogHost", 96);
         Table.AddString("LogLevel", 96, Required: true);
-        Table.AddString("Source", 512);
-        Table.AddString("Scope", 512);
-        Table.AddString("EventId", 96);
-        Table.AddTextBlob("Message");
+        Table.AddString("LogSource", 512);
+        Table.AddString("LogScope", 512);
+        Table.AddString("LogEventId", 96);
+        Table.AddTextBlob("LogMessage");
         return Table;
     }
 

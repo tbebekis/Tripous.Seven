@@ -39,15 +39,15 @@ public class DbLogListener : LogListener
         Row["Id"] = Entry.Id;
         Row["LogYear"] = Entry.TimeStamp.Year;
         Row["LogMonth"] = Entry.TimeStamp.Month;
-        Row["DayOfMonth"] = Entry.TimeStamp.Day;
+        Row["LogDayOfMonth"] = Entry.TimeStamp.Day;
         Row["LogTime"] = Entry.TimeStampText;
         Row["LogUser"] = Entry.User ?? string.Empty;
-        Row["Host"] = Entry.Host;
+        Row["LogHost"] = Entry.Host;
         Row["LogLevel"] = Entry.LevelText;
-        Row["Source"] = Entry.Source;
-        Row["Scope"] = Entry.ScopeId;
-        Row["EventId"] = Entry.EventId;
-        Row["Message"] = new LogRecord(Entry).MessageFull();
+        Row["LogSource"] = Entry.Source;
+        Row["LogScope"] = Entry.ScopeId;
+        Row["LogEventId"] = Entry.EventId;
+        Row["LogMessage"] = new LogRecord(Entry).MessageFull();
     }
 
     // ● public
