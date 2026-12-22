@@ -47,6 +47,13 @@ public interface IDataModule
     /// </summary>
     Task DeleteAsync(object RowId);
     /// <summary>
+    /// Deletes only the selected version. Older implementations must never ignore the version.
+    /// </summary>
+    Task DeleteAsync(object RowId, string ExpectedRowVersion)
+    {
+        throw new NotSupportedException("This data source does not support versioned deletes.");
+    }
+    /// <summary>
     /// Loads an item for editing.
     /// </summary>
     Task EditAsync(object RowId);

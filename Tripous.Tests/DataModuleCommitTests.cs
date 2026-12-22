@@ -15,6 +15,81 @@ namespace Tripous.Tests;
 public class DataModuleCommitTests
 {
     /// <summary>
+    /// A valid packet shape and a matching in-memory parent cannot establish stored ownership.
+    /// </summary>
+    [Theory]
+    [InlineData("update")]
+    [InlineData("delete")]
+    [InlineData("added child")]
+    [InlineData("orphan")]
+    [InlineData("reparent")]
+    public void JsonCommitRejectsInvalidOwnership(string Change)
+    {
+        string Name = $"Ownership_{Guid.NewGuid():N}";
+        string FilePath = Path.Combine(Path.GetTempPath(), Name + ".db");
+        ModuleDef Definition = new() { Name = Name, ConnectionName = Name };
+        Definition.Table.Name = "Customer";
+        Definition.Table.AddId();
+        Definition.Table.AddString("Title", 40);
+        TableDef Address = Definition.Table.AddDetail("Address", "Id", "CustomerId");
+        Address.AddId();
+        Address.AddString("CustomerId", 40);
+        Address.AddString("City", 40);
+        TableDef Note = Address.AddDetail("AddressNote", "Id", "AddressId");
+        Note.AddId();
+        Note.AddString("AddressId", 40);
+        try
+        {
+            Db.Connections.Add(new DbConnectionInfo { Name = Name, ConnectionString = $"Data Source={FilePath};Pooling=False" });
+            SqlStore Store = SqlStores.CreateSqlStore(Name);
+            Store.ExecSql("CREATE TABLE Customer (Id TEXT PRIMARY KEY, Title TEXT)");
+            Store.ExecSql("CREATE TABLE Address (Id TEXT PRIMARY KEY, CustomerId TEXT, City TEXT)");
+            Store.ExecSql("CREATE TABLE AddressNote (Id TEXT PRIMARY KEY, AddressId TEXT)");
+            Store.ExecSql("INSERT INTO Customer VALUES ('A','Original'), ('B','Other')");
+            Store.ExecSql("INSERT INTO Address VALUES ('X','A','Athens'), ('Y','B','Patras'), ('Z','A','Rome')");
+            Store.ExecSql("INSERT INTO AddressNote VALUES ('N','X')");
+            DataModule Client = Definition.Create();
+            Assert.True(Client.Edit("A"));
+            Client.CurrentRow["Title"] = "Changed";
+            MemTable tblAddresses = Client.GetTable("Address");
+            MemTable tblNotes = Client.GetTable("AddressNote");
+            DataRow Other = tblAddresses.Rows.Add("Y", "A", "Changed");
+            Other.AcceptChanges();
+            switch (Change)
+            {
+                case "update":
+                    Other.SetModified();
+                    break;
+                case "delete":
+                    Other.Delete();
+                    break;
+                case "added child":
+                    tblNotes.Rows.Add("M", "Y");
+                    break;
+                case "orphan":
+                    tblNotes.Rows.Add("M", "Missing");
+                    break;
+                case "reparent":
+                    tblNotes.Rows[0]["AddressId"] = "Z";
+                    break;
+            }
+            JsonDataModule Packet = Json.Deserialize<JsonDataModule>(Json.Serialize(Client.JsonInitialize()));
+            DataModule Server = Definition.Create();
+            Assert.Throws<InvalidOperationException>(() => Server.JsonCommit(Packet));
+            Assert.Equal(TableSetResultStatus.CommitFailed, Server.LastTableSetResult.Status);
+            Assert.Equal("Original", Store.SelectResult("SELECT Title FROM Customer WHERE Id='A'"));
+            Assert.Equal("B", Store.SelectResult("SELECT CustomerId FROM Address WHERE Id='Y'"));
+            Assert.Equal("X", Store.SelectResult("SELECT AddressId FROM AddressNote WHERE Id='N'"));
+            Assert.Equal(1L, Store.Int64Result("SELECT COUNT(*) FROM AddressNote", -1));
+        }
+        finally
+        {
+            Db.Connections.Remove(Name);
+            File.Delete(FilePath);
+        }
+    }
+
+    /// <summary>
     /// Rejects inconsistent item metadata before loading even the first row or starting a save.
     /// </summary>
     [Theory]

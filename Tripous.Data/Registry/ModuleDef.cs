@@ -24,6 +24,7 @@ public class ModuleDef : BaseDef
     string fCodeProvider;
     string fCodeFieldName;
     string fRowVersionFieldName;
+    bool fRequireRowVersionOnDelete;
 
     string fGroup;
     string fDescription;
@@ -61,6 +62,10 @@ public class ModuleDef : BaseDef
         SelectList.CheckDescriptors();
         Stocks.CheckDescriptors();
         FactBoxes.CheckDescriptors();
+        if (RequireRowVersionOnDelete && string.IsNullOrWhiteSpace(RowVersionFieldName))
+        {
+            throw new InvalidOperationException("RequireRowVersionOnDelete requires RowVersionFieldName.");
+        }
         if (!string.IsNullOrWhiteSpace(RowVersionFieldName))
         {
             FieldDef Field = Table.Fields.Find(RowVersionFieldName)
@@ -277,6 +282,21 @@ public class ModuleDef : BaseDef
                 return;
             fRowVersionFieldName = value;
             NotifyPropertyChanged(nameof(RowVersionFieldName));
+        }
+    }
+    /// <summary>
+    /// Requires callers to supply the previously read version on deletion. Defaults to false.
+    /// </summary>
+    public bool RequireRowVersionOnDelete
+    {
+        get => fRequireRowVersionOnDelete;
+        set
+        {
+            if (fRequireRowVersionOnDelete != value)
+            {
+                fRequireRowVersionOnDelete = value;
+                NotifyPropertyChanged(nameof(RequireRowVersionOnDelete));
+            }
         }
     }
     /// <summary>

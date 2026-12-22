@@ -74,6 +74,16 @@ public class SqlProviderOracle : SqlProvider
 
     // ● locking
     /// <summary>
+    /// Selects the requested fields by unique keys in the caller's write transaction.
+    /// Bind one parameter per key, named Key0, Key1 and so on.
+    /// </summary>
+    public override string SelectRowsForUpdateSql(string TableName, string KeyFieldName, string[] FieldNames, int ParameterCount)
+    {
+        return BuildRowsForUpdateSql(TableName, KeyFieldName, FieldNames, ParameterCount,
+            QuoteIdentifiers: true, LockClause: " FOR UPDATE");
+    }
+
+    /// <summary>
     /// Builds a SELECT that locks an existing row until the transaction ends.
     /// Tripous schema names are created as unquoted Oracle identifiers.
     /// </summary>

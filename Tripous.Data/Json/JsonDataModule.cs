@@ -37,6 +37,8 @@ public class JsonDataModule
         SecurityLevel.AddRange(Enum.GetValues<UserLevel>()
             .Where(Level => Level != UserLevel.None && (Source.ModuleDef.SecurityLevel & Level) == Level)
             .Select(Level => Level.ToString()));
+        RowVersionFieldName = Source.ModuleDef.RowVersionFieldName;
+        RequireRowVersionOnDelete = Source.ModuleDef.RequireRowVersionOnDelete;
         ItemCaptionField = Source.ModuleDef.ItemCaptionField;
         foreach (var Entry in Source.ModuleDef.DetailOrder)
             DetailOrder[Entry.Key] = Entry.Value?.ToList() ?? new();
@@ -79,6 +81,14 @@ public class JsonDataModule
     /// The server enforces access using the user's context before creating the module.
     /// </summary>
     public List<string> SecurityLevel { get; set; } = new();
+    /// <summary>
+    /// Gets or sets the name of the version field to read from the selected list row.
+    /// </summary>
+    public string RowVersionFieldName { get; set; }
+    /// <summary>
+    /// Indicates whether the server requires the selected row's version for deletion.
+    /// </summary>
+    public bool RequireRowVersionOnDelete { get; set; }
     /// <summary>
     /// Gets or sets the field used as the item caption.
     /// </summary>

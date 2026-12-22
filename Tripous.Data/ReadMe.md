@@ -14,11 +14,46 @@ The only Tripous project this library references is [Tripous](../Tripous/ReadMe.
 
 Use [MiniCrm.Lib](../Samples/MiniCrm/MiniCrm.Lib/ReadMe.md) as a small example and [Tripous.Tests](../Tripous.Tests/ReadMe.md) for framework regression checks.
 
+## Detail ownership during commit
+
+`TableSet.Commit` and `CommitBatch` use the same checks for local and reconstructed items. Every detail must have a unique key and an unambiguous parent. New rows may refer to a new parent through its temporary key. A deleted child may refer to a deleted parent. Active rows cannot refer to deleted parents.
+
+Before posting detail changes, the transaction locks the stored rows needed to verify each path from the root to a changed row. This includes unchanged parents of new children. The stored link must match the submitted link. To move a row between parents, use a dedicated business operation. A missing row or mismatched link fails the current transaction, including any pending row version update. Earlier committed batch groups remain committed.
+
+`SqlProvider.SelectRowsForUpdateSql` projects the key and required relation fields. The caller binds `Key0`, `Key1` and subsequent parameters. A commit checks up to 100 keys per query per table. SQLite uses its write transaction for locking. Other providers use their own locking clauses or hints. A competing writer may wait or receive a conflict.
+
+Applications still need to authorize access to the root item. These checks cover item commits. They do not change list saves, direct SQL or the separate item deletion operation.
+
+## Deleting an item
+
+`TableSet.Delete(Id)` locks the current root and loads and deletes the tree in one transaction. It cannot detect changes made before the lock was acquired. `Delete(Id, ExpectedRowVersion)` also compares the stored GUID string with the version read by the caller. A mismatch returns `RowVersionConflict` and rolls back. A missing item returns `NotFound`.
+
+The registered `ModuleDef` controls the policy enforced by `DataModule.Delete`, `DeleteAsync` and `JsonDelete`.
+
+| RowVersionFieldName | RequireRowVersionOnDelete | Behavior |
+| --- | --- | --- |
+| Empty | false | Delete by ID. Supplying a version is an error. |
+| Configured | false (default) | Compare a supplied version. An ID alone is accepted. |
+| Configured | true | A version is required even for local calls. |
+| Empty | true | Descriptor validation fails. |
+
+Use the version from the row the user selected. Return the field under its registered name in each list query that supports versioned deletion. The column may be hidden. A failed comparison requires a refresh and a new decision. An explicit empty or malformed version is an error.
+
+Both Start events now precede the load. Start/Before has no transaction. Start/After runs inside the transaction before the root lock. Post/Before sees the loaded rows marked for deletion. Missing items and version conflicts run the rollback events without Post or Commit. An error after a successful commit returns `AfterCommitFailed`.
+
+All writers must coordinate on the root and update its version for detail changes. Independent SQL that modifies only a detail can bypass this protection.
+
+## Batch insert sources
+
+`DataModule.BatchInsert` clears the item tree when preparing each new item. Passing the item table or any of its details as the source raises `ArgumentException` before the batch starts, even for an empty table. Use an independent copy to import rows from that tree. List and stock tables outside the tree remain valid sources.
+
 ## JSON item packets
 
 `JsonCommit` and `JsonGetRowDefaults` call `ValidateJsonItemTree` before restoring rows. The module name must match and every item table must appear exactly once, including empty details. Extra tables are rejected. Table order is immaterial. Names are compared case insensitively.
 
 Each table needs a `Columns` array in server schema order, for example `[{"Name":"Id"},{"Name":"CustomerId"}]`. This order defines the positions in each row's `Data` array, including deleted rows. The server uses its own column types and expressions. A structural mismatch stops the commit before any rows are restored or saved.
+
+For detail defaults, `JsonGetRowDefaults` selects the requested parent and checks `CanAddDetailLine` before creating a row, just like local `AddDetailAsync`. A refusal raises `InvalidOperationException`. Clients that create rows locally can skip the defaults request. Enforce mandatory business rules at save time in `CheckCanCommit` as well.
 
 Deploy the updated TripousJS bundle first and refresh cached clients. Older Seven clients that omit `Columns` cannot commit to the updated server.
 

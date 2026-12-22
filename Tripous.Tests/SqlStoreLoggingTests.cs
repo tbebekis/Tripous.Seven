@@ -22,6 +22,58 @@ public class SysLoggingCollection
 [Collection("Sys logging")]
 public class SqlStoreLoggingTests
 {
+    /// <summary>
+    /// Locks the root once and checks 250 modified detail keys in three bounded queries.
+    /// </summary>
+    [Fact]
+    public void CommitChecksOwnershipInBatches()
+    {
+        string FilePath = Path.Combine(Path.GetTempPath(), $"tripous-ownership-{Guid.NewGuid():N}.db");
+        bool PreviousEnabled = Db.Settings.LogSqlStatements;
+        try
+        {
+            SqlStore Store = new(new DbConnectionInfo { ConnectionString = $"Data Source={FilePath};Pooling=False" });
+            Store.ExecSql("CREATE TABLE Item (Id INTEGER PRIMARY KEY)");
+            Store.ExecSql("CREATE TABLE Detail (Id INTEGER PRIMARY KEY, ItemId INTEGER, Qty INTEGER)");
+            Store.ExecSql("INSERT INTO Item VALUES (1)");
+            Store.ExecSql(@"WITH RECURSIVE Keys(Id) AS
+                (SELECT 1 UNION ALL SELECT Id + 1 FROM Keys WHERE Id < 250)
+                INSERT INTO Detail SELECT Id, 1, 0 FROM Keys");
+            MemTable tblItem = new("Item");
+            tblItem.Columns.Add("Id", typeof(int));
+            MemTable tblDetail = new("Detail") { DetailField = "ItemId" };
+            tblDetail.Columns.Add("Id", typeof(int));
+            tblDetail.Columns.Add("ItemId", typeof(int));
+            tblDetail.Columns.Add("Qty", typeof(int));
+            tblDetail.Sqls.UpdateRowSql = "UPDATE Detail SET Qty = :Qty WHERE Id = :Id";
+            tblItem.AddDetail(tblDetail);
+            tblItem.Rows.Add(1);
+            for (int Id = 250; Id > 0; Id--)
+            {
+                tblDetail.Rows.Add(Id, 1, 0);
+            }
+            tblItem.AcceptChangesAll();
+            foreach (DataRow Row in tblDetail.Rows)
+            {
+                Row["Qty"] = 1;
+            }
+            TableSet Set = new(Store, new MemTable("List"), tblItem);
+            List<string> Statements = new();
+            Db.Settings.LogSqlStatements = true;
+            TableSetResult Result = SqlStore.CaptureSqlStatements(() => Set.Commit(false), Statements.Add);
+            Assert.Equal(TableSetResultStatus.Success, Result.Status);
+            int[] Counts = Statements.Where(Sql => Sql.StartsWith("SELECT", StringComparison.OrdinalIgnoreCase))
+                .Select(Sql => Sql.Count(Ch => Ch == ':')).ToArray();
+            Assert.Equal(new[] { 1, 100, 100, 50 }, Counts);
+            Assert.Equal(250, Store.IntegerResult("SELECT SUM(Qty) FROM Detail", -1));
+        }
+        finally
+        {
+            Db.Settings.LogSqlStatements = PreviousEnabled;
+            File.Delete(FilePath);
+        }
+    }
+
     // ● private types
     sealed class FailingComparison
     {

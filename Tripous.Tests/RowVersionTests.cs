@@ -14,6 +14,82 @@ namespace Tripous.Tests;
 [Collection("Database registry")]
 public class RowVersionTests
 {
+    /// <summary>
+    /// Enforces the descriptor and explicit version contracts even for a local caller.
+    /// </summary>
+    [Fact]
+    public async Task DeletePolicyAppliesToLocalOverloads()
+    {
+        using (Fixture F = new())
+        {
+            Assert.False(F.Definition.RequireRowVersionOnDelete);
+            F.Definition.RowVersionFieldName = null;
+            F.Definition.RequireRowVersionOnDelete = true;
+            Assert.Throws<InvalidOperationException>(() => F.Definition.CheckDescriptor());
+            F.Definition.RequireRowVersionOnDelete = false;
+            DataModule Plain = F.Definition.Create();
+            Assert.Throws<InvalidOperationException>(() => Plain.Delete("C1", F.InitialVersion));
+            F.Definition.RowVersionFieldName = "Version";
+            F.Definition.RequireRowVersionOnDelete = true;
+            DataModule Module = F.Definition.Create();
+            JsonDataModule Packet = Json.Deserialize<JsonDataModule>(Json.Serialize(Module.JsonInitialize()));
+            Assert.True(Packet.RequireRowVersionOnDelete);
+            Assert.Equal("Version", Packet.RowVersionFieldName);
+            Assert.Throws<InvalidOperationException>(() => Module.Delete("C1"));
+            Assert.Throws<ArgumentException>(() => Module.Delete("C1", null));
+            Assert.Throws<ArgumentException>(() => Module.Delete("C1", "invalid"));
+            await Module.DeleteAsync("C1", F.InitialVersion);
+            Assert.Equal(TableSetResultStatus.Success, Module.LastTableSetResult.Status);
+            Module.JsonDelete("C1", F.InitialVersion);
+            Assert.Equal(TableSetResultStatus.NotFound, Module.LastTableSetResult.Status);
+        }
+    }
+
+    /// <summary>
+    /// A remote caller cannot bypass a required version or supply a stale optional one.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RemoteDeleteChecksVersionAfterDetailOnlyCommit(bool Required)
+    {
+        using (Fixture F = new())
+        {
+            F.Definition.RequireRowVersionOnDelete = Required;
+            RemOp.Initialize();
+            DataModule Writer = F.Definition.Create();
+            Assert.True(Writer.Edit("C1"));
+            Writer.GetTable("Address").AddNewRow()["City"] = "Athens";
+            Writer.Commit(false);
+            RemoteRequest Request = new() { Id = Guid.NewGuid().ToString(), OperationName = "DataModule.Delete" };
+            Request.Params["ModuleName"] = F.ModuleName;
+            Request.Params["Id"] = "C1";
+            if (Required)
+            {
+                Assert.False(RemoteOperations.Execute(Request).IsSuccess);
+            }
+            Request.Params["ExpectedRowVersion"] = "";
+            Assert.False(RemoteOperations.Execute(Request).IsSuccess);
+            Request.Params["ExpectedRowVersion"] = F.InitialVersion;
+            RemoteResponse Conflict = RemoteOperations.Execute(Json.Deserialize<RemoteRequest>(Json.Serialize(Request)));
+            Assert.False(Conflict.IsSuccess);
+            Assert.Equal("RowVersionConflict", Conflict["TableSetResultStatus"]);
+            Assert.Equal(1, F.Store.IntegerResult("SELECT COUNT(*) FROM Address", -1));
+            if (Required)
+            {
+                Request.Params["ExpectedRowVersion"] = Writer.CurrentRow["Version"];
+            }
+            else
+            {
+                Request.Params.Remove("ExpectedRowVersion");
+            }
+            RemoteResponse Deleted = RemoteOperations.Execute(Json.Deserialize<RemoteRequest>(Json.Serialize(Request)));
+            Assert.True(Deleted.IsSuccess, Deleted.ErrorText);
+            Assert.Equal(0, F.Store.IntegerResult("SELECT COUNT(*) FROM Customer", -1));
+            Assert.Equal(0, F.Store.IntegerResult("SELECT COUNT(*) FROM Address", -1));
+        }
+    }
+
     // ● public types
     /// <summary>
     /// Raises a conflict exception after the database transaction has committed.
@@ -96,6 +172,30 @@ public class RowVersionTests
         Assert.Throws<InvalidOperationException>(() => new DataModule().Initialize(Definition));
         Definition.CodeProvider = null;
         Definition.CheckDescriptor();
+    }
+
+    /// <summary>
+    /// Losing a detail between edit and commit restores the reserved version and pending edits.
+    /// </summary>
+    [Fact]
+    public void MissingDetailRestoresRowVersion()
+    {
+        using (Fixture F = new())
+        {
+            F.Store.ExecSql("INSERT INTO Address VALUES ('A1', 'C1', 'Athens')");
+            DataModule Module = F.Definition.Create();
+            Assert.True(Module.Edit("C1"));
+            DataRow Address = Module.GetTable("Address").Rows[0];
+            Address["City"] = "Patras";
+            F.Store.ExecSql("DELETE FROM Address WHERE Id='A1'");
+            InvalidOperationException Error = Assert.Throws<InvalidOperationException>(() => Module.Commit(false));
+            Assert.Contains("Missing item tree row", Error.Message);
+            Assert.Equal(F.InitialVersion, F.Store.SelectResult("SELECT Version FROM Customer WHERE Id='C1'"));
+            Assert.Equal(F.InitialVersion, Module.CurrentRow["Version"]);
+            Assert.Equal(DataRowState.Unchanged, Module.CurrentRow.RowState);
+            Assert.Equal(DataRowState.Modified, Address.RowState);
+            Assert.Equal("Patras", Address["City"]);
+        }
     }
 
     /// <summary>

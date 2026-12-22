@@ -108,10 +108,14 @@ public sealed class DataModuleRemClient
     /// <summary>
     /// Deletes the selected item on the server.
     /// </summary>
-    public async Task DeleteAsync(string Id, CancellationToken Cancellation = default)
+    public async Task DeleteAsync(string Id, CancellationToken Cancellation = default, string ExpectedRowVersion = null)
     {
         RemoteRequest Request = CreateRequest("DataModule.Delete");
         Request["Id"] = Id;
+        if (ExpectedRowVersion != null)
+        {
+            Request["ExpectedRowVersion"] = ExpectedRowVersion;
+        }
         JsonObject Response = await fApi.ExecuteAsync(Request, Cancellation);
         if (Response["IsSuccess"]?.GetValue<bool>() != true)
         {

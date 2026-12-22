@@ -90,6 +90,14 @@ static public partial class RegistrySourceGenerator
             Source.AppendLine($"            Module.CodeProvider = {Literal(Module.CodeProvider)};");
         }
 
+        if (Module.RequireRowVersionOnDelete == true)
+        {
+            if (Module.RowVersionFieldName == null)
+            {
+                throw new FormatException($"RequireRowVersionOnDelete requires RowVersionFieldName for module '{Module.Name}'.");
+            }
+            Source.AppendLine("            Module.RequireRowVersionOnDelete = true;");
+        }
         if (Module.RowVersionFieldName != null)
         {
             SchemaColumn Column = Table.Columns.FirstOrDefault(Column => Same(Column.Name, Module.RowVersionFieldName))

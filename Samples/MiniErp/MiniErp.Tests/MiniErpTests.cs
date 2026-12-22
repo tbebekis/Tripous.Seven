@@ -214,7 +214,36 @@ select TotalDebit, TotalCredit from JournalEntry where DocumentCode = :Code", ne
 
         Invoice.CurrentRow["PersonId"] = fStore.SelectResult("select Id from Person where Code = 'SUP-HELIOS'");
         Assert.True(Invoice.CanAddDetailLine(tblLines));
+        DataModule Server = DataRegistry.CreateModule("PurchaseInvoice", Invoice.UserContext);
+        JsonDataTable Defaults = Server.JsonGetRowDefaults("TradeLine", Invoice.Id.ToString(), Invoice.JsonInitialize());
+        Assert.Single(Defaults.Rows);
+        Assert.Empty(tblLines.Rows);
         Assert.Same(await Invoice.AddDetailAsync(tblLines), Assert.Single(tblLines.Rows.Cast<DataRow>()));
+    }
+
+    /// <summary>
+    /// Remote defaults must respect the same header requirements as local detail insertion.
+    /// </summary>
+    [Theory]
+    [InlineData("PurchaseInvoice", "TradeLine", "PersonId")]
+    [InlineData("SupplierPayment", "PaymentSettlement", "PersonId")]
+    [InlineData("StockCount", "StockCountLine", "WarehouseId")]
+    [InlineData("StockTrade", "StockTradeLine", "WarehouseId")]
+    public void RemoteDefaultsRequireDetailHeader(string ModuleName, string DetailName, string FieldName)
+    {
+        AppUser User = CreateFirstUser();
+        SampleData.Load(fConnection, User.Id);
+        UserContext Context = new(User);
+        DataModule Client = DataRegistry.CreateModule(ModuleName, Context);
+        Client.Insert();
+        Client.CurrentRow[FieldName] = DBNull.Value;
+        Assert.False(Client.CanAddDetailLine(Client.GetTable(DetailName)));
+
+        DataModule Server = DataRegistry.CreateModule(ModuleName, Context);
+        JsonDataModule Working = Client.JsonInitialize();
+        Assert.Throws<InvalidOperationException>(() =>
+            Server.JsonGetRowDefaults(DetailName, Client.Id.ToString(), Working));
+        Assert.Empty(Server.GetTable(DetailName).Rows);
     }
 
     /// <summary>

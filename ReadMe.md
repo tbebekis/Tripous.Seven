@@ -88,6 +88,10 @@ Tripous generates parameterized **SELECT by key, INSERT, UPDATE and DELETE** sta
 
 Write list SELECTs when a screen needs particular columns, joins or sorting. A module can expose multiple list queries and declare filters for each one. The database provider handles dialect-specific details such as list row limits.
 
+Local and remote saves share the same [detail ownership checks](Tripous.Data/ReadMe.md#detail-ownership-during-commit). For example, a customer commit cannot delete another customer's address by submitting its ID.
+
+Set `ModuleDef.RowVersionFieldName` to enable optimistic concurrency on saves. Set `RequireRowVersionOnDelete` to `true` to [require the version the user saw before deletion](Tripous.Data/ReadMe.md#deleting-an-item). In that case, include the version field in the list SELECT. The grid can hide it.
+
 ### Target six relational databases
 
 The data layer includes providers for **SQLite, Microsoft SQL Server, MySQL, PostgreSQL, Firebird and Oracle**. Versioned schemas and provider-neutral tokens such as `@NVARCHAR(96)`, `@DATE_TIME` and `@BOOL` let one declaration target different engines. Each provider translates the tokens and adapts generated SQL to its database dialect.

@@ -19,7 +19,7 @@ namespace Tripous.Avalon.Desktop;
 /// </para>
 /// <para>
 /// Low level data operation methods, such as <see cref="ListSelect"/>, <see cref="Insert"/>,
-/// <see cref="Load"/>, <see cref="Delete"/> and <see cref="Save"/>, should be called only by the
+/// <see cref="Load"/>, <see cref="Delete(object)"/> and <see cref="Save"/>, should be called only by the
 /// corresponding <c>ExecuteXXXX()</c> method. This keeps UI commands, keyboard shortcuts and toolbar
 /// buttons on the same execution path.
 /// </para>
@@ -746,16 +746,42 @@ public partial class DataForm : AppForm
         if (!Sys.IsNull(oId))
         {
             string LogText = GetItemLogText(oId);
-            
+            string VersionField = ModuleDef.RowVersionFieldName;
+            string ExpectedRowVersion = null;
+            DataRow Selected = ListCurrentRow;
+            if (!string.IsNullOrWhiteSpace(VersionField) && Selected != null
+                && Selected.Table.Columns.Contains(VersionField) && Equals(GetCurrentListId(), oId))
+            {
+                ExpectedRowVersion = Selected.Field<string>(VersionField);
+            }
+            if (ModuleDef.RequireRowVersionOnDelete && string.IsNullOrWhiteSpace(ExpectedRowVersion))
+            {
+                throw new InvalidOperationException($"Deletion requires '{VersionField}' in the selected list row.");
+            }
+
             if (await MessageBox.YesNo($"Delete item: {LogText}?", this))
             {
                 if (Module != null)
                 {
-                    Delete(oId);
+                    if (ExpectedRowVersion == null)
+                    {
+                        Delete(oId);
+                    }
+                    else
+                    {
+                        Delete(oId, ExpectedRowVersion);
+                    }
                 }
                 else
                 {
-                    await DataFormContext.DataSource.DeleteAsync(oId);
+                    if (ExpectedRowVersion == null)
+                    {
+                        await DataFormContext.DataSource.DeleteAsync(oId);
+                    }
+                    else
+                    {
+                        await DataFormContext.DataSource.DeleteAsync(oId, ExpectedRowVersion);
+                    }
                     ListIsDirty = true;
                 }
 
@@ -1012,6 +1038,14 @@ public partial class DataForm : AppForm
     {
         Module.Delete(oId);
         ListIsDirty = true; 
+    }
+    /// <summary>
+    /// Deletes the version captured before the confirmation dialog opened.
+    /// </summary>
+    protected virtual void Delete(object oId, string ExpectedRowVersion)
+    {
+        Module.Delete(oId, ExpectedRowVersion);
+        ListIsDirty = true;
     }
     /// <summary>
     /// Saves the current item.

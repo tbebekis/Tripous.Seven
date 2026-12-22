@@ -57,7 +57,9 @@ public sealed class RegistrySourceGeneratorTests
             /*
             Module: CustomerEdit
             RowVersionFieldName: rowversion
+            RequireRowVersionOnDelete: true
             Module: CustomerInquiry
+            RequireRowVersionOnDelete: false
             */
             CREATE TABLE Customer (
                 Id int PRIMARY KEY,
@@ -67,10 +69,32 @@ public sealed class RegistrySourceGeneratorTests
 
         string Source = RegistrySourceGenerator.GenerateModules(Sql, "Demo", 1);
         const string Assignment = """Module.RowVersionFieldName = @"RowVersion";""";
+        const string Policy = "Module.RequireRowVersionOnDelete = true;";
+        Assert.Contains(Policy, Source);
+        Assert.True(Source.IndexOf(Policy, StringComparison.Ordinal) < Source.IndexOf("CustomerInquiry", StringComparison.Ordinal));
+        Assert.Equal(Source.IndexOf(Policy, StringComparison.Ordinal), Source.LastIndexOf(Policy, StringComparison.Ordinal));
         int AssignmentIndex = Source.IndexOf(Assignment, StringComparison.Ordinal);
         Assert.True(AssignmentIndex > Source.IndexOf("CustomerEdit", StringComparison.Ordinal));
         Assert.True(AssignmentIndex < Source.IndexOf("CustomerInquiry", StringComparison.Ordinal));
         Assert.Equal(AssignmentIndex, Source.LastIndexOf(Assignment, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Rejects unscoped, incomplete, duplicate and malformed delete policies.
+    /// </summary>
+    [Theory]
+    [InlineData("RequireRowVersionOnDelete: true")]
+    [InlineData("Module: Customer\nRequireRowVersionOnDelete: true")]
+    [InlineData("Module: Customer\nRequireRowVersionOnDelete: maybe")]
+    [InlineData("Module: Customer\nRequireRowVersionOnDelete: false\nRequireRowVersionOnDelete: false")]
+    public void RejectsInvalidDeletePolicy(string Options)
+    {
+        string Sql = $@"/*
+{Options}
+*/
+CREATE TABLE Customer (Id int PRIMARY KEY);";
+        FormatException Error = Assert.Throws<FormatException>(() => RegistrySourceGenerator.GenerateModules(Sql, "Demo", 1));
+        Assert.Contains("RequireRowVersionOnDelete", Error.Message);
     }
 
     [Fact]

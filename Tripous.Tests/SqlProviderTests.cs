@@ -13,6 +13,37 @@ namespace Tripous.Tests;
 /// </summary>
 public class SqlProviderTests
 {
+    /// <summary>
+    /// Multi-row locks project only requested fields and use bound key parameters.
+    /// </summary>
+    [Theory]
+    [InlineData(DbServerType.Sqlite, "")]
+    [InlineData(DbServerType.MsSql, "WITH (UPDLOCK, ROWLOCK)")]
+    [InlineData(DbServerType.MySql, "FOR UPDATE")]
+    [InlineData(DbServerType.PostgreSql, "FOR UPDATE")]
+    [InlineData(DbServerType.Oracle, "FOR UPDATE")]
+    [InlineData(DbServerType.Firebird, "WITH LOCK")]
+    public void SelectRowsForUpdateUsesProviderSyntax(DbServerType Server, string LockText)
+    {
+        SqlProvider Provider = SqlProviders.GetSqlProvider(Server);
+        string[] Fields = { "Id", "ItemId" };
+        string Sql = Provider.SelectRowsForUpdateSql("Detail", "Id", Fields, 3);
+        Assert.Contains("ItemId", Sql, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("*", Sql);
+        Assert.Contains("IN (:Key0, :Key1, :Key2)", Sql);
+        if (Server == DbServerType.Sqlite)
+        {
+            Assert.EndsWith(":Key2)", Sql);
+        }
+        else
+        {
+            Assert.Contains(LockText, Sql);
+        }
+        Assert.Throws<ArgumentOutOfRangeException>(() => Provider.SelectRowsForUpdateSql("Detail", "Id", Fields, 0));
+        Assert.Throws<ArgumentException>(() => Provider.SelectRowsForUpdateSql("Detail", "Id", Array.Empty<string>(), 1));
+        Assert.Throws<ArgumentException>(() => Provider.SelectRowsForUpdateSql("Detail", "Id", new[] { "Id, Other" }, 1));
+    }
+
     // ● private types
     /// <summary>
     /// Provides positional SQL tokens for command preparation tests.

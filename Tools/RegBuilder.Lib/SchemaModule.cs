@@ -38,6 +38,13 @@ internal sealed class SchemaModule
             case "LISTWHERE":
                 ListWhere = Value;
                 break;
+            case "REQUIREROWVERSIONONDELETE":
+                if (RequireRowVersionOnDelete.HasValue || !bool.TryParse(Value, out bool Required))
+                {
+                    throw new FormatException("RequireRowVersionOnDelete requires true or false and may be declared only once per module.");
+                }
+                RequireRowVersionOnDelete = Required;
+                break;
             case "ROWVERSIONFIELDNAME":
                 if (Value.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Length != 1 || RowVersionFieldName != null)
                 {
@@ -110,6 +117,11 @@ internal sealed class SchemaModule
 
     /// <summary>The top table column used for optimistic concurrency.</summary>
     internal string RowVersionFieldName { get; private set; }
+
+    /// <summary>
+    /// Gets the optional delete policy for this module.
+    /// </summary>
+    internal bool? RequireRowVersionOnDelete { get; private set; }
 
     /// <summary>The configured desktop form name or default marker.</summary>
     internal string FormName { get; private set; }

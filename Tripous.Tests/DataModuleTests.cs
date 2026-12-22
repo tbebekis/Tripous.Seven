@@ -115,6 +115,15 @@ public class DataModuleTests
     public sealed class WorkingTreeDefaultsModule : DataModule
     {
         /// <summary>
+        /// Rejects notes only for the blocked address in the working tree.
+        /// </summary>
+        public override bool CanAddDetailLine(MemTable Detail)
+        {
+            return base.CanAddDetailLine(Detail) &&
+                (Detail.TableName != "AddressNote" || Detail.Master.CurrentRow.Field<string>("City") != "Blocked");
+        }
+
+        /// <summary>
         /// Sets a note from values in two levels of the working tree.
         /// </summary>
         protected override void SetDefaultValues(MemTable Table, DataRow Row)
@@ -398,6 +407,39 @@ public class DataModuleTests
     }
 
     /// <summary>
+    /// Rejects even an empty detail source before starting a batch or changing the tree.
+    /// </summary>
+    [Theory]
+    [InlineData("Address")]
+    [InlineData("AddressNote")]
+    public void BatchInsertRejectsItemTreeDetails(string SourceName)
+    {
+        string ConnectionName = $"Connection_{Guid.NewGuid():N}";
+        Db.Connections.Add(new DbConnectionInfo { Name = ConnectionName, ConnectionString = "Data Source=:memory:" });
+        try
+        {
+            ModuleDef Definition = CreateDefinition("CustomerModule", ConnectionName);
+            TableDef Note = Definition.Table.Details.Get("Address").AddDetail("AddressNote", "Id", "AddressId");
+            Note.AddId();
+            Note.AddString("AddressId", 40);
+            DataModule Module = Definition.Create();
+            Module.Insert();
+            MemTable tblAddresses = Module.GetTable("Address");
+            DataRow Parent = tblAddresses.AddNewRow();
+            Parent["City"] = "Athens";
+            MemTable tblSource = Module.GetTable(SourceName);
+            Assert.Throws<ArgumentException>("Source", () => Module.BatchInsert(tblSource));
+            Assert.Same(Parent, Assert.Single(tblAddresses.Rows.Cast<DataRow>()));
+            Assert.Equal("Athens", Parent["City"]);
+            Assert.Equal(DataRowState.Added, Parent.RowState);
+        }
+        finally
+        {
+            Db.Connections.Remove(ConnectionName);
+        }
+    }
+
+    /// <summary>
     /// Prepares top and nested detail rows and resolves a parent from unsaved packet data.
     /// </summary>
     [Theory]
@@ -447,6 +489,14 @@ public class DataModuleTests
             WorkingTreeDefaultsModule Invalid = new();
             Invalid.Initialize(Definition);
             Assert.Throws<ArgumentException>(() => Invalid.JsonGetRowDefaults("AddressNote", "missing", Working));
+
+            Parent["City"] = "Blocked";
+            WorkingTreeDefaultsModule Blocked = new();
+            Blocked.Initialize(Definition);
+            Assert.Throws<InvalidOperationException>(() =>
+                Blocked.JsonGetRowDefaults("AddressNote", ParentId, Client.JsonInitialize()));
+            Assert.Equal(ParentId, Blocked.GetTable("Address").CurrentRow["Id"]);
+            Assert.Empty(Blocked.GetTable("AddressNote").Rows);
         }
         finally
         {

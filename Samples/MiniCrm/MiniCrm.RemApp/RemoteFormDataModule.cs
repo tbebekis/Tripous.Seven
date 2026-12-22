@@ -288,6 +288,15 @@ internal sealed class RemoteFormDataModule : IDataModule, IDetailReferenceSource
         await fClient.DeleteAsync(Id);
     }
     /// <summary>
+    /// Sends the version captured from the selected list row to the API.
+    /// </summary>
+    public async Task DeleteAsync(object RowId, string ExpectedRowVersion)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(ExpectedRowVersion);
+        string Id = Convert.ToString(RowId, System.Globalization.CultureInfo.InvariantCulture);
+        await fClient.DeleteAsync(Id, ExpectedRowVersion: ExpectedRowVersion);
+    }
+    /// <summary>
     /// Loads the selected item and its detail rows.
     /// </summary>
     public async Task EditAsync(object RowId)

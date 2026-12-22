@@ -208,7 +208,9 @@ public class TableSet
         RestoreItemUnchanged = false;
         List<MemTable> Tables = fItemTable.GetTreeAsFlatList();
         CheckItemSaveTables(Tables);
+        HashSet<DataRow> Required = CheckItemRelations(Tables);
         RestoreItemUnchanged = PrepareRowVersion(Transaction, PreviousValues);
+        CheckStoredOwnership(Transaction, Tables, Required);
         bool SkipUnchangedItem = RestoreItemUnchanged;
         foreach (MemTable Table in GetDeleteOrder(Tables))
             PostDeletes(Transaction, Table, Table.Rows.Cast<DataRow>().Where(Row => Row.RowState == DataRowState.Deleted).ToArray());
@@ -219,6 +221,139 @@ public class TableSet
     }
 
     // ● private validation
+    /// <summary>
+    /// Reads the relation as it will be posted, including rows pending deletion.
+    /// </summary>
+    static object RelationValue(DataRow Row, string Field)
+    {
+        return Row[Field, Row.RowState == DataRowState.Deleted ? DataRowVersion.Original : DataRowVersion.Current];
+    }
+
+    /// <summary>
+    /// Validates all detail links and walks upwards from changed rows to collect their ancestors.
+    /// A new parent may have a temporary key, but cannot own an existing child.
+    /// </summary>
+    static HashSet<DataRow> CheckItemRelations(List<MemTable> Tables)
+    {
+        HashSet<DataRow> Required = new();
+        for (int Index = Tables.Count - 1; Index > 0; Index--)
+        {
+            MemTable tblDetail = Tables[Index];
+            if (tblDetail.Rows.Count == 0)
+            {
+                continue;
+            }
+
+            Dictionary<object, DataRow> Parents = new();
+            foreach (DataRow Parent in tblDetail.Master.Rows)
+            {
+                object Value = RelationValue(Parent, tblDetail.MasterField);
+                if (Value != DBNull.Value && !Parents.TryAdd(Value, Parent))
+                {
+                    throw new InvalidOperationException($"Ambiguous parent for table '{tblDetail.TableName}'.");
+                }
+            }
+
+            HashSet<object> Keys = new();
+            foreach (DataRow Row in tblDetail.Rows)
+            {
+                object Key = RelationValue(Row, tblDetail.KeyField);
+                if (Key == DBNull.Value || !Keys.Add(Key))
+                {
+                    throw new InvalidOperationException($"Missing or duplicate key in table '{tblDetail.TableName}'.");
+                }
+                object Link = RelationValue(Row, tblDetail.DetailField);
+                if (!Parents.TryGetValue(Link, out DataRow Parent)
+                    || (Parent.RowState == DataRowState.Deleted && Row.RowState != DataRowState.Deleted)
+                    || (Parent.RowState == DataRowState.Added && Row.RowState != DataRowState.Added))
+                {
+                    throw new InvalidOperationException($"Invalid parent for a row in table '{tblDetail.TableName}'.");
+                }
+                if (Row.RowState != DataRowState.Unchanged || Required.Contains(Row))
+                {
+                    Required.Add(Row);
+                    Required.Add(Parent);
+                }
+            }
+        }
+        return Required;
+    }
+
+    /// <summary>
+    /// Locks existing rows from the root down. A packet's original values alone cannot
+    /// prove ownership. Verify both sides of links that use a non-key master field.
+    /// </summary>
+    void CheckStoredOwnership(DbTransaction Transaction, List<MemTable> Tables, HashSet<DataRow> Required)
+    {
+        if (Required.Count == 0)
+        {
+            return;
+        }
+        foreach (MemTable tbl in Tables)
+        {
+            IEnumerable<DataRow> Rows = tbl.Rows.Cast<DataRow>()
+                .Where(Row => Required.Contains(Row) && Row.RowState != DataRowState.Added);
+            List<string> Fields = new() { tbl.KeyField };
+            if (tbl.Master != null)
+            {
+                Fields.Add(tbl.DetailField);
+            }
+            foreach (MemTable tblChild in tbl.Details)
+            {
+                if (tblChild.Rows.Cast<DataRow>().Any(Required.Contains))
+                {
+                    Fields.Add(tblChild.MasterField);
+                }
+            }
+            string[] Projection = Fields.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            foreach (DataRow[] Batch in Rows.Chunk(100))
+            {
+                CheckOwnershipBatch(Transaction, tbl, Projection, Batch);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Matches locked rows by key regardless of result ordering or provider integer width.
+    /// </summary>
+    void CheckOwnershipBatch(DbTransaction Transaction, MemTable tbl, string[] Fields, DataRow[] Batch)
+    {
+        string Sql = fStore.Provider.SelectRowsForUpdateSql(tbl.TableName, tbl.KeyField, Fields, Batch.Length);
+        SqlParams Params = new();
+        Dictionary<object, DataRow> Expected = new();
+        foreach (DataRow Row in Batch)
+        {
+            object Key = RelationValue(Row, tbl.KeyField);
+            Params.Add($"Key{Expected.Count}", Key);
+            Expected.Add(Key, Row);
+        }
+        using (DataTable tblStored = fStore.Select(Transaction, Sql, Params))
+        {
+            foreach (DataRow Stored in tblStored.Rows)
+            {
+                object Key = Convert.ChangeType(Stored[0], tbl.Columns[tbl.KeyField].DataType, System.Globalization.CultureInfo.InvariantCulture);
+                if (!Expected.Remove(Key, out DataRow Row))
+                {
+                    throw new InvalidOperationException($"Unexpected key in table '{tbl.TableName}'.");
+                }
+                for (int Index = 1; Index < Fields.Length; Index++)
+                {
+                    string Field = Fields[Index];
+                    object Value = Stored.IsNull(Index) ? DBNull.Value
+                        : Convert.ChangeType(Stored[Index], tbl.Columns[Field].DataType, System.Globalization.CultureInfo.InvariantCulture);
+                    if (!Equals(Value, RelationValue(Row, Field)))
+                    {
+                        throw new InvalidOperationException($"Stored ownership does not match the item tree for table '{tbl.TableName}'.");
+                    }
+                }
+            }
+        }
+        if (Expected.Count != 0)
+        {
+            throw new InvalidOperationException($"Missing item tree row in table '{tbl.TableName}'.");
+        }
+    }
+
     /// <summary>
     /// Checks the item tree, its pending edits and the statements required
     /// for the rows that will be posted.
@@ -465,30 +600,57 @@ public class TableSet
 
     // ● item database operations
     /// <summary>
+    /// Clears the old item and validates the load request before opening a transaction.
+    /// </summary>
+    bool PrepareLoad(object RowId)
+    {
+        ProcessEmpty();
+        if (RowId == null || RowId == DBNull.Value || (RowId is string Text && string.IsNullOrWhiteSpace(Text)))
+        {
+            return false;
+        }
+        fItemTable.CheckTopTableErrors();
+        if (fItemTable.KeyFields.Length != 1)
+        {
+            throw new InvalidOperationException("The item table requires a single key field.");
+        }
+        if (string.IsNullOrWhiteSpace(fItemTable.Sqls.SelectRowSql))
+        {
+            throw new InvalidOperationException($"Table '{fItemTable.TableName}' has no select-row statement.");
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Loads one complete tree in the caller's transaction with table events suspended.
+    /// </summary>
+    void LoadItemTree(DbTransaction Transaction, object RowId)
+    {
+        fStore.SelectTo(Transaction, fItemTable, fItemTable.Sqls.SelectRowSql, new SqlParams().Add(fItemTable.KeyField, RowId));
+        if (fItemTable.Rows.Count > 1)
+        {
+            throw new InvalidOperationException($"Select for item table '{fItemTable.TableName}' returned more than one row.");
+        }
+        LoadDetails(Transaction, fItemTable);
+    }
+
+    /// <summary>
     /// Loads one item and its details. Clears the item tree on failure.
     /// </summary>
     public TableSetResult Load(object RowId)
     {
         try
         {
-            ProcessEmpty();
-            if (RowId == null || RowId == DBNull.Value || (RowId is string Text && string.IsNullOrWhiteSpace(Text)))
+            if (!PrepareLoad(RowId))
+            {
                 return new TableSetResult(TableSetResultStatus.InvalidId, RowId, null);
-            fItemTable.CheckTopTableErrors();
-            if (fItemTable.KeyFields.Length != 1)
-                throw new InvalidOperationException("The item table requires a single key field.");
-            if (string.IsNullOrWhiteSpace(fItemTable.Sqls.SelectRowSql))
-                throw new InvalidOperationException($"Table '{fItemTable.TableName}' has no select-row statement.");
-
+            }
             fItemTable.EventsDisabled = true;
             try
             {
                 using (SqlTransactionContext Context = fStore.BeginTransactionContext())
                 {
-                    fStore.SelectTo(Context.Transaction, fItemTable, fItemTable.Sqls.SelectRowSql, new SqlParams().Add(fItemTable.KeyField, RowId));
-                    if (fItemTable.Rows.Count > 1)
-                        throw new InvalidOperationException($"Select for item table '{fItemTable.TableName}' returned more than one row.");
-                    LoadDetails(Context.Transaction, fItemTable);
+                    LoadItemTree(Context.Transaction, RowId);
                     Context.Commit();
                 }
                 fItemTable.AcceptChangesAll();
@@ -507,23 +669,109 @@ public class TableSet
             return new TableSetResult(TableSetResultStatus.LoadFailed, RowId, Error);
         }
     }
+
     /// <summary>
-    /// Loads and deletes an item and its detail tree in a transaction.
-    /// A post-commit event can fail after the database deletion has completed.
+    /// Locks the root before reading any details. An absent item remains a NotFound result.
+    /// </summary>
+    bool LockDeleteItem(DbTransaction Transaction, object RowId, string ExpectedRowVersion)
+    {
+        string Key = fItemTable.KeyField;
+        string[] Fields = ExpectedRowVersion == null ? new[] { Key } : new[] { Key, fRowVersionFieldName };
+        string Sql = fStore.Provider.SelectRowsForUpdateSql(fItemTable.TableName, Key, Fields, 1);
+        using (DataTable tblStored = fStore.Select(Transaction, Sql, new SqlParams().Add("Key0", RowId)))
+        {
+            if (tblStored.Rows.Count == 0)
+            {
+                return false;
+            }
+            if (tblStored.Rows.Count != 1)
+            {
+                throw new InvalidOperationException("The delete key does not identify a unique item.");
+            }
+            if (ExpectedRowVersion != null && !Equals(tblStored.Rows[0][1], ExpectedRowVersion))
+            {
+                throw new RowVersionConflictException(fItemTable.TableName);
+            }
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Rolls back the delete transaction, including any work performed by event handlers.
+    /// </summary>
+    void RollbackDelete(SqlTransactionContext Context, object RowId)
+    {
+        DbTransaction Transaction = Context.Transaction;
+        try
+        {
+            NotifyTransactionStageDelete(Transaction, TransactionStage.Rollback, ExecTime.Before, RowId);
+        }
+        catch (Exception Error)
+        {
+            Sys.LogError(Error);
+        }
+        Context.Rollback();
+        try
+        {
+            NotifyTransactionStageDelete(Transaction, TransactionStage.Rollback, ExecTime.After, RowId);
+        }
+        catch (Exception Error)
+        {
+            Sys.LogError(Error);
+        }
+    }
+
+    /// <summary>
+    /// Deletes the current stored item without comparing a client version.
+    /// Start events precede loading. Post events run with the loaded rows marked for deletion.
     /// </summary>
     public TableSetResult Delete(object RowId)
     {
+        return DeleteItem(RowId, null);
+    }
+
+    /// <summary>
+    /// Deletes the item only if its locked version matches the version previously read.
+    /// </summary>
+    public TableSetResult Delete(object RowId, string ExpectedRowVersion)
+    {
+        CheckDeleteVersion(ExpectedRowVersion);
+        return DeleteItem(RowId, ExpectedRowVersion);
+    }
+
+    /// <summary>
+    /// Validates an explicit version before beginning a delete or invoking module hooks.
+    /// </summary>
+    internal void CheckDeleteVersion(string ExpectedRowVersion)
+    {
+        if (string.IsNullOrWhiteSpace(fRowVersionFieldName))
+        {
+            throw new InvalidOperationException("Deleting with a version requires RowVersionFieldName.");
+        }
+        if (!Guid.TryParse(ExpectedRowVersion, out _))
+        {
+            throw new ArgumentException("ExpectedRowVersion must be a valid GUID.", nameof(ExpectedRowVersion));
+        }
+    }
+
+    /// <summary>
+    /// Locks, loads and deletes in one transaction. A post-commit error cannot undo deletion.
+    /// </summary>
+    TableSetResult DeleteItem(object RowId, string ExpectedRowVersion)
+    {
         bool Committed = false;
+        bool Loaded = false;
+        TableSetResultStatus Failure = TableSetResultStatus.LoadFailed;
         try
         {
-            TableSetResult LoadResult = Load(RowId);
-            if (LoadResult.Status != TableSetResultStatus.Success)
-                return LoadResult;
-
+            if (!PrepareLoad(RowId))
+            {
+                return new TableSetResult(TableSetResultStatus.InvalidId, RowId, null);
+            }
+            Failure = TableSetResultStatus.DeleteFailed;
             fItemTable.EventsDisabled = true;
             try
             {
-                fItemTable.DeleteAll(false);
                 NotifyTransactionStageDelete(null, TransactionStage.Start, ExecTime.Before, RowId);
                 using (SqlTransactionContext Context = fStore.BeginTransactionContext())
                 {
@@ -531,11 +779,29 @@ public class TableSet
                     try
                     {
                         NotifyTransactionStageDelete(Transaction, TransactionStage.Start, ExecTime.After, RowId);
+                        Failure = TableSetResultStatus.LoadFailed;
+                        if (!LockDeleteItem(Transaction, RowId, ExpectedRowVersion))
+                        {
+                            RollbackDelete(Context, RowId);
+                            return new TableSetResult(TableSetResultStatus.NotFound, RowId, null);
+                        }
+                        LoadItemTree(Transaction, RowId);
+                        if (fItemTable.Rows.Count == 0)
+                        {
+                            RollbackDelete(Context, RowId);
+                            return new TableSetResult(TableSetResultStatus.NotFound, RowId, null);
+                        }
+                        fItemTable.AcceptChangesAll();
+                        Loaded = true;
+                        Failure = TableSetResultStatus.DeleteFailed;
+                        fItemTable.DeleteAll(false);
                         NotifyTransactionStageDelete(Transaction, TransactionStage.Post, ExecTime.Before, RowId);
                         List<MemTable> Tables = fItemTable.GetTreeAsFlatList();
                         CheckItemSaveTables(Tables);
-                        foreach (MemTable Table in GetDeleteOrder(Tables))
-                            PostDeletes(Transaction, Table, Table.Rows.Cast<DataRow>().Where(Row => Row.RowState == DataRowState.Deleted).ToArray());
+                        foreach (MemTable tbl in GetDeleteOrder(Tables))
+                        {
+                            PostDeletes(Transaction, tbl, tbl.Rows.Cast<DataRow>().Where(Row => Row.RowState == DataRowState.Deleted).ToArray());
+                        }
                         NotifyTransactionStageDelete(Transaction, TransactionStage.Post, ExecTime.After, RowId);
                         NotifyTransactionStageDelete(Transaction, TransactionStage.Commit, ExecTime.Before, RowId);
                         Context.Commit();
@@ -547,19 +813,13 @@ public class TableSet
                     {
                         if (Context.IsActive)
                         {
-                            try { NotifyTransactionStageDelete(Transaction, TransactionStage.Rollback, ExecTime.Before, RowId); }
-                            catch (Exception CleanupError) { Sys.LogError(CleanupError); }
-                            bool RolledBack = false;
                             try
                             {
-                                Context.Rollback();
-                                RolledBack = true;
+                                RollbackDelete(Context, RowId);
                             }
-                            catch (Exception CleanupError) { Sys.LogError(CleanupError); }
-                            if (RolledBack)
+                            catch (Exception CleanupError)
                             {
-                                try { NotifyTransactionStageDelete(Transaction, TransactionStage.Rollback, ExecTime.After, RowId); }
-                                catch (Exception CleanupError) { Sys.LogError(CleanupError); }
+                                Sys.LogError(CleanupError);
                             }
                         }
                         throw;
@@ -572,10 +832,20 @@ public class TableSet
                 {
                     try
                     {
-                        fItemTable.RejectChangesAll();
-                        fItemTable.RefreshDetails();
+                        if (Loaded)
+                        {
+                            fItemTable.RejectChangesAll();
+                            fItemTable.RefreshDetails();
+                        }
+                        else
+                        {
+                            ProcessEmpty();
+                        }
                     }
-                    catch (Exception CleanupError) { Sys.LogError(CleanupError); }
+                    catch (Exception CleanupError)
+                    {
+                        Sys.LogError(CleanupError);
+                    }
                 }
                 throw;
             }
@@ -588,7 +858,15 @@ public class TableSet
         }
         catch (Exception Error)
         {
-            return new TableSetResult(Committed ? TableSetResultStatus.AfterCommitFailed : TableSetResultStatus.DeleteFailed, RowId, Error);
+            if (Committed)
+            {
+                return new TableSetResult(TableSetResultStatus.AfterCommitFailed, RowId, Error);
+            }
+            if (Error is RowVersionConflictException)
+            {
+                Failure = TableSetResultStatus.RowVersionConflict;
+            }
+            return new TableSetResult(Failure, RowId, Error);
         }
     }
     /// <summary>

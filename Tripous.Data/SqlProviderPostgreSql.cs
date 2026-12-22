@@ -45,6 +45,16 @@ public class SqlProviderPostgreSql : SqlProvider
 
     // ● locking
     /// <summary>
+    /// Selects the requested fields by unique keys in the caller's write transaction.
+    /// Bind one parameter per key, named Key0, Key1 and so on.
+    /// </summary>
+    public override string SelectRowsForUpdateSql(string TableName, string KeyFieldName, string[] FieldNames, int ParameterCount)
+    {
+        return BuildRowsForUpdateSql(TableName, KeyFieldName, FieldNames, ParameterCount,
+            QuoteIdentifiers: false, LockClause: " FOR UPDATE");
+    }
+
+    /// <summary>
     /// Returns a SELECT statement that locks an existing row for update
     /// within the caller's transaction.
     /// </summary>

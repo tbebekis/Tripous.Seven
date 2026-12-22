@@ -21,7 +21,14 @@ public class DataModuleDelete : DataModuleRemoteOperation
     protected override RemoteResponse ExecuteModule(RemoteRequest Request, DataModule Module)
     {
         string Id = GetStringParam(Request, "Id");
-        Module.JsonDelete(Id);
+        if (Request.Params.ContainsKey("ExpectedRowVersion"))
+        {
+            Module.JsonDelete(Id, GetStringParam(Request, "ExpectedRowVersion"));
+        }
+        else
+        {
+            Module.JsonDelete(Id);
+        }
         RemoteResponse Response = new();
         Response["Success"] = true;
         return Response;

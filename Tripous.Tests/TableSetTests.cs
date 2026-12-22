@@ -54,6 +54,53 @@ public class TableSetTests
 
     // ● public
     /// <summary>
+    /// An ownership failure in the second post rolls back the first post of the same group.
+    /// </summary>
+    [Fact]
+    public void BatchRejectsForeignDetailAndRollsBackGroup()
+    {
+        string FilePath = Path.Combine(Path.GetTempPath(), $"tripous-batch-owner-{Guid.NewGuid():N}.db");
+        try
+        {
+            SqlStore Store = new(new DbConnectionInfo { ConnectionString = $"Data Source={FilePath};Pooling=False" });
+            CreateIntegerTreeTables(Store);
+            Store.ExecSql("INSERT INTO Item VALUES (1,'First'), (2,'Second')");
+            Store.ExecSql("INSERT INTO Detail VALUES (21,2,'Other')");
+            var (tblItem, tblDetail, _) = CreateIntegerItemTree();
+            TableSet Set = new(Store, new MemTable("List"), tblItem);
+            int Post = 0;
+            BatchCommitArgs Args = new(() =>
+            {
+                Post++;
+                DataRow Item = tblItem.Rows.Add(1, "First");
+                Item.AcceptChanges();
+                if (Post == 1)
+                {
+                    Item["Name"] = "Changed";
+                }
+                else
+                {
+                    DataRow Detail = tblDetail.Rows.Add(21, 1, "Other");
+                    Detail.AcceptChanges();
+                    Detail.Delete();
+                }
+                return true;
+            }, Id => Post < 2);
+            BatchCommitResult Result = Set.CommitBatch(Args);
+            Assert.Equal(2, Post);
+            Assert.Equal(BatchCommitStatus.Failed, Result.Status);
+            Assert.Contains("ownership", Result.Exception.Message);
+            Assert.Equal(0, Result.CommittedCount);
+            Assert.Equal("First", Store.SelectResult("SELECT Name FROM Item WHERE Id=1"));
+            Assert.Equal(2, Store.IntegerResult("SELECT ItemId FROM Detail WHERE Id=21", -1));
+        }
+        finally
+        {
+            File.Delete(FilePath);
+        }
+    }
+
+    /// <summary>
     /// Int64 definitions create a tree that saves and reloads large SQLite IDs.
     /// </summary>
     [Fact]
@@ -815,12 +862,28 @@ public class TableSetTests
             Item.DetailsActive = true;
             TableSet Set = new(Store, new MemTable("List"), Item);
             List<string> Stages = new();
+            int ExpectedId = 1;
+            DbTransaction Started = null;
             Set.TransactionStageDelete += (Sender, Args) =>
             {
-                Assert.Equal(1, Args.RowId);
+                Assert.Equal(ExpectedId, Args.RowId);
                 Stages.Add($"{Args.Stage}/{Args.ExecTime}");
+                if (Args.Stage == TransactionStage.Start)
+                {
+                    Assert.Empty(Item.Rows);
+                    if (Args.ExecTime == ExecTime.After)
+                    {
+                        Started = Args.Transaction;
+                        Assert.NotNull(Started);
+                        Args.Store.ExecSql(Started, "INSERT INTO Audit (Message) VALUES ('Start')");
+                    }
+                }
                 if (Args.Stage == TransactionStage.Post && Args.ExecTime == ExecTime.Before)
+                {
+                    Assert.Same(Started, Args.Transaction);
+                    Assert.Equal(DataRowState.Deleted, SubDetail.Rows[0].RowState);
                     Args.Store.ExecSql(Args.Transaction, "INSERT INTO Audit (Message) VALUES ('Delete')");
+                }
             };
 
             TableSetResult Result = Set.Delete(1);
@@ -834,12 +897,17 @@ public class TableSetTests
             Assert.Equal(0L, Store.Select("SELECT COUNT(*) AS Total FROM Item").Rows[0]["Total"]);
             Assert.Equal(0L, Store.Select("SELECT COUNT(*) AS Total FROM Detail").Rows[0]["Total"]);
             Assert.Equal(0L, Store.Select("SELECT COUNT(*) AS Total FROM SubDetail").Rows[0]["Total"]);
-            Assert.Equal(1L, Store.Select("SELECT COUNT(*) AS Total FROM Audit").Rows[0]["Total"]);
+            Assert.Equal(2L, Store.Select("SELECT COUNT(*) AS Total FROM Audit").Rows[0]["Total"]);
             Assert.Equal(new[] { "Start/Before", "Start/After", "Post/Before", "Post/After", "Commit/Before", "Commit/After" }, Stages);
             Assert.False(Item.EventsDisabled);
+            Stages.Clear();
+            ExpectedId = 12345;
             Assert.Equal(TableSetResultStatus.NotFound, Set.Delete(12345).Status);
+            Assert.Equal(new[] { "Start/Before", "Start/After", "Rollback/Before", "Rollback/After" }, Stages);
+            Assert.Equal(2, Store.IntegerResult("SELECT COUNT(*) FROM Audit", -1));
+            Stages.Clear();
             Assert.Equal(TableSetResultStatus.InvalidId, Set.Delete(null).Status);
-            Assert.Equal(6, Stages.Count);
+            Assert.Empty(Stages);
         }
         finally
         {
@@ -847,6 +915,45 @@ public class TableSetTests
                 File.Delete(FilePath);
         }
     }
+    /// <summary>
+    /// A detail query failure rolls back Start work and clears partially loaded rows.
+    /// </summary>
+    [Fact]
+    public void DeleteRollsBackIncompleteLoad()
+    {
+        string FilePath = Path.Combine(Path.GetTempPath(), $"tripous-delete-load-{Guid.NewGuid():N}.db");
+        try
+        {
+            SqlStore Store = new(new DbConnectionInfo { ConnectionString = $"Data Source={FilePath};Pooling=False" });
+            CreateIntegerTreeTables(Store);
+            Store.ExecSql("INSERT INTO Item VALUES (1, 'First')");
+            var (tblItem, tblDetail, _) = CreateIntegerItemTree();
+            tblDetail.Sqls.SelectSql = "SELECT MissingColumn FROM Detail";
+            TableSet Set = new(Store, new MemTable("List"), tblItem);
+            List<string> Stages = new();
+            Set.TransactionStageDelete += (Sender, Args) =>
+            {
+                Stages.Add($"{Args.Stage}/{Args.ExecTime}");
+                if (Args.Stage == TransactionStage.Start && Args.ExecTime == ExecTime.After)
+                {
+                    Store.ExecSql(Args.Transaction, "INSERT INTO Audit VALUES ('Start')");
+                }
+            };
+            TableSetResult Result = Set.Delete(1);
+            Assert.Equal(TableSetResultStatus.LoadFailed, Result.Status);
+            Assert.IsType<SqliteException>(Result.Exception);
+            Assert.Equal(new[] { "Start/Before", "Start/After", "Rollback/Before", "Rollback/After" }, Stages);
+            Assert.Empty(tblItem.Rows);
+            Assert.False(tblItem.EventsDisabled);
+            Assert.Equal(0, Store.IntegerResult("SELECT COUNT(*) FROM Audit", -1));
+            Assert.Equal(1, Store.IntegerResult("SELECT COUNT(*) FROM Item", -1));
+        }
+        finally
+        {
+            File.Delete(FilePath);
+        }
+    }
+
     /// <summary>
     /// A blocked detail delete rolls back earlier deletes and restores the tree.
     /// </summary>

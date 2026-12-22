@@ -283,6 +283,42 @@ public abstract class SqlProvider
 
     // ● locking
     /// <summary>
+    /// Builds a parameterized key lookup with the provider's table hint or locking clause.
+    /// </summary>
+    protected string BuildRowsForUpdateSql(string TableName, string KeyFieldName, string[] FieldNames,
+        int ParameterCount, bool QuoteIdentifiers, string TableHint = "", string LockClause = "")
+    {
+        DataTableDef.ValidateIdentifier(TableName);
+        DataTableDef.ValidateIdentifier(KeyFieldName);
+        ArgumentNullException.ThrowIfNull(FieldNames);
+        if (FieldNames.Length == 0)
+        {
+            throw new ArgumentException("At least one field is required.", nameof(FieldNames));
+        }
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(ParameterCount);
+        foreach (string Field in FieldNames)
+        {
+            DataTableDef.ValidateIdentifier(Field);
+        }
+
+        string Fields = string.Join(", ", QuoteIdentifiers ? FieldNames.Select(QuoteName) : FieldNames);
+        string Table = QuoteIdentifiers ? QuoteName(TableName) : TableName;
+        string Key = QuoteIdentifiers ? QuoteName(KeyFieldName) : KeyFieldName;
+        string Names = string.Join(", ", Enumerable.Range(0, ParameterCount).Select(Index => $"{GlobalPrefix}Key{Index}"));
+        return $@"SELECT {Fields} FROM {Table}{TableHint}
+            WHERE {Key} IN ({Names}){LockClause}";
+    }
+
+    /// <summary>
+    /// Selects the requested fields by unique keys in the caller's write transaction.
+    /// Bind one parameter per key, named Key0, Key1 and so on.
+    /// </summary>
+    public virtual string SelectRowsForUpdateSql(string TableName, string KeyFieldName, string[] FieldNames, int ParameterCount)
+    {
+        throw new NotSupportedException("This provider does not support selecting rows for update.");
+    }
+
+    /// <summary>
     /// Returns a SELECT statement for reading an existing row by a unique key
     /// and locking it for update within the caller's transaction.
     /// The key value is bound to a parameter named after the key field.

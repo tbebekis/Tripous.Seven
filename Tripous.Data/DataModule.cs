@@ -24,6 +24,19 @@ public class DataModule : IDataModule
     object fGeneratedCodePreviousValue;
 
     // ● private
+    /// <summary>
+    /// Checks the selected parent before creating a local or remote detail draft.
+    /// </summary>
+    DataRow AddDetailRow(MemTable Table)
+    {
+        if (!CanAddDetailLine(Table))
+        {
+            throw new InvalidOperationException("A detail line cannot be added for the current parent row.");
+        }
+
+        return Table.AddNewRow();
+    }
+
     void Table_RowDeleting(object Sender, DataRowChangeEventArgs Args)
     {
         MemTable Table = (MemTable)Sender;
@@ -548,12 +561,7 @@ public class DataModule : IDataModule
     /// </summary>
     public Task<DataRow> AddDetailAsync(MemTable Table)
     {
-        if (!CanAddDetailLine(Table))
-        {
-            throw new InvalidOperationException("A detail line cannot be added for the current parent row.");
-        }
-
-        return Task.FromResult(Table.AddNewRow());
+        return Task.FromResult(AddDetailRow(Table));
     }
     /// <summary>
     /// Deletes an item using the local data module.
@@ -561,6 +569,14 @@ public class DataModule : IDataModule
     public Task DeleteAsync(object RowId)
     {
         Delete(RowId);
+        return Task.CompletedTask;
+    }
+    /// <summary>
+    /// Deletes the selected version of the item.
+    /// </summary>
+    public Task DeleteAsync(object RowId, string ExpectedRowVersion)
+    {
+        Delete(RowId, ExpectedRowVersion);
         return Task.CompletedTask;
     }
     /// <summary>
@@ -723,13 +739,37 @@ public class DataModule : IDataModule
     public virtual void Delete(object RowId)
     {
         LastTableSetResult = null;
+        if (ModuleDef?.RequireRowVersionOnDelete == true)
+        {
+            throw new InvalidOperationException("This module requires ExpectedRowVersion for deletion.");
+        }
+        DeleteItem(RowId, null);
+    }
+
+    /// <summary>
+    /// Deletes an item only if the caller's version still matches the stored row.
+    /// </summary>
+    public virtual void Delete(object RowId, string ExpectedRowVersion)
+    {
+        LastTableSetResult = null;
+        TableSet.CheckDeleteVersion(ExpectedRowVersion);
+        DeleteItem(RowId, ExpectedRowVersion);
+    }
+
+    /// <summary>
+    /// Runs the same delete checks, hooks and result handling for both overloads.
+    /// </summary>
+    void DeleteItem(object RowId, string ExpectedRowVersion)
+    {
         CheckCanDelete(RowId);
         fDeleting++;
         try
         {
             Deleting(RowId);
             State = DataMode.None;
-            TableSetResult Result = TableSet.Delete(RowId);
+            TableSetResult Result = ExpectedRowVersion == null
+                ? TableSet.Delete(RowId)
+                : TableSet.Delete(RowId, ExpectedRowVersion);
             LastTableSetResult = Result;
             if (Result.Status == TableSetResultStatus.Success || Result.Status == TableSetResultStatus.AfterCommitFailed)
                 LastDeletedId = RowId;
@@ -1044,15 +1084,18 @@ public class DataModule : IDataModule
     /// code is generated when a code provider is configured. Manually supplied codes
     /// do not advance SYS_NUMBER_SERIES. The caller must ensure that the series cannot
     /// produce conflicting codes, including during the batch and in subsequent use.
-    /// The source table is not modified. An empty source succeeds without a post.
+    /// The source must be outside the item tree because each insert clears that tree.
+    /// The source table is not modified. An empty external source succeeds without a post.
     /// </summary>
     public virtual BatchCommitResult BatchInsert(DataTable Source)
     {
         ArgumentNullException.ThrowIfNull(Source);
         if (!IsInitialized)
             throw new InvalidOperationException("The data module must be initialized.");
-        if (ReferenceEquals(Source, ItemTable))
-            throw new ArgumentException("The source table must be separate from the item table.", nameof(Source));
+        if (ItemTable.GetTreeAsFlatList().Any(tbl => ReferenceEquals(Source, tbl)))
+        {
+            throw new ArgumentException("The source table must be outside the item tree.", nameof(Source));
+        }
         DataRow[] Rows = Source.Rows.Cast<DataRow>().ToArray();
         if (Rows.Length == 0)
             return new BatchCommitResult(BatchCommitStatus.Success, 0, -1, null);
@@ -1150,6 +1193,7 @@ public class DataModule : IDataModule
 
     /// <summary>
     /// Prepares a new top or detail row in the supplied working tree and returns only that row.
+    /// For details, checks CanAddDetailLine after selecting the requested parent.
     /// The module must be a fresh instance; this method does not save the tree.
     /// </summary>
     public JsonDataTable JsonGetRowDefaults(string TableName, string ParentId, JsonDataModule Source)
@@ -1189,7 +1233,7 @@ public class DataModule : IDataModule
             }
 
             SelectPacketRow(Master, ParentRow);
-            Row = Target.AddNewRow();
+            Row = AddDetailRow(Target);
         }
 
         using (DataTable tblResult = Target.Clone())
@@ -1271,6 +1315,16 @@ public class DataModule : IDataModule
         if (string.IsNullOrWhiteSpace(Id))
             throw new ArgumentException("An item ID is required.", nameof(Id));
         Delete(JsonConvertRowId(Id));
+    }
+
+    /// <summary>
+    /// Deletes a remote item using the version that accompanied the selected ID.
+    /// </summary>
+    public virtual void JsonDelete(string Id, string ExpectedRowVersion)
+    {
+        LastTableSetResult = null;
+        ArgumentException.ThrowIfNullOrWhiteSpace(Id);
+        Delete(JsonConvertRowId(Id), ExpectedRowVersion);
     }
 
     // ● table lookup

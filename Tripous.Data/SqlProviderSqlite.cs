@@ -41,6 +41,16 @@ public class SqlProviderSqlite : SqlProvider
 
     // ● locking
     /// <summary>
+    /// Selects the requested fields by unique keys in the caller's write transaction.
+    /// Bind one parameter per key, named Key0, Key1 and so on.
+    /// </summary>
+    public override string SelectRowsForUpdateSql(string TableName, string KeyFieldName, string[] FieldNames, int ParameterCount)
+    {
+        return BuildRowsForUpdateSql(TableName, KeyFieldName, FieldNames, ParameterCount,
+            QuoteIdentifiers: true);
+    }
+
+    /// <summary>
     /// Returns a SELECT statement for reading a row in the caller's write transaction.
     /// SQLite serializes writers at the database level.
     /// </summary>

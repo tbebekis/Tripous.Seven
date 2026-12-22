@@ -132,6 +132,16 @@ public class SqlProviderMySql : SqlProvider
 
     // ● locking and generated IDs
     /// <summary>
+    /// Selects the requested fields by unique keys in the caller's write transaction.
+    /// Bind one parameter per key, named Key0, Key1 and so on.
+    /// </summary>
+    public override string SelectRowsForUpdateSql(string TableName, string KeyFieldName, string[] FieldNames, int ParameterCount)
+    {
+        return BuildRowsForUpdateSql(TableName, KeyFieldName, FieldNames, ParameterCount,
+            QuoteIdentifiers: true, LockClause: " FOR UPDATE");
+    }
+
+    /// <summary>
     /// Returns a SELECT statement that locks an existing InnoDB row for update.
     /// </summary>
     public override string SelectForUpdateSql(string TableName, string FieldName)
