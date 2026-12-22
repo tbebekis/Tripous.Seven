@@ -223,13 +223,20 @@ public class SchemaTests
             Store.ExecSql(@"
 INSERT INTO SYS_LANG (Id, Code, Name, CultureName, IsActive)
 VALUES ('lookup-el', 'EL', 'Greek', 'el-GR', 1),
-       ('lookup-de', 'DE', 'German', 'de-DE', 0)");
+       ('lookup-de', 'DE', 'German', 'de-DE', 0),
+       ('lookup-null', 'NL', 'Null', null, 1),
+       ('lookup-empty', 'EM', 'Empty', '', 1),
+       ('lookup-space', 'SP', 'Spaces', '   ', 1)");
             FieldDef CultureField = Users.Table.Fields.Get("CultureCode");
             LookupSource Cultures = DataRegistry.Lookups.Get(CultureField.LookupSource).Create();
             Assert.Equal("Greek", Cultures.FindItem("el-GR").ToString());
             Assert.Null(Cultures.FindItem("de-DE"));
             Assert.True(Cultures.FindItem(null).IsNullItem);
-            Store.ExecSql("DELETE FROM SYS_LANG WHERE Id IN ('lookup-el', 'lookup-de')");
+            using (DataTable tblCultures = Store.Select(DataRegistry.Lookups.Get(CultureField.LookupSource).SqlText))
+            {
+                Assert.Equal("el-GR", Assert.Single(tblCultures.Rows.Cast<DataRow>())["CultureName"]);
+            }
+            Store.ExecSql("DELETE FROM SYS_LANG WHERE Id LIKE 'lookup-%'");
             using (DataTable Credentials = Store.Select("SELECT Password, Salt FROM SYS_APP_USER WHERE 1 = 0"))
             {
                 Assert.True(Credentials.Columns.Contains("Password"));

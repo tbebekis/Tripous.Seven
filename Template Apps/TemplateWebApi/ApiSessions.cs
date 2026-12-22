@@ -101,7 +101,10 @@ internal sealed class ApiSessions
     public TokenResponse CreateSession(AppUser User)
     {
         DateTime Now = DateTime.UtcNow;
-        SessionToken Session = new(Guid.NewGuid().ToString(), User.Id, Now.Add(fSessionLifetime), 1);
+        SessionToken Session = new(Guid.NewGuid().ToString(), User.Id, Now.Add(fSessionLifetime), 1)
+        {
+            CultureCode = User.CultureCode ?? string.Empty
+        };
         TokenResponse Tokens = Issue(Session, Now);
         string SqlText = @"
 insert into AppUserSession (
@@ -153,7 +156,9 @@ where S.Id = :Id
                 UserName = Row.Field<string>("UserName"),
                 FullName = Row.Field<string>("FullName"),
                 UserLevel = (UserLevel)Convert.ToInt32(Row["UserLevelId"]),
-                CultureCode = Row.Field<string>("CultureCode"),
+                CultureCode = Token.CultureCode == null
+                    ? Row.Field<string>("CultureCode")
+                    : (Token.CultureCode.Length == 0 ? null : Token.CultureCode),
                 IsActive = true,
             })
             {
@@ -272,6 +277,10 @@ where Id = :Id
         /// Gets the user id.
         /// </summary>
         public string UserId { get; init; }
+        /// <summary>
+        /// Gets the sign-in culture. Empty preserves an unset culture. Older tokens omit it.
+        /// </summary>
+        public string CultureCode { get; init; }
         /// <summary>
         /// Gets the expires at.
         /// </summary>

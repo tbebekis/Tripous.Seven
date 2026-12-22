@@ -65,9 +65,9 @@ public partial class LoginDialog : DialogWindow
     /// </summary>
     protected override async Task ItemToControls()
     {
-        cboLanguage.ItemsSource = BoxData.SupportedCultures;
+        cboLanguage.ItemsSource = BoxData.SupportedCultures.Prepend("Use profile language").ToArray();
         int CultureIndex = Array.IndexOf(BoxData.SupportedCultures, BoxData.CultureCode);
-        cboLanguage.SelectedIndex = CultureIndex < 0 ? 0 : CultureIndex;
+        cboLanguage.SelectedIndex = CultureIndex + 1;
         lblMessage.Text = BoxData.Message;
         edtUserName.Text = !string.IsNullOrWhiteSpace(BoxData.UserName) ? BoxData.UserName : string.Empty;
         
@@ -89,7 +89,7 @@ public partial class LoginDialog : DialogWindow
  
         BoxData.UserName = edtUserName.GetText();
         BoxData.Password = edtPassword.Text;
-        BoxData.CultureCode = cboLanguage.SelectedItem.ToString();
+        BoxData.CultureCode = cboLanguage.SelectedIndex > 0 ? cboLanguage.SelectedItem.ToString() : null;
  
         this.ModalResult = ModalResult.Ok;
     }

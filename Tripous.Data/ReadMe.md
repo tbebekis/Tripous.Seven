@@ -14,6 +14,14 @@ The only Tripous project this library references is [Tripous](../Tripous/ReadMe.
 
 Use [MiniCrm.Lib](../Samples/MiniCrm/MiniCrm.Lib/ReadMe.md) as a small example and [Tripous.Tests](../Tripous.Tests/ReadMe.md) for framework regression checks.
 
+## User profiles and sessions
+
+`AppUserAccounts.Authenticate` records `LastLoginAt`. An explicit culture applies to the session. Choosing **Use profile language** reads the stored preference at sign-in. Editing the profile affects future sign-ins. The web samples and templates carry the resolved culture in the authentication cookie or protected session tokens across requests and token refresh. Older credentials without a culture use the stored preference until sign-in.
+
+`SysAppUserDataModule` validates the JSON tree and copies only editable profile fields onto the current database row. Its updates exclude `UserName`, `LastLoginAt` and `PasswordChangedAt`. Local changes to those fields are rejected. Concurrent profile edits still use the last saved values.
+
+Account creation, password changes and resets write `PasswordChangedAt` in UTC in the same statement as the password hash and salt. Existing null timestamps remain unknown until the next successful password assignment.
+
 ## Detail ownership during commit
 
 `TableSet.Commit` and `CommitBatch` use the same checks for local and reconstructed items. Every detail must have a unique key and an unambiguous parent. New rows may refer to a new parent through its temporary key. A deleted child may refer to a deleted parent. Active rows cannot refer to deleted parents.

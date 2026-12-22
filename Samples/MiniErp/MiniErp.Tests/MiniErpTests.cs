@@ -476,6 +476,42 @@ where name in ('IsSalesDefault', 'IsPurchaseDefault')")));
     }
 
     /// <summary>
+    /// Keeps independent session cultures through profile changes and refresh while rechecking access.
+    /// </summary>
+    [Fact]
+    public void SessionCulturesSurviveProfileChangesAndTokenRefresh()
+    {
+        AppUser User = CreateFirstUser();
+        Registry.RegisterSchemas(fConnection.Name, IncludeWebApi: true).Execute();
+        AppUserAccounts Accounts = new(fConnection);
+        const string Password = "MiniErp test password";
+        WebApi.ApiSessions Sessions = new(fConnection, new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider());
+        WebApi.TokenResponse English = Sessions.CreateSession(Accounts.Authenticate(User.UserName, Password));
+        WebApi.TokenResponse Greek = Sessions.CreateSession(Accounts.Authenticate(User.UserName, Password, "el-GR"));
+        Assert.NotNull(Sessions.Authenticate(English.AccessToken, out UserContext First));
+        Assert.NotNull(Sessions.Authenticate(Greek.AccessToken, out UserContext Second));
+        Assert.Equal("en-US", First.CurrentUser.CultureCode);
+        Assert.Equal("el-GR", Second.CurrentUser.CultureCode);
+        Assert.NotEqual(First.SessionId, Second.SessionId);
+
+        fStore.ExecSql("update SYS_APP_USER set CultureCode = 'fr-FR', FullName = 'Updated'");
+        Assert.NotNull(Sessions.Authenticate(English.AccessToken, out First));
+        Assert.Equal("Updated", First.CurrentUser.FullName);
+        Assert.Equal("en-US", First.CurrentUser.CultureCode);
+        English = Sessions.Refresh(English.RefreshToken);
+        Greek = Sessions.Refresh(Greek.RefreshToken);
+        Assert.NotNull(Sessions.Authenticate(English.AccessToken, out First));
+        Assert.NotNull(Sessions.Authenticate(Greek.AccessToken, out Second));
+        Assert.Equal("en-US", First.CurrentUser.CultureCode);
+        Assert.Equal("el-GR", Second.CurrentUser.CultureCode);
+        Assert.Equal("fr-FR", Accounts.Authenticate(User.UserName, Password).CultureCode);
+
+        fStore.ExecSql("update SYS_APP_USER set IsActive = 0");
+        Assert.Null(Sessions.Authenticate(English.AccessToken, out _));
+        Assert.Null(Sessions.Refresh(Greek.RefreshToken));
+    }
+
+    /// <summary>
     /// Upgrades a desktop database with the API session schema and preserves its data.
     /// </summary>
     [Fact]

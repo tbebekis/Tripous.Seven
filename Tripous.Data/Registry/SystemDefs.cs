@@ -126,21 +126,29 @@ order by LogTime desc, Id");
         Cultures.SqlText = $@"
 select CultureName, Name
 from {DbConfig.SysLangTableName}
-where IsActive = 1 and CultureName is not null and CultureName <> ''
+where IsActive = 1 and trim(CultureName) like '_%'
 order by IsDefault desc, Name";
         FieldDef CultureField = Definition.Table.Fields.Get("CultureCode");
         CultureField.TitleKey = "Language";
         CultureField.LookupSource = Cultures.Name;
         foreach (FieldDef Field in Definition.Table.Fields)
+        {
             if (!SysAppUserDataModule.IsEditableProfileField(Field.Name))
+            {
                 Field.Flags |= FieldFlags.ReadOnlyUI;
+                if (Field.Name != Definition.Table.KeyField)
+                {
+                    Field.Flags |= FieldFlags.NoInsertUpdate;
+                }
+            }
+        }
         Definition.Table.Fields.Get("Remarks").SetLargeMemo();
         SelectDef Select = Definition.SelectList.Add("Default", $@"
 select Id, UserName, FullName,
-    case UserLevelId
+    trim(case UserLevelId
 {BuildEnumCases<UserLevel>()}
         else ''
-    end as UserLevel,
+    end) as UserLevel,
     CultureCode, Email, Phone, LastLoginAt, PasswordChangedAt, IsActive
 from {Schema.Name}
 order by UserName");
@@ -213,10 +221,10 @@ order by Code");
 
         SelectDef Select = Definition.SelectList.Add("Default", $@"
 select Id, Code, Name, Pattern,
-    case ResetPeriodId
+    trim(case ResetPeriodId
 {BuildEnumCases<ResetPeriod>()}
         else ''
-    end as ResetPeriod,
+    end) as ResetPeriod,
     NextNumber, LastResetValue, IsActive
 from {Schema.Name}
 order by Code");

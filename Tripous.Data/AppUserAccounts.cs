@@ -65,8 +65,8 @@ public class AppUserAccounts
             }
 
             using (DbCommand Command = CreateCommand(Context,
-                $"update {fTableName} set LastLoginAt = :LastLoginAt, CultureCode = :CultureCode where Id = :Id and IsActive = 1",
-                new SqlParams().Add("LastLoginAt", User.LastLoginAt).Add("CultureCode", User.CultureCode).Add("Id", User.Id)))
+                $"update {fTableName} set LastLoginAt = :LastLoginAt where Id = :Id and IsActive = 1",
+                new SqlParams().Add("LastLoginAt", User.LastLoginAt).Add("Id", User.Id)))
             {
                 if (Command.ExecuteNonQuery() != 1)
                     return null;
@@ -100,6 +100,14 @@ public class AppUserAccounts
     /// </summary>
     public AppUser FindActiveProfile(string Id)
     {
+        return FindActiveProfile(Id, null);
+    }
+    /// <summary>
+    /// Reloads the active account with the culture captured at sign-in.
+    /// Null reads the profile preference. An empty value preserves a session without a culture.
+    /// </summary>
+    public AppUser FindActiveProfile(string Id, string SessionCultureCode)
+    {
         if (string.IsNullOrWhiteSpace(Id))
         {
             return null;
@@ -123,7 +131,9 @@ public class AppUserAccounts
                 UserName = Row.Field<string>("UserName"),
                 FullName = Row.Field<string>("FullName"),
                 UserLevel = (UserLevel)Convert.ToInt32(Row["UserLevelId"]),
-                CultureCode = Row.Field<string>("CultureCode"),
+                CultureCode = SessionCultureCode == null
+                    ? Row.Field<string>("CultureCode")
+                    : (SessionCultureCode.Length == 0 ? null : SessionCultureCode),
                 IsActive = true,
             };
         }
@@ -165,9 +175,14 @@ public class AppUserAccounts
 
             SqlParams Params = new SqlParams().Add("Id", User.Id).Add("UserName", User.UserName).Add("FullName", User.FullName)
                 .Add("Password", Hash).Add("Salt", Salt).Add("Level", (int)User.UserLevel)
-                .Add("CultureCode", User.CultureCode).Add("LastLoginAt", User.LastLoginAt);
+                .Add("CultureCode", User.CultureCode).Add("LastLoginAt", User.LastLoginAt)
+                .Add("PasswordChangedAt", User.LastLoginAt);
             using (DbCommand Insert = CreateCommand(Context,
-                $"insert into {fTableName} (Id, UserName, FullName, Password, Salt, UserLevelId, CultureCode, LastLoginAt, IsActive) values (:Id, :UserName, :FullName, :Password, :Salt, :Level, :CultureCode, :LastLoginAt, 1)", Params))
+                $@"
+insert into {fTableName} (Id, UserName, FullName, Password, Salt, UserLevelId, CultureCode,
+    LastLoginAt, PasswordChangedAt, IsActive)
+values (:Id, :UserName, :FullName, :Password, :Salt, :Level, :CultureCode,
+    :LastLoginAt, :PasswordChangedAt, 1)", Params))
             {
                 Insert.ExecuteNonQuery();
             }
@@ -210,11 +225,12 @@ public class AppUserAccounts
             }
 
             string SqlText = $@"
-                insert into {fTableName} (Id, UserName, FullName, Password, Salt, UserLevelId, CultureCode, IsActive)
-                values (:Id, :UserName, :FullName, :Password, :Salt, :Level, :CultureCode, 1)";
+                insert into {fTableName} (Id, UserName, FullName, Password, Salt, UserLevelId, CultureCode, PasswordChangedAt, IsActive)
+                values (:Id, :UserName, :FullName, :Password, :Salt, :Level, :CultureCode, :PasswordChangedAt, 1)";
             SqlParams Params = new SqlParams().Add("Id", Guid.NewGuid().ToString("D"))
                 .Add("UserName", UserName).Add("FullName", FullName).Add("Password", Hash)
-                .Add("Salt", Salt).Add("Level", (int)UserLevel.User).Add("CultureCode", Actor.CultureCode ?? "en-US");
+                .Add("Salt", Salt).Add("Level", (int)UserLevel.User).Add("CultureCode", Actor.CultureCode ?? "en-US")
+                .Add("PasswordChangedAt", DateTime.UtcNow);
             using (DbCommand Insert = CreateCommand(Transaction, SqlText, Params))
             {
                 Insert.ExecuteNonQuery();
@@ -225,6 +241,7 @@ public class AppUserAccounts
 
     /// <summary>
     /// Returns the active profile after a successful password check and records the login.
+    /// The optional culture overrides the stored preference for this session only.
     /// </summary>
     public AppUser Authenticate(string UserName, string Password, string CultureCode = null)
         => string.IsNullOrWhiteSpace(UserName) || string.IsNullOrEmpty(Password)
@@ -283,12 +300,14 @@ where Id = :Id
                 .Add("Id", UserId)
                 .Add("Hash", Hash)
                 .Add("Salt", Salt)
+                .Add("PasswordChangedAt", DateTime.UtcNow)
                 .Add("OldHash", OldHash)
                 .Add("OldSalt", OldSalt);
             string UpdateSql = $@"
 update {fTableName}
 set Password = :Hash,
-    Salt = :Salt
+    Salt = :Salt,
+    PasswordChangedAt = :PasswordChangedAt
 where Id = :Id
     and IsActive = 1
     and Password = :OldHash
@@ -350,9 +369,13 @@ where Id = :Id
 
             string Salt = Sec.CreateSalt();
             string Hash = Sec.HashPassword(NewPassword, Salt, fPasswordIterations);
-            SqlParams Params = new SqlParams().Add("Id", UserId).Add("Password", Hash).Add("Salt", Salt);
+            SqlParams Params = new SqlParams().Add("Id", UserId).Add("Password", Hash).Add("Salt", Salt)
+                .Add("PasswordChangedAt", DateTime.UtcNow);
             using (DbCommand Update = CreateCommand(Context,
-                $"update {fTableName} set Password = :Password, Salt = :Salt where Id = :Id", Params))
+                $@"
+update {fTableName}
+set Password = :Password, Salt = :Salt, PasswordChangedAt = :PasswordChangedAt
+where Id = :Id", Params))
             {
                 if (Update.ExecuteNonQuery() != 1)
                     throw new InvalidOperationException("The selected application user no longer exists.");

@@ -61,6 +61,7 @@ public class SystemSchemaIntegrationTests
             Schema.Execute();
             CheckStructure(Info);
             CheckDefaults(Store);
+            CheckListLabels(Store, Name);
             CheckTranslation(Store);
             CheckConfigAndLog(Store, Name);
             Schema.Execute();
@@ -178,6 +179,39 @@ public class SystemSchemaIntegrationTests
         Assert.Equal(1L, Store.Int64Result(@"SELECT COUNT(*) FROM SYS_NUMBER_SERIES
             WHERE ResetPeriodId = 0 AND NextNumber = 1 AND IsActive = 1", -1));
         Assert.Equal(1L, Store.Int64Result("SELECT COUNT(*) FROM SYS_APP_USER WHERE IsActive = 1", -1));
+    }
+
+    /// <summary>
+    /// Checks the actual list projections for padding returned by fixed-width CASE expressions.
+    /// </summary>
+    static void CheckListLabels(SqlStore Store, string Name)
+    {
+        ModuleDef Users = SystemDefs.RegisterAppUsersModule(Name);
+        try
+        {
+            using (DataTable tblUsers = Store.Select(Users.SelectList[0].SqlText))
+            {
+                Assert.Equal(nameof(UserLevel.Guest), Assert.Single(tblUsers.Rows.Cast<DataRow>())["UserLevel"]);
+            }
+        }
+        finally
+        {
+            DataRegistry.Modules.Remove(Users);
+        }
+
+        ModuleDef Series = SystemDefs.RegisterNumberSeriesModule(Name);
+        try
+        {
+            Store.ExecSql("update SYS_NUMBER_SERIES set ResetPeriodId = 4 where Id = 'S'");
+            using (DataTable tblSeries = Store.Select(Series.SelectList[0].SqlText))
+            {
+                Assert.Equal(nameof(ResetPeriod.Month), Assert.Single(tblSeries.Rows.Cast<DataRow>())["ResetPeriod"]);
+            }
+        }
+        finally
+        {
+            DataRegistry.Modules.Remove(Series);
+        }
     }
 
     /// <summary>

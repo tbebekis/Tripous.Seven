@@ -13,7 +13,9 @@ internal sealed class WebSession
     {
         IServiceProvider Services = Context.HttpContext.RequestServices;
         AppUserAccounts Accounts = Services.GetRequiredService<AppDb>().GetAccounts();
-        AppUser Account = Accounts?.FindActiveProfile(Context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier));
+        AppUser Account = Accounts?.FindActiveProfile(
+            Context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier),
+            Context.Principal?.FindFirstValue("CultureCode"));
         if (Account == null)
         {
             Context.RejectPrincipal();

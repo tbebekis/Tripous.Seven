@@ -137,6 +137,7 @@
                     {
                         <label for="CultureCode">Language</label>
                         <select id="CultureCode" name="CultureCode">
+                            <option value="">Use profile language</option>
                             @foreach (string CultureCode in Model.Info.SupportedCultures ?? [])
                             {
                                 <option value="@CultureCode">@CultureInfo.GetCultureInfo(CultureCode).NativeName</option>

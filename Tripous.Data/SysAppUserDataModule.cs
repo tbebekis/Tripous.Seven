@@ -49,6 +49,15 @@ public class SysAppUserDataModule : DataModule
             if (Row.RowState != DataRowState.Modified)
                 continue;
 
+            foreach (DataColumn Column in ItemTable.Columns)
+            {
+                if (Column.ColumnName != ItemTable.KeyField && !IsEditableProfileField(Column.ColumnName)
+                    && !Equals(Row[Column, DataRowVersion.Current], Row[Column, DataRowVersion.Original]))
+                {
+                    throw new InvalidOperationException($"The profile field '{Column.ColumnName}' cannot be changed.");
+                }
+            }
+
             AppUser Actor = UserContext?.CurrentUser;
             UserLevel OriginalLevel = (UserLevel)Convert.ToInt32(Row["UserLevelId", DataRowVersion.Original]);
             UserLevel CurrentLevel = (UserLevel)Convert.ToInt32(Row["UserLevelId"]);
@@ -85,8 +94,9 @@ public class SysAppUserDataModule : DataModule
     /// </summary>
     public override JsonDataModule JsonCommit(JsonDataModule Source)
     {
-        JsonDataTable Packet = Source?.Tables?.SingleOrDefault();
-        if (Packet?.Name != ItemTable.TableName || Packet.Rows?.Count != 1 || Packet.Deleted?.Count > 0
+        ValidateJsonItemTree(Source);
+        JsonDataTable Packet = Source.Tables.Single();
+        if (Packet.Rows?.Count != 1 || Packet.Deleted?.Count > 0
             || Packet.Rows[0]?.State != (int)DataRowState.Modified)
         {
             throw new InvalidOperationException("An updated user profile is required.");

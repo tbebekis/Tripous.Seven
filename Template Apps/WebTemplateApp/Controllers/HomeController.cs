@@ -26,7 +26,11 @@ public sealed class HomeController : Controller
     /// </summary>
     async Task<IActionResult> CompleteSignInAsync(AppUser Account)
     {
-        ClaimsIdentity Identity = new([new Claim(ClaimTypes.NameIdentifier, Account.Id)],
+        ClaimsIdentity Identity = new(
+            [
+                new Claim(ClaimTypes.NameIdentifier, Account.Id),
+                new Claim("CultureCode", Account.CultureCode ?? string.Empty)
+            ],
             CookieAuthenticationDefaults.AuthenticationScheme);
         await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(Identity));
         return RedirectToAction(nameof(Startup));
