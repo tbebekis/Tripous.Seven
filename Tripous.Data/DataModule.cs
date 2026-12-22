@@ -1112,21 +1112,39 @@ public class DataModule : IDataModule
             throw new ArgumentException("The packet does not belong to the requested module.", nameof(Source));
         }
 
-        List<MemTable> Tree = ItemTable.GetTreeAsFlatList();
-        if (Source.Tables == null || Source.Tables.Count != Tree.Count)
+        if (Source.Tables == null)
         {
             throw new ArgumentException("The packet must contain the complete item tree.", nameof(Source));
         }
 
-        foreach (MemTable Table in Tree)
+        Dictionary<string, JsonDataTable> Packets = new(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonDataTable Packet in Source.Tables)
         {
-            JsonDataTable Packet = Source.Tables.SingleOrDefault(Value =>
-                Value != null && string.Equals(Value.Name, Table.TableName, StringComparison.OrdinalIgnoreCase));
-            if (Packet?.Columns == null || !Packet.Columns.Select(Column => Column?.Name)
+            if (string.IsNullOrWhiteSpace(Packet?.Name))
+            {
+                throw new ArgumentException("Each item table in the packet must have a name.", nameof(Source));
+            }
+            if (!Packets.TryAdd(Packet.Name, Packet))
+            {
+                throw new ArgumentException($"The packet contains a duplicate table '{Packet.Name}'.", nameof(Source));
+            }
+        }
+
+        foreach (MemTable Table in ItemTable.GetTreeAsFlatList())
+        {
+            if (!Packets.Remove(Table.TableName, out JsonDataTable Packet))
+            {
+                throw new ArgumentException($"The packet is missing table '{Table.TableName}'.", nameof(Source));
+            }
+            if (Packet.Columns == null || !Packet.Columns.Select(Column => Column?.Name)
                 .SequenceEqual(Table.Columns.Cast<DataColumn>().Select(Column => Column.ColumnName), StringComparer.OrdinalIgnoreCase))
             {
-                throw new ArgumentException($"The packet columns do not match table '{Table.TableName}'.", nameof(Source));
+                throw new ArgumentException($"The packet must list all columns of table '{Table.TableName}' in schema order.", nameof(Source));
             }
+        }
+        if (Packets.Count > 0)
+        {
+            throw new ArgumentException($"The packet contains an unexpected table '{Packets.Keys.First()}'.", nameof(Source));
         }
     }
 
@@ -1232,12 +1250,13 @@ public class DataModule : IDataModule
     }
 
     /// <summary>
-    /// Applies the item rows from a JSON packet, saves them and returns the reloaded module.
+    /// Validates the complete item tree and column order before restoring and saving the rows.
+    /// Returns the reloaded module.
     /// </summary>
     public virtual JsonDataModule JsonCommit(JsonDataModule Source)
     {
         LastTableSetResult = null;
-        ArgumentNullException.ThrowIfNull(Source);
+        ValidateJsonItemTree(Source);
         RestoreJsonItemTree(Source);
         Commit(true);
         return new JsonDataModule(this);

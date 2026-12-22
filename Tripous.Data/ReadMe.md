@@ -14,6 +14,14 @@ The only Tripous project this library references is [Tripous](../Tripous/ReadMe.
 
 Use [MiniCrm.Lib](../Samples/MiniCrm/MiniCrm.Lib/ReadMe.md) as a small example and [Tripous.Tests](../Tripous.Tests/ReadMe.md) for framework regression checks.
 
+## JSON item packets
+
+`JsonCommit` and `JsonGetRowDefaults` call `ValidateJsonItemTree` before restoring rows. The module name must match and every item table must appear exactly once, including empty details. Extra tables are rejected. Table order is immaterial. Names are compared case insensitively.
+
+Each table needs a `Columns` array in server schema order, for example `[{"Name":"Id"},{"Name":"CustomerId"}]`. This order defines the positions in each row's `Data` array, including deleted rows. The server uses its own column types and expressions. A structural mismatch stops the commit before any rows are restored or saved.
+
+Deploy the updated TripousJS bundle first and refresh cached clients. Older Seven clients that omit `Columns` cannot commit to the updated server.
+
 ## Build
 
 From the repository root with the .NET 10 SDK:

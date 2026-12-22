@@ -15,6 +15,83 @@ namespace Tripous.Tests;
 public class DataModuleCommitTests
 {
     /// <summary>
+    /// Rejects inconsistent item metadata before loading even the first row or starting a save.
+    /// </summary>
+    [Theory]
+    [InlineData("module", "module")]
+    [InlineData("missing table", "Contact")]
+    [InlineData("extra table", "Unexpected")]
+    [InlineData("duplicate table", "duplicate")]
+    [InlineData("missing columns", "Contact")]
+    [InlineData("null columns", "Contact")]
+    [InlineData("wrong column", "Contact")]
+    [InlineData("reordered columns", "Contact")]
+    public void JsonCommitRejectsInvalidTreeBeforeRestore(string Scenario, string Expected)
+    {
+        string Name = $"Packet_{Guid.NewGuid():N}";
+        string FilePath = Path.Combine(Path.GetTempPath(), Name + ".db");
+        ModuleDef Definition = new() { Name = Name, ConnectionName = Name };
+        Definition.Table.Name = "Customer";
+        Definition.Table.Fields.Add(new FieldDef { Name = "Id" });
+        TableDef Contact = new() { Name = "Contact", MasterField = "Id", DetailField = "CustomerId" };
+        Contact.Fields.Add(new FieldDef { Name = "Id" });
+        Contact.Fields.Add(new FieldDef { Name = "CustomerId" });
+        Definition.Table.Details.Add(Contact);
+        try
+        {
+            Db.Connections.Add(new DbConnectionInfo { Name = Name, ConnectionString = $"Data Source={FilePath};Pooling=False" });
+            SqlStore Store = SqlStores.CreateSqlStore(Name);
+            Store.ExecSql("CREATE TABLE Customer (Id TEXT PRIMARY KEY)");
+            Store.ExecSql("CREATE TABLE Contact (Id TEXT PRIMARY KEY, CustomerId TEXT)");
+            JsonDataModule Packet = Definition.Create().JsonInsert();
+            JsonDataTable Detail = Packet.Tables.Single(Table => Table.Name == "Contact");
+            switch (Scenario)
+            {
+                case "module":
+                    Packet.Name = "Other";
+                    break;
+                case "missing table":
+                    Packet.Tables.Remove(Detail);
+                    break;
+                case "extra table":
+                    Packet.Tables.Add(new JsonDataTable { Name = "Unexpected" });
+                    break;
+                case "duplicate table":
+                    Packet.Tables.Add(new JsonDataTable { Name = "CONTACT" });
+                    break;
+                case "missing columns":
+                    Detail.Columns.Clear();
+                    break;
+                case "null columns":
+                    Detail.Columns = null;
+                    break;
+                case "wrong column":
+                    Detail.Columns[1].Name = "Other";
+                    break;
+                case "reordered columns":
+                    Detail.Columns.Reverse();
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(Scenario));
+            }
+
+            DataModule Server = Definition.Create();
+            DataMode InitialState = Server.State;
+            ArgumentException Error = Assert.Throws<ArgumentException>(() => Server.JsonCommit(Packet));
+            Assert.Contains(Expected, Error.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(InitialState, Server.State);
+            Assert.Null(Server.LastTableSetResult);
+            Assert.Empty(Server.ItemTable.Rows.Cast<DataRow>());
+            Assert.Equal(0L, Store.Int64Result("SELECT COUNT(*) FROM Customer", -1));
+        }
+        finally
+        {
+            Db.Connections.Remove(Name);
+            File.Delete(FilePath);
+        }
+    }
+
+    /// <summary>
     /// Parallel remote commits use the audit identity supplied by the host for each request.
     /// </summary>
     [Fact]
@@ -156,6 +233,11 @@ public class DataModuleCommitTests
             int ExpressionIndex = InputItem.Columns.FindIndex(Column => Column.Name == "NameLength");
             Assert.Equal(4, InputItem.Rows[0].Data[ExpressionIndex]);
             InputItem.Rows[0].Data[ExpressionIndex] = "ignored client value";
+            // The browser sends the ordered names. The server supplies types and expressions.
+            foreach (JsonDataTable Table in InputPacket.Tables)
+            {
+                Table.Columns = Table.Columns.Select(Column => new JsonDataColumn { Name = Column.Name }).ToList();
+            }
             Request.Params["DataModule"] = InputPacket;
             Request = Json.Deserialize<RemoteRequest>(Json.Serialize(Request));
             RemoteResponse InsertResult = RemoteOperations.Execute(Request);

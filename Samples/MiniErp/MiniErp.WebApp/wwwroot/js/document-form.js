@@ -151,10 +151,7 @@ app.DocumentForm = class extends tp.WebDataForm {
     /** Calculates the working draft and applies the returned packet without saving it. */
     async ApplyDraftCalculationAsync(Change) {
         const Draft = this.Module.toDataJSON();
-        for (const Table of Draft.Tables) {
-            Table.Columns = this.Module.FindTable(Table.Name).Columns.map(Column => ({ Name: Column.Name }));
-        }
-        const Before = JSON.stringify(this.Module.toDataJSON());
+        const Before = JSON.stringify(Draft);
         const Packet = await this.ExecuteWithSpinner(function () {
             return tp.AjaxRequest.Execute("Document.Calculate", {
                 ModuleName: this.ModuleName,
