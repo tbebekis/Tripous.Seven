@@ -42,6 +42,10 @@ The formatter selects a fixed predicate without binding a numeric comparison val
 
 `UserLevelId` is a flags mask. Profile commits reject bits outside the declared `UserLevel` values and accept combinations of known bits subject to the existing God account restrictions.
 
+The application users list displays all 64 combinations of the six individual flags in numeric order. For example, 6 displays as `User, Admin`. The text filter defaults to `Contains`, so both `Admin` and `Adm` match that row. Choose `Equal` with `Admin` to select only the standalone level.
+
+`UserLevelLookupSource` supplies 33 choices, comprising the 32 combinations without God and God alone. Existing combinations such as `Admin, God` appear in the list but have no matching option in the editor. Editing other fields must preserve the stored mask. The server still rejects assigning God or changing a God account's mask. Registration supports up to ten distinct single bits to bound the number of SQL CASE branches.
+
 Account creation, password changes and resets write `PasswordChangedAt` in UTC in the same statement as the password hash and salt. Existing null timestamps remain unknown until the next successful password assignment.
 
 ## Detail ownership during commit

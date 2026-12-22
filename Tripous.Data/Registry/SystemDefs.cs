@@ -23,6 +23,15 @@ static public class SystemDefs
             .Select(Value => $"        when {Convert.ToInt64(Value)} then '{Value}'"));
     }
 
+    /// <summary>
+    /// Builds the user list labels for every known combination, including existing God masks.
+    /// </summary>
+    static string BuildUserLevelCases()
+    {
+        return string.Join("\n", UserLevelLookupSource.Levels
+            .Select(Item => $"        when {(int)Item.Value} then '{Item.Text}'"));
+    }
+
     static ModuleDef CreateSingleTableModule(DataTableDef Schema, string Name, string Title, Type ModuleType, string ConnectionName)
     {
         ModuleDef Definition = new()
@@ -108,11 +117,12 @@ order by LogTime desc, Id");
         Schema.Fields.RemoveAll(Column => Column.Name is "Password" or "Salt");
         ModuleDef Definition = CreateSingleTableModule(Schema, "SysAppUsers", "Application users", typeof(SysAppUserDataModule), ConnectionName);
         TypeStore.Register(typeof(UserLevel));
+        TypeStore.Register(typeof(UserLevelLookupSource));
         LookupDef UserLevels = DataRegistry.Lookups.Find(nameof(UserLevel));
         if (UserLevels == null)
         {
             UserLevels = DataRegistry.AddLookup(nameof(UserLevel));
-            UserLevels.EnumTypeName = typeof(UserLevel).FullName;
+            UserLevels.ClassName = typeof(UserLevelLookupSource).FullName;
         }
         FieldDef UserLevelField = Definition.Table.Fields.Get("UserLevelId");
         UserLevelField.TitleKey = "User Level";
@@ -146,7 +156,7 @@ order by case when IsDefault is not null and IsDefault <> 0 then 1 else 0 end de
         SelectDef Select = Definition.SelectList.Add("Default", $@"
 select Id, UserName, FullName,
     trim(case UserLevelId
-{BuildEnumCases<UserLevel>()}
+{BuildUserLevelCases()}
         else ''
     end) as UserLevel,
     CultureCode, Email, Phone, LastLoginAt, PasswordChangedAt, IsActive
@@ -158,7 +168,7 @@ order by UserName");
         Select.ColumnTypes["IsActive"] = DataColumnType.Boolean;
         Select.AddFilter("UserName");
         Select.AddFilter("FullName");
-        Select.AddFilter("UserLevel", TitleKey: "User Level");
+        Select.AddFilter("UserLevel", ConditionOp: ConditionOp.Contains, TitleKey: "User Level");
         Select.AddFilter("CultureCode");
         Select.AddFilter("Email");
         Select.AddFilter("Phone");
