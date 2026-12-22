@@ -6,6 +6,8 @@
  * See LICENSE for details.
  */
 
+using System.Globalization;
+
 namespace Tripous.Tests;
 
 /// <summary>
@@ -1283,6 +1285,78 @@ public class MemTableTests
         Assert.Equal(Filter, Detail.DetailRowFilter);
         Assert.Same(First, Assert.Single(Detail.DataView.Cast<DataRowView>()).Row);
     }
+    /// <summary>
+    /// Neighboring integer keys must remain distinct in the view, lookup and recursive deletion.
+    /// </summary>
+    [Theory]
+    [InlineData(long.MinValue, long.MinValue + 1)]
+    [InlineData(long.MaxValue, long.MaxValue - 1)]
+    [InlineData(1L << 53, (1L << 53) + 1)]
+    [InlineData(-(1L << 53), -(1L << 53) - 1)]
+    [InlineData((ulong)long.MaxValue, 1UL << 63)]
+    [InlineData(1UL << 63, (1UL << 63) + 1)]
+    [InlineData(ulong.MaxValue, ulong.MaxValue - 1)]
+    public void RelationFilterPreservesIntegerPrecision(object Key, object Neighbor)
+    {
+        foreach (string Culture in new[] { "en-US", "el-GR", "sv-SE", "ar-EG" })
+        {
+            CheckIntegerRelation(Key, Neighbor, CultureInfo.GetCultureInfo(Culture), false);
+            CheckIntegerRelation(Key, Neighbor, CultureInfo.GetCultureInfo(Culture), true);
+        }
+    }
+
+    /// <summary>
+    /// Checks the selected branch and the surviving branches of a three-level tree.
+    /// </summary>
+    static void CheckIntegerRelation(object Key, object Neighbor, CultureInfo Culture, bool Composite)
+    {
+        using (MemTable tblMaster = new("Master") { Locale = Culture })
+        using (MemTable tblDetail = new("Detail") { Locale = Culture })
+        using (MemTable tblNotes = new("Notes") { Locale = Culture })
+        {
+            tblMaster.Columns.Add("Id", Key.GetType());
+            tblMaster.Columns.Add("Zone", typeof(int));
+            tblDetail.Columns.Add("Id", typeof(int));
+            tblDetail.Columns.Add("MasterId", Key.GetType());
+            tblDetail.Columns.Add("Zone", typeof(int));
+            tblNotes.Columns.Add("DetailId", typeof(int));
+            tblDetail.MasterFields = Composite ? new[] { "Id", "Zone" } : new[] { "Id" };
+            tblDetail.DetailFields = Composite ? new[] { "MasterId", "Zone" } : new[] { "MasterId" };
+            tblNotes.DetailFields = new[] { "DetailId" };
+            tblMaster.AddDetail(tblDetail);
+            tblDetail.AddDetail(tblNotes);
+
+            DataRow Parent = tblMaster.Rows.Add(Key, 1);
+            DataRow Other = tblMaster.Rows.Add(Neighbor, 1);
+            DataRow Child = tblDetail.Rows.Add(11, Key, 1);
+            DataRow Sibling = tblDetail.Rows.Add(22, Neighbor, 1);
+            DataRow Note = tblNotes.Rows.Add(11);
+            tblNotes.Rows.Add(22);
+            if (Composite)
+            {
+                tblMaster.Rows.Add(Key, 2);
+                tblDetail.Rows.Add(33, Key, 2);
+                tblNotes.Rows.Add(33);
+            }
+            tblMaster.AcceptChanges();
+            tblDetail.AcceptChanges();
+            tblNotes.AcceptChanges();
+            tblMaster.Details.Active = true;
+            tblMaster.CurrentRow = Other;
+            Assert.Same(Sibling, Assert.Single(tblDetail.DataView.Cast<DataRowView>()).Row);
+            tblMaster.CurrentRow = Parent;
+            Assert.Same(Child, Assert.Single(tblDetail.DataView.Cast<DataRowView>()).Row);
+            Assert.Same(Child, Assert.Single(tblDetail.GetChildRows(Parent)));
+            Assert.Same(Sibling, Assert.Single(tblDetail.GetChildRows(Other)));
+
+            tblMaster.DeleteDetailRows(Parent);
+            Assert.Equal(DataRowState.Deleted, Child.RowState);
+            Assert.Equal(DataRowState.Deleted, Note.RowState);
+            Assert.All(tblDetail.Rows.Cast<DataRow>().Skip(1), Row => Assert.Equal(DataRowState.Unchanged, Row.RowState));
+            Assert.All(tblNotes.Rows.Cast<DataRow>().Skip(1), Row => Assert.Equal(DataRowState.Unchanged, Row.RowState));
+        }
+    }
+
     /// <summary>
     /// Child row lookup rejects rows not belonging to the master table.
     /// </summary>

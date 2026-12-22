@@ -262,6 +262,9 @@ public class MemTable : DataTable, IRowProvider, IRowProviderHost
         else
             DetailRowFilter = Filter;
     }
+    /// <summary>
+    /// Builds the expression shared by the detail view and child row lookup.
+    /// </summary>
     string CreateRelationFilter(DataRow MasterRow)
     {
         List<string> Parts = new();
@@ -270,11 +273,24 @@ public class MemTable : DataTable, IRowProvider, IRowProviderHost
             object Value = MasterRow[MasterFields[Index]];
             string Name = "[" + DetailFields[Index].Replace("\\", "\\\\").Replace("]", "\\]") + "]";
             if (Value == DBNull.Value)
+            {
                 Parts.Add(Name + " IS NULL");
+            }
             else if (Value is string Text)
+            {
                 Parts.Add(Name + " = '" + Text.Replace("'", "''") + "'");
+            }
             else
-                Parts.Add(Name + " = " + Convert.ToString(Value, System.Globalization.CultureInfo.InvariantCulture));
+            {
+                string Literal = Convert.ToString(Value, System.Globalization.CultureInfo.InvariantCulture);
+                // The expression parser reads the magnitude before unary minus. Force Decimal
+                // when the magnitude exceeds Int64.MaxValue and would otherwise become Double.
+                if (Value is long.MinValue || Value is ulong Unsigned && Unsigned > long.MaxValue)
+                {
+                    Literal += ".0";
+                }
+                Parts.Add(Name + " = " + Literal);
+            }
         }
         return string.Join(" AND ", Parts);
     }
