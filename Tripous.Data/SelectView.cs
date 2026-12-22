@@ -31,7 +31,7 @@ public class SelectView
             DataFieldType.Double => Convert.ToDouble(Value, Culture),
             DataFieldType.Date => Convert.ToDateTime(Value, Culture).Date,
             DataFieldType.DateTime => Convert.ToDateTime(Value, Culture),
-            DataFieldType.Boolean => (bool.TryParse(Convert.ToString(Value, Culture), out bool Flag) ? Flag : Convert.ToInt32(Value, Culture) != 0) ? 1 : 0,
+            DataFieldType.Boolean => Sys.ToBoolean(Value) ? 1 : 0,
             _ => throw new InvalidOperationException($"Unsupported filter type '{Type}'."),
         };
     }

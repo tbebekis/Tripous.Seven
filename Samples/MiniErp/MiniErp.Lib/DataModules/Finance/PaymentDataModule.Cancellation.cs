@@ -26,7 +26,7 @@ public sealed partial class PaymentDataModule
             ? null
             : LockRow(Transaction, "Payment", CurrentRow["CancelledPaymentId"]);
         if (Source == null || DocumentType == null || !Equals(Source["DocumentTypeId"], DocumentType["CancellationTargetId"])
-            || Convert.ToInt32(Source["StatusId"]) != (int)TradeStatus.Posted || Convert.ToBoolean(Source["IsCancelled"])
+            || Convert.ToInt32(Source["StatusId"]) != (int)TradeStatus.Posted || Sys.ToBoolean(Source["IsCancelled"])
             || !Source.IsNull("CancellationPaymentId") || !Source.IsNull("CancelledPaymentId"))
         {
             throw new InvalidOperationException("Only a posted, uncancelled payment can be reversed.");

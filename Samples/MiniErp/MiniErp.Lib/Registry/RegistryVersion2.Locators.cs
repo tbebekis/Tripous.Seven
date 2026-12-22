@@ -17,7 +17,10 @@ public partial class RegistryVersion2
         RegisterDocumentLocator("StockMovement", "DocumentCode", "StockMovement", LocatorActions.ShowList | LocatorActions.View);
 
         LocatorDef Person = DataRegistry.AddLocator("Person");
-        Person.Source = "select Id, Code, Name from Person where IsActive = 1";
+        Person.Source = @"
+select Id, Code, Name
+from Person
+where (IsActive is not null and IsActive <> 0)";
         Person.KeyField = "Id";
         Person.Form = "Person";
         Person.Add("Id", DataFieldType.String);
@@ -44,7 +47,7 @@ from FinanceMovement M
 left join (
     select S.FinanceMovementId, sum(S.Amount) as Paid
     from PaymentSettlement S join Payment P on P.Id = S.PaymentId
-    where P.StatusId = {(int)TradeStatus.Posted} and P.IsCancelled = 0
+    where P.StatusId = {(int)TradeStatus.Posted} and (P.IsCancelled is null or P.IsCancelled = 0)
     group by S.FinanceMovementId
 ) S on S.FinanceMovementId = M.Id
 where :ByKey = 1 or (

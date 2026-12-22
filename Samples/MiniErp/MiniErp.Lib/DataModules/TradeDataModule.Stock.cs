@@ -8,7 +8,7 @@ public abstract partial class TradeDataModule
     protected void PostStockMovements(DbTransaction Transaction, string Code, DataRow DocumentType)
     {
         int Direction = Convert.ToInt32(DocumentType["StockDirection"]);
-        if (!Convert.ToBoolean(DocumentType["AffectsStock"]) || Direction == 0)
+        if (!Sys.ToBoolean(DocumentType["AffectsStock"]) || Direction == 0)
         {
             return;
         }
@@ -28,7 +28,7 @@ public abstract partial class TradeDataModule
     {
         bool StockDocument = this is SalesStockDataModule or PurchaseStockDataModule;
         bool MovesStock = StockDocument && Convert.ToInt32(Store.SelectResult(@"
-select count(*) from DocumentType where Id = :Id and AffectsStock = 1 and StockDirection <> 0",
+select count(*) from DocumentType where Id = :Id and (AffectsStock is not null and AffectsStock <> 0) and StockDirection <> 0",
             0, new SqlParams().Add("Id", CurrentRow["DocumentTypeId"]))) > 0;
         int LineNumber = 0;
         foreach (DataRow Line in GetTable("TradeLine").Rows.Cast<DataRow>().Where(Row => Row.RowState != DataRowState.Deleted))
@@ -49,7 +49,11 @@ select count(*) from DocumentType where Id = :Id and AffectsStock = 1 and StockD
             if (MovesStock)
             {
                 object WarehouseId = Line.IsNull("WarehouseId") ? CurrentRow["WarehouseId"] : Line["WarehouseId"];
-                object Warehouse = Store.SelectResult("select Id from Warehouse where Id = :Id and IsActive = 1",
+                object Warehouse = Store.SelectResult(@"
+select Id
+from Warehouse
+where Id = :Id
+    and (IsActive is not null and IsActive <> 0)",
                     null, new SqlParams().Add("Id", WarehouseId));
                 if (Sys.IsNull(Warehouse))
                 {
@@ -130,7 +134,7 @@ select UnitOfMeasureId, UnitOfMeasureName, UnitRatio from TradeLine where Id = :
 select U.Id, U.Name, P.PrimaryUnitOfMeasureId, PU.Ratio
 from Product P
 left join ProductUnitOfMeasure D on D.ProductId = P.Id and D.UnitId = P.{DefaultField}
-    and D.IsActive = 1 and D.Ratio > 0
+    and (D.IsActive is not null and D.IsActive <> 0) and D.Ratio > 0
 join UnitOfMeasure U on U.Id = coalesce(:Unit, D.UnitId, P.PrimaryUnitOfMeasureId)
 left join ProductUnitOfMeasure PU on PU.ProductId = P.Id and PU.UnitId = U.Id
 where P.Id = :Product",
@@ -182,7 +186,7 @@ where P.Id = :Product",
         object ProductId = Line["ProductId"];
         object WarehouseId = Line.IsNull("WarehouseId") ? CurrentRow["WarehouseId"] : Line["WarehouseId"];
         DataRow Warehouse = LockRow(Transaction, "Warehouse", WarehouseId);
-        if (Warehouse == null || !Convert.ToBoolean(Warehouse["IsActive"]))
+        if (Warehouse == null || !Sys.ToBoolean(Warehouse["IsActive"]))
         {
             throw new InvalidOperationException("The selected stock warehouse is unavailable.");
         }

@@ -140,8 +140,8 @@ public class SchemaTests
         Assert.Equal(Admin.Id, Accounts.SignInForDevelopment(null).Id);
         Assert.Null(Accounts.SignInForDevelopment("missing"));
 #endif
-        Store.ExecSql("INSERT INTO SYS_APP_USER (Id, UserName, Password, Salt, FullName, UserLevelId) SELECT 'admin-2', 'admin-2', Password, Salt, 'Second administrator', :Level FROM SYS_APP_USER WHERE Id = :Id",
-            new SqlParams().Add("Level", (int)UserLevel.Admin).Add("Id", Admin.Id));
+        Store.ExecSql("INSERT INTO SYS_APP_USER (Id, UserName, Password, Salt, FullName, UserLevelId) SELECT 'admin-2', 'admin-2', Password, Salt, 'Second administrator', :UserLevelId FROM SYS_APP_USER WHERE Id = :Id",
+            new SqlParams().Add("UserLevelId", (int)UserLevel.Admin).Add("Id", Admin.Id));
         AppUser SecondAdmin = Accounts.Authenticate("admin-2", Password);
         const string ChangedPassword = "Replacement password";
         Assert.Throws<UnauthorizedAccessException>(() => Accounts.ResetPassword(null, Admin.Id, ChangedPassword));

@@ -45,27 +45,27 @@ public partial class RegistryVersion1 : RegistryVersion
                             ,s.Name as Status
                             ,t.DueDate
                             ,t.Priority
-                            ,t.IsDone
+                            ,case when t.IsDone is not null and t.IsDone <> 0 then 1 else 0 end as IsDone
                             ,t.CreatedAt
                             ,t.UpdatedAt
                          from
                              TodoTask t
                                 left join TodoStatus s on s.Id = t.TodoStatusId
                          order by
-                             t.IsDone,
+                             IsDone,
                              t.Priority desc,
                              t.DueDate,
                              t.Title
 ";
         ModuleDef Module = DataRegistry.AddModule("TodoTask", TitleKey: "ToDo", ClassName: typeof(ToDoDataModule).FullName, ListSelectSql: SqlText, IsSingleSelect: true);
         SelectDef SelectDef = Module.SelectList[0];
-        SelectDef.AddFilter("Title", FieldName: "t.Title", FilterDataType: DataFieldType.String, ConditionOp: ConditionOp.Contains);
-        SelectDef.AddFilter("Status", FieldName: "s.Name", FilterDataType: DataFieldType.String, ConditionOp: ConditionOp.Contains);
-        SelectDef.AddFilter("DueDate", FieldName: "t.DueDate", FilterDataType: DataFieldType.Date, ConditionOp: ConditionOp.Between);
-        // ● Boolean database fields are integer-backed 0/1 values.
-        // ● The filter UI displays them as All/True/False and emits field = 1/0.
+        SelectDef.AddFilter("Title", FilterDataType: DataFieldType.String, ConditionOp: ConditionOp.Contains);
+        SelectDef.AddFilter("Status", FilterDataType: DataFieldType.String, ConditionOp: ConditionOp.Contains);
+        SelectDef.AddFilter("DueDate", FilterDataType: DataFieldType.Date, ConditionOp: ConditionOp.Between);
+        // ● Boolean database fields are integers. Write 0/1 and read any nonzero value as true.
+        // ● The filter UI displays them as All/True/False and sends 1/0 for active filters. SQL tests the Boolean meaning.
         SelectDef.ColumnTypes["IsDone"] = DataColumnType.Boolean;
-        SelectDef.AddFilter("IsDone", FieldName: "t.IsDone", FilterDataType: DataFieldType.Boolean);
+        SelectDef.AddFilter("IsDone", FilterDataType: DataFieldType.Boolean);
 
         // ● TableDef describes the editable table, not the list SELECT result.
         // ● TodoStatusId is stored as an integer but displayed through the TodoStatus lookup.
@@ -78,7 +78,7 @@ public partial class RegistryVersion1 : RegistryVersion
         Table.AddDate("DueDate");
         Table.AddDateTime("CompletedAt", Flags: FieldFlags.ReadOnlyUI | FieldFlags.ReadOnlyEdit);
         Table.AddInteger("Priority", Flags: FieldFlags.Required);
-        // ● TableDef.AddBoolean() creates an integer-backed 0/1 boolean field.
+        // ● TableDef.AddBoolean() creates an integer-backed boolean field.
         Table.AddBoolean("IsDone");
         Table.AddDateTime("CreatedAt", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI | FieldFlags.ReadOnlyEdit);
         Table.AddDateTime("UpdatedAt", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI | FieldFlags.ReadOnlyEdit);

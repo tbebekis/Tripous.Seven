@@ -194,7 +194,9 @@ public class DataModuleSelectListTests
         ModuleDef Definition = new() { Name = Name, ConnectionName = Name, ClassName = typeof(ListSqlModule).AssemblyQualifiedName };
         Definition.Table.Name = "Customer";
         Definition.Table.Fields.Add(new FieldDef { Name = "Id" });
-        Definition.SelectList.Add("First", "SELECT Id, CASE WHEN IsActive = 1 THEN 'Active' ELSE 'Inactive' END AS Status, Payload FROM Customer");
+        Definition.SelectList.Add("First", @"
+SELECT Id, CASE WHEN IsActive IS NOT NULL AND IsActive <> 0 THEN 'Active' ELSE 'Inactive' END AS Status, Payload
+FROM Customer");
         Definition.SelectList[0].ColumnTypes["Status"] = DataColumnType.Text;
         try
         {

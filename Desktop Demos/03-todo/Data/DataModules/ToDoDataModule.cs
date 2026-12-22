@@ -43,7 +43,7 @@ public class ToDoDataModule : DataModule
         if (Row.RowState == DataRowState.Modified)
             Row["UpdatedAt"] = DateTime.UtcNow;
 
-        if (Convert.ToInt32(Row["IsDone"], CultureInfo.InvariantCulture) == 0)
+        if (!Sys.ToBoolean(Row["IsDone"]))
             Row["CompletedAt"] = DBNull.Value;
         else if (Sys.IsNull(Row["CompletedAt"]))
             Row["CompletedAt"] = Row["UpdatedAt"];

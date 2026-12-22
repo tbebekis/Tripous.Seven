@@ -4,6 +4,14 @@ The full integration suite requires access to SQL Server, Oracle, PostgreSQL, My
 
 The regular suite runs without external database credentials. [DatabaseIntegrationTests](DatabaseIntegrationTests.cs) runs a scalar query through `SqlStore` for each configured provider. [SystemSchemaIntegrationTests](SystemSchemaIntegrationTests.cs) uses separate connections for tests that create tables and write data.
 
+## Integer Boolean checks
+
+`IntegerBooleanTests.CheckProvider` defaults to a temporary SQLite file. Set `TRIPOUS_BOOLEAN_PROVIDER` to a `DbServerType` name and `TRIPOUS_BOOLEAN_CONNECTION` to a connection string for a disposable database or test schema. The test creates three uniquely named tables, exercises filters, localization, account access and user level validation, and drops its tables afterwards. Use `Pooling=False` on Firebird to release metadata locks before cleanup.
+
+```bash
+dotnet test Tripous.Tests --filter FullyQualifiedName~IntegerBooleanTests
+```
+
 ## Scalar connection checks
 
 Each connection string enables one scalar check. A missing or blank variable skips that check. If a connection string is supplied, connection and SQL failures fail the test.

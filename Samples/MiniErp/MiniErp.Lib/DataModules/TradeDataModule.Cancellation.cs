@@ -6,7 +6,7 @@ public abstract partial class TradeDataModule
     /// Indicates whether the loaded invoice can be reversed in full.
     /// </summary>
     protected bool CanCancelInvoice => Status == TradeStatus.Posted && !HasChanges() &&
-        !Convert.ToBoolean(CurrentRow["IsCancelled"]) && !GetTable("TradeLine").Rows.Cast<DataRow>()
+        !Sys.ToBoolean(CurrentRow["IsCancelled"]) && !GetTable("TradeLine").Rows.Cast<DataRow>()
             .Any(Line => Line.RowState != DataRowState.Deleted && Line.Field<decimal>("CreditedQuantity") > 0);
 
     /// <summary>
@@ -39,7 +39,7 @@ public abstract partial class TradeDataModule
         DataRow Invoice = LockRow(Transaction, "Trade", SourceId);
         if (Invoice == null || !Equals(Invoice["DocumentTypeId"], DocumentType["CancellationTargetId"])
             || Convert.ToInt32(Invoice["TradeStatusId"]) != (int)TradeStatus.Posted
-            || Convert.ToBoolean(Invoice["IsCancelled"]) || !Invoice.IsNull("CancelledByTradeId"))
+            || Sys.ToBoolean(Invoice["IsCancelled"]) || !Invoice.IsNull("CancelledByTradeId"))
         {
             throw new InvalidOperationException("Only a posted, uncancelled invoice can be cancelled.");
         }

@@ -66,18 +66,31 @@ order by P.Name, Product.Name";
         Parents.Form = "Account";
 
         LookupDef Accounts = DataRegistry.AddLookup("Account");
-        Accounts.SqlText = "select Id, Code, Name from Account where IsActive = 1 and IsPosting = 1 order by Code";
+        Accounts.SqlText = @"
+select Id, Code, Name
+from Account
+where (IsActive is not null and IsActive <> 0)
+    and (IsPosting is not null and IsPosting <> 0)
+order by Code";
         Accounts.ValueField = "Id";
         Accounts.DisplayField = "Name";
 
         LookupDef Cash = DataRegistry.AddLookup("CashAccount");
-        Cash.SqlText = "select Id, Name from CashAccount where IsActive = 1 order by Name";
+        Cash.SqlText = @"
+select Id, Name
+from CashAccount
+where (IsActive is not null and IsActive <> 0)
+order by Name";
         Cash.ValueField = "Id";
         Cash.Form = "CashAccount";
         Cash.DisplayField = "Name";
 
         LookupDef Bank = DataRegistry.AddLookup("CompanyBankAccount");
-        Bank.SqlText = "select Id, Name from CompanyBankAccount where IsActive = 1 order by Name";
+        Bank.SqlText = @"
+select Id, Name
+from CompanyBankAccount
+where (IsActive is not null and IsActive <> 0)
+order by Name";
         Bank.ValueField = "Id";
         Bank.DisplayField = "Name";
     }

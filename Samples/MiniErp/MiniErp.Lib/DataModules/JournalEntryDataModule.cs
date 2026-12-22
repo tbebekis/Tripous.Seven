@@ -78,7 +78,7 @@ public sealed class JournalEntryDataModule : DocumentDataModule
     /// </summary>
     void ValidateEntry()
     {
-        if (Convert.ToBoolean(CurrentRow["IsCancelled"]))
+        if (Sys.ToBoolean(CurrentRow["IsCancelled"]))
         {
             throw new InvalidOperationException("A cancelled journal entry cannot be saved or posted.");
         }
@@ -96,7 +96,12 @@ public sealed class JournalEntryDataModule : DocumentDataModule
             {
                 throw new InvalidOperationException($"Line {Index + 1} requires exactly one positive debit or credit amount.");
             }
-            const string SqlText = "select count(*) from Account where Id = :Id and IsActive = 1 and IsPosting = 1";
+            const string SqlText = @"
+select count(*)
+from Account
+where Id = :Id
+    and (IsActive is not null and IsActive <> 0)
+    and (IsPosting is not null and IsPosting <> 0)";
             if (Convert.ToInt32(Store.SelectResult(SqlText, 0, new SqlParams().Add("Id", Line["AccountId"]))) != 1)
             {
                 throw new InvalidOperationException($"Line {Index + 1} requires an active posting account.");

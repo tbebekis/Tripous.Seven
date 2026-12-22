@@ -18,7 +18,7 @@ public sealed partial class PaymentDataModule : DocumentDataModule
 select sum(S.Amount)
 from PaymentSettlement S
 join Payment P on P.Id = S.PaymentId
-where S.FinanceMovementId = :MovementId and P.StatusId = :Status and P.IsCancelled = 0
+where S.FinanceMovementId = :MovementId and P.StatusId = :Status and (P.IsCancelled is null or P.IsCancelled = 0)
   and (:PaymentId is null or P.Id <> :PaymentId)";
 
     /// <summary>
@@ -97,7 +97,7 @@ where S.FinanceMovementId = :MovementId and P.StatusId = :Status and P.IsCancell
         CurrentRow["PartnerTradeTypeId"] = (int)PartnerTradeType;
         string Method = Config.GetValue(AppSettings.DefaultFinancePaymentMethod, UserContext, Store);
         CurrentRow["PaymentMethodId"] = Store.SelectResult(@"
-select Id from PaymentMethod where IsActive = 1
+select Id from PaymentMethod where (IsActive is not null and IsActive <> 0)
 order by case when Id = :ConfiguredId then 0 when Code = '42' then 1 else 2 end, Code",
             DBNull.Value, new SqlParams().Add("ConfiguredId", Method));
 
@@ -116,8 +116,8 @@ order by case when Code = 'EUR' then 0 else 1 end, Code", DBNull.Value);
         string ConfiguredId = Config.GetValue(AppSettings.DefaultFinanceBankAccount, UserContext, Store);
         return Store.SelectResults(@"
 select Id, CurrencyId from CompanyBankAccount
-where CompanyId = :CompanyId and IsActive = 1 and (:CurrencyId is null or CurrencyId = :CurrencyId)
-order by case when Id = :ConfiguredId then 0 when Code = 'MAIN-EUR' then 1 when IsDefault = 1 then 2 else 3 end, Code",
+where CompanyId = :CompanyId and (IsActive is not null and IsActive <> 0) and (:CurrencyId is null or CurrencyId = :CurrencyId)
+order by case when Id = :ConfiguredId then 0 when Code = 'MAIN-EUR' then 1 when (IsDefault is not null and IsDefault <> 0) then 2 else 3 end, Code",
             new SqlParams().Add("CompanyId", UserContext?.CompanyId ?? SystemSchema.DefaultCompanyId)
                 .Add("ConfiguredId", ConfiguredId).Add("CurrencyId", CurrencyId));
     }
@@ -239,7 +239,7 @@ order by case when Id = :ConfiguredId then 0 when Code = 'MAIN-EUR' then 1 when 
     /// Indicates whether the loaded receipt is eligible for cancellation.
     /// </summary>
     public bool CanCreateCancellation => !IsCancellation && Status == TradeStatus.Posted && !HasChanges() &&
-        !Convert.ToBoolean(CurrentRow["IsCancelled"]) && CurrentRow.IsNull("CancelledPaymentId") &&
+        !Sys.ToBoolean(CurrentRow["IsCancelled"]) && CurrentRow.IsNull("CancelledPaymentId") &&
         CurrentRow.IsNull("CancellationPaymentId");
 
     /// <summary>

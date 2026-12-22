@@ -49,7 +49,7 @@ public abstract partial class TradeDataModule
         return Store.SelectResults(@"
 select M.* from FinanceMovement M
 join Trade T on T.Id = M.SourceId
-where M.SourceTable = 'Trade' and T.Id = :Id and T.TradeStatusId = :Status and T.IsCancelled = 0
+where M.SourceTable = 'Trade' and T.Id = :Id and T.TradeStatusId = :Status and (T.IsCancelled is null or T.IsCancelled = 0)
   and M.PersonId = :PersonId and M.TradeTypeId = :TradeType and M.CancellationMovementId is null",
             new SqlParams().Add("Id", Id).Add("Status", (int)TradeStatus.Posted)
                 .Add("PersonId", CurrentRow["PersonId"]).Add("TradeType", TradeType));
@@ -58,5 +58,5 @@ where M.SourceTable = 'Trade' and T.Id = :Id and T.TradeStatusId = :Status and T
     /// <summary>
     /// Indicates whether the loaded invoice can be settled.
     /// </summary>
-    bool CanSettleInvoice => Status == TradeStatus.Posted && !HasChanges() && !Convert.ToBoolean(CurrentRow["IsCancelled"]);
+    bool CanSettleInvoice => Status == TradeStatus.Posted && !HasChanges() && !Sys.ToBoolean(CurrentRow["IsCancelled"]);
 }

@@ -46,7 +46,7 @@ static public class SystemDefs
                 Field.IsNullable = !Column.Required;
                 if (!string.IsNullOrWhiteSpace(Column.DefaultExpression))
                     Field.DefaultValue = Column.DataType == DataFieldType.Boolean
-                        ? (Column.DefaultExpression == "1" ? "true" : "false")
+                        ? (Sys.ToBoolean(Column.DefaultExpression) ? "true" : "false")
                         : Column.DefaultExpression;
             }
         }
@@ -126,8 +126,8 @@ order by LogTime desc, Id");
         Cultures.SqlText = $@"
 select CultureName, Name
 from {DbConfig.SysLangTableName}
-where IsActive = 1 and trim(CultureName) like '_%'
-order by IsDefault desc, Name";
+where (IsActive is not null and IsActive <> 0) and trim(CultureName) like '_%'
+order by case when IsDefault is not null and IsDefault <> 0 then 1 else 0 end desc, Name";
         FieldDef CultureField = Definition.Table.Fields.Get("CultureCode");
         CultureField.TitleKey = "Language";
         CultureField.LookupSource = Cultures.Name;

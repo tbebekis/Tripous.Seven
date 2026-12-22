@@ -494,7 +494,7 @@ where name in ('IsSalesDefault', 'IsPurchaseDefault')")));
         Assert.Equal("el-GR", Second.CurrentUser.CultureCode);
         Assert.NotEqual(First.SessionId, Second.SessionId);
 
-        fStore.ExecSql("update SYS_APP_USER set CultureCode = 'fr-FR', FullName = 'Updated'");
+        fStore.ExecSql("update SYS_APP_USER set CultureCode = 'fr-FR', FullName = 'Updated', IsActive = -1");
         Assert.NotNull(Sessions.Authenticate(English.AccessToken, out First));
         Assert.Equal("Updated", First.CurrentUser.FullName);
         Assert.Equal("en-US", First.CurrentUser.CultureCode);
@@ -2286,7 +2286,7 @@ where L.SourceTable = 'Payment' and A.Code = '10-3000'")));
         Second.CurrentRow["CompanyBankAccountId"] = DBNull.Value;
         Second.CurrentRow["CashAccountId"] = fStore.SelectResult(@"
 select A.Id from CashAccount A join Currency C on C.Id = A.CurrencyId
-where C.Code = 'EUR' and A.IsActive = 1 order by A.Code");
+where C.Code = 'EUR' and (A.IsActive is not null and A.IsActive <> 0) order by A.Code");
         Second.Commit(true);
         Assert.EndsWith("-000002", Second.Post());
         Assert.False(Invoice.CanCreateCustomerReceipt);

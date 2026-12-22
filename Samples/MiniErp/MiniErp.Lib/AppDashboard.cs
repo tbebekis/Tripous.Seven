@@ -63,7 +63,7 @@ public sealed class AppDashboard : DashboardBase
                 join DocumentType D on D.Id = T.DocumentTypeId
                 join Currency C on C.Id = T.CurrencyId
                 where D.ModuleName in ('SalesInvoice', 'PurchaseInvoice')
-                    and T.TradeStatusId = {(int)TradeStatus.Posted} and T.IsCancelled = 0
+                    and T.TradeStatusId = {(int)TradeStatus.Posted} and (T.IsCancelled is null or T.IsCancelled = 0)
                 group by D.ModuleName, C.Code
                 order by D.ModuleName, C.Code");
             AddTable(Store, Tables, "StockValue", @"

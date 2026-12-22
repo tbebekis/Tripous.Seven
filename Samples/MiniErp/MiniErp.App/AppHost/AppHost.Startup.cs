@@ -79,7 +79,7 @@ static public partial class AppHost
             UserId = Convert.ToString(Store.SelectResult($@"
 select Id
 from {DbConfig.SysAppUserTableName}
-where UserLevelId = :UserLevelId and IsActive = 1
+where UserLevelId = :UserLevelId and (IsActive is not null and IsActive <> 0)
 order by UserName", null, new SqlParams().Add("UserLevelId", (int)UserLevel.God)));
             if (string.IsNullOrWhiteSpace(UserId))
             {

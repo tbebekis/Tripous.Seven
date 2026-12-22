@@ -14,7 +14,11 @@ public abstract partial class TradeDataModule : DocumentDataModule
     /// </summary>
     void SetProductSnapshot(DataRow Line, bool ReplaceName = false)
     {
-        DataRow Product = Store.SelectResults("select Code, Name, TaxProductGroupId from Product where Id = :Id and IsActive = 1",
+        DataRow Product = Store.SelectResults(@"
+select Code, Name, TaxProductGroupId
+from Product
+where Id = :Id
+    and (IsActive is not null and IsActive <> 0)",
             new SqlParams().Add("Id", Line["ProductId"]));
         if (Product == null)
         {

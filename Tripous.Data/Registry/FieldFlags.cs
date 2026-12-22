@@ -39,7 +39,7 @@ public enum FieldFlags
     /// </summary>
     Required = 0x10,
     /// <summary>
-    /// Identifies an integer field interpreted as a Boolean.
+    /// Identifies an integer field interpreted as a Boolean. Null and zero are false.
     /// </summary>
     Boolean = 0x20,
     /// <summary>

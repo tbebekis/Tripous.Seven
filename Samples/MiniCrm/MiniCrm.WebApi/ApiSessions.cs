@@ -140,7 +140,7 @@ where S.Id = :Id
     and S.AppUserId = :AppUserId
     and S.ExpiresAt > :Now
     and S.RevokedAt is null
-    and U.IsActive = 1
+    and (U.IsActive is not null and U.IsActive <> 0)
 ";
         using (DataTable tblUsers = fStore.Select(SqlText, Parameters(Token, Now)))
         {
@@ -197,7 +197,7 @@ where Id = :Id
         select 1
         from {fUserTable} U
         where U.Id = AppUserSession.AppUserId
-            and U.IsActive = 1
+            and (U.IsActive is not null and U.IsActive <> 0)
     )
 ";
             int Updated = fStore.ExecSql(Context.Transaction, RotateSql, Params);

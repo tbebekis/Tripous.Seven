@@ -238,6 +238,7 @@ public class CodeProviderCommitTests
             if (UseRowVersion)
                 Assert.True(Module.CurrentRow.IsNull("Version"));
             Assert.Equal(1L, Convert.ToInt64(Store.Select("SELECT NextNumber FROM SYS_NUMBER_SERIES").Rows[0][0]));
+            Store.ExecSql("UPDATE SYS_NUMBER_SERIES SET IsActive = -1");
             Module.CurrentRow["Name"] = "Alice";
             Module.Commit(false);
             Assert.Equal("C-0001", Module.CurrentRow[FieldName]);

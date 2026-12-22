@@ -11,7 +11,7 @@ public sealed partial class StockTradeDataModule
     /// Indicates whether the posted transaction is available for reversal.
     /// </summary>
     public bool CanCreateCancellation => Status == TradeStatus.Posted && !HasChanges() &&
-        !IsCancellation && !Convert.ToBoolean(CurrentRow["IsCancelled"]) && CurrentRow.IsNull("CancelledByStockTradeId");
+        !IsCancellation && !Sys.ToBoolean(CurrentRow["IsCancelled"]) && CurrentRow.IsNull("CancelledByStockTradeId");
 
     /// <summary>
     /// Creates a cancellation draft with the original posted line costs.
@@ -72,7 +72,7 @@ public sealed partial class StockTradeDataModule
     {
         object SourceId = CurrentRow["CancelsStockTradeId"];
         DataRow Source = LockRow(Transaction, "StockTrade", SourceId);
-        if (Source == null || Convert.ToInt32(Source["StatusId"]) != (int)TradeStatus.Posted || Convert.ToBoolean(Source["IsCancelled"])
+        if (Source == null || Convert.ToInt32(Source["StatusId"]) != (int)TradeStatus.Posted || Sys.ToBoolean(Source["IsCancelled"])
             || !Source.IsNull("CancelsStockTradeId") || !Source.IsNull("CancelledByStockTradeId"))
         {
             throw new InvalidOperationException("The source stock transaction is not available for cancellation.");

@@ -211,7 +211,7 @@ static public class ControlBindingHelper
             object Value = GetValue(RowProvider, Binding.FieldName);
             Box.IsChecked = Value is bool Checked
                 ? Checked
-                : Binding.FieldDef?.IsBoolean == true && !Sys.IsNull(Value) && Convert.ToInt32(Value) != 0;
+                : Binding.FieldDef?.IsBoolean == true && Sys.ToBoolean(Value);
         }
         finally
         {

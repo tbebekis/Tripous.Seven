@@ -137,8 +137,8 @@ public abstract class AppDbBase
         string SqlText = $@"
             select CultureName
             from {DbConfig.SysLangTableName}
-            where IsActive = 1
-            order by IsDefault desc, Code";
+            where (IsActive is not null and IsActive <> 0)
+            order by case when IsDefault is not null and IsDefault <> 0 then 1 else 0 end desc, Code";
         using (DataTable tblCultures = SqlStores.CreateDefaultSqlStore().Select(SqlText))
         {
             string[] Cultures = tblCultures.Rows.Cast<DataRow>()

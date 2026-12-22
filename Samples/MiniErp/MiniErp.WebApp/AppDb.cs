@@ -85,8 +85,8 @@ internal sealed class AppDb : AppDbBase
         if (PreparingSnapshot)
         {
             AppUser Admin = GetAccounts().CreateFirstAdministrator(PublicDemo.UserName, "Public Demo", PublicDemo.Password);
-            Store.ExecSql($"update {DbConfig.SysAppUserTableName} set UserLevelId = :Level where Id = :Id",
-                new SqlParams().Add("Level", (int)UserLevel.User).Add("Id", Admin.Id));
+            Store.ExecSql($"update {DbConfig.SysAppUserTableName} set UserLevelId = :UserLevelId where Id = :Id",
+                new SqlParams().Add("UserLevelId", (int)UserLevel.User).Add("Id", Admin.Id));
             SampleData.Load(Connection, Admin.Id);
             Ini.WriteString(PublicDemo.SnapshotVersionKey, Version);
         }

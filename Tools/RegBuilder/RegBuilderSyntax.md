@@ -220,6 +220,8 @@ ExternalRef @NVARCHAR(48) @NOT_NULL, -- TitleKey Supplier Reference; Group Purch
 
 The generated editor requires a value on insert and displays it read-only when editing an existing record. SQL nullability is declared separately by `@NOT_NULL`. Use the names from Seven's [FieldFlags enum](../../Tripous.Data/Registry/FieldFlags.cs). Frequently used flags include `Hidden`, `ReadOnly`, `ReadOnlyUI`, `ReadOnlyEdit` and `Required`. The generator also derives `Required` from non-nullable fields and `Boolean` from boolean types.
 
+For list columns and filters, an integer marked `[Boolean]` has the same logical semantics as `@BOOL`. Zero and null are false, every nonzero integer is true. The generated editor uses canonical defaults for numeric literals, including negative values. The SQL declaration retains its original database default. Ordinary integers, enums and bit masks retain numeric filters unless explicitly marked Boolean.
+
 A lookup backed by a C# enum can use `Enum ReservationStatus`, `Enum MyApp.Domain.ReservationStatus`, or a named lookup such as `Lookup Status EnumName:MyApp.Domain.ReservationStatus`. Reference Assemblies help resolve short enum names, as described in the [user guide](ReadMe.md#reference-sql-files-and-assemblies). The C# project that consumes the output supplies any named enum or class.
 
 For snapshots, declare a foreign key to the source table and name an existing column in `Snapshot Table.Field`. The generator connects the snapshot field to the referenced table. If a locator supplies the selection, its query includes the requested snapshot column.

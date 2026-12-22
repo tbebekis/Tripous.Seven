@@ -20,7 +20,11 @@ static public class ResourceTranslationService
     static public DataTable Load(SqlStore Store)
     {
         using (DataTable Languages = Store.Select(
-            $"select Id, Code, Name, CultureName from {DbConfig.SysLangTableName} where IsActive = 1 order by IsDefault desc, Code"))
+            $@"
+select Id, Code, Name, CultureName
+from {DbConfig.SysLangTableName}
+where (IsActive is not null and IsActive <> 0)
+order by case when IsDefault is not null and IsDefault <> 0 then 1 else 0 end desc, Code"))
         using (DataTable Source = Store.Select($"select LanguageId, ResKey, ResValue from {DbConfig.SysStrResTableName} order by ResKey"))
         {
             DataTable Result = new("ResourceTranslations");

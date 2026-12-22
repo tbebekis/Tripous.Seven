@@ -91,7 +91,7 @@ internal sealed class SaveResourceTranslationOperation : ResourceTranslationOper
         string SqlText = $@"
             select Code, CultureName
             from {DbConfig.SysLangTableName}
-            where Id = :Id and IsActive = 1";
+            where Id = :Id and (IsActive is not null and IsActive <> 0)";
         using (DataTable tblLanguages = Store.Select(SqlText, new SqlParams().Add("Id", LanguageId)))
         {
             if (tblLanguages.Rows.Count != 1)

@@ -137,7 +137,7 @@ public class DataModule : IDataModule
         string SqlText = Store.Provider.SelectForUpdateSql(TableName, "Code");
         DataRow Row = Store.SelectResults(Transaction, SqlText, Key)
             ?? throw new InvalidOperationException($"Number series '{Name}' was not found.");
-        if (Convert.ToInt32(Row["IsActive"]) == 0)
+        if (!Sys.ToBoolean(Row["IsActive"]))
             throw new InvalidOperationException($"Number series '{Name}' is inactive.");
         CodeProviderEntry Entry = new(Convert.ToString(Row["Pattern"]), (ResetPeriod)Convert.ToInt32(Row["ResetPeriodId"]));
         string Marker = Entry.GetResetValue(Date);
@@ -933,10 +933,7 @@ public class DataModule : IDataModule
     /// </summary>
     protected virtual int ConvertSelectFilterBoolean(object Value)
     {
-        var Culture = System.Globalization.CultureInfo.InvariantCulture;
-        if (bool.TryParse(Convert.ToString(Value, Culture), out bool Flag))
-            return Flag ? 1 : 0;
-        return Convert.ToInt32(Value, Culture) != 0 ? 1 : 0;
+        return Sys.ToBoolean(Value) ? 1 : 0;
     }
     /// <summary>
     /// Returns the condition operators allowed for a filter data type.

@@ -8,11 +8,11 @@ public abstract partial class TradeDataModule
     protected override void OnDocumentPosted(DbTransaction Transaction, string Code, DataRow DocumentType)
     {
         base.OnDocumentPosted(Transaction, Code, DocumentType);
-        if (Convert.ToBoolean(DocumentType["AffectsFinancial"]))
+        if (Sys.ToBoolean(DocumentType["AffectsFinancial"]))
         {
             PostFinanceMovement(Transaction, Code, Convert.ToInt32(DocumentType["FinancialDirection"]));
         }
-        if (Convert.ToBoolean(DocumentType["AffectsAccounting"]))
+        if (Sys.ToBoolean(DocumentType["AffectsAccounting"]))
         {
             PostJournalEntry(Transaction, Code, Convert.ToInt32(DocumentType["AccountingDirection"]));
         }
@@ -186,7 +186,12 @@ where Id = :Id", new SqlParams().Add("Status", (int)TradeStatus.Cancelled).Add("
         {
             return;
         }
-        object AccountId = Store.SelectResult(Transaction, "select Id from Account where Code = :Code and IsPosting = 1 and IsActive = 1",
+        object AccountId = Store.SelectResult(Transaction, @"
+select Id
+from Account
+where Code = :Code
+    and (IsPosting is not null and IsPosting <> 0)
+    and (IsActive is not null and IsActive <> 0)",
             null, new SqlParams().Add("Code", AccountCode));
         if (Sys.IsNull(AccountId))
         {

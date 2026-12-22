@@ -13,7 +13,7 @@ public abstract partial class TradeDataModule
         }
 
         TradeDataModule Source = (TradeDataModule)ModuleDef.Create(UserContext);
-        if (!Source.Edit(Id) || Source.Status != TradeStatus.Posted || Convert.ToBoolean(Source.CurrentRow["IsCancelled"]))
+        if (!Source.Edit(Id) || Source.Status != TradeStatus.Posted || Sys.ToBoolean(Source.CurrentRow["IsCancelled"]))
         {
             throw new InvalidOperationException("Only a posted, uncancelled document can be transformed.");
         }
@@ -107,7 +107,7 @@ public abstract partial class TradeDataModule
             "select Id from DocumentType where Code = :Code", null, new SqlParams().Add("Code", SourceDocumentCode));
         DataRow SourceDocument = LockRow(Transaction, "Trade", SourceId);
         if (SourceDocument == null || !Equals(SourceDocument["DocumentTypeId"], SourceTypeId)
-            || Convert.ToInt32(SourceDocument["TradeStatusId"]) != (int)TradeStatus.Posted || Convert.ToBoolean(SourceDocument["IsCancelled"]))
+            || Convert.ToInt32(SourceDocument["TradeStatusId"]) != (int)TradeStatus.Posted || Sys.ToBoolean(SourceDocument["IsCancelled"]))
         {
             throw new InvalidOperationException("Only a posted, uncancelled source document can be transformed.");
         }
@@ -159,7 +159,7 @@ where Id = :Id", Params.Add("Status", (int)TradeStatus.Completed)
     protected bool CanTransformQuantity(string UsedField)
     {
         return Status == TradeStatus.Posted && !HasChanges() &&
-            !Convert.ToBoolean(CurrentRow["IsCancelled"]) &&
+            !Sys.ToBoolean(CurrentRow["IsCancelled"]) &&
             GetTable("TradeLine").Rows.Cast<DataRow>().Any(Line => Line.RowState != DataRowState.Deleted && RemainingQuantity(Line, [UsedField]) > 0);
     }
 }

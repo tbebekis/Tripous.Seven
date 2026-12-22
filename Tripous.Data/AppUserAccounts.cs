@@ -37,20 +37,32 @@ public class AppUserAccounts
         using (SqlTransactionContext Context = fStore.BeginTransactionContext())
         {
             AppUser User;
+            string OldHash = null;
+            string OldSalt = null;
             string Columns = "Id, UserName, FullName, UserLevelId, CultureCode";
             if (VerifyPassword)
                 Columns += ", Password, Salt";
 
-            using (DbCommand Command = CreateCommand(Context, $"select {Columns} from {fTableName} where UserName = :UserName and IsActive = 1",
+            using (DbCommand Command = CreateCommand(Context, $@"
+select {Columns}
+from {fTableName}
+where UserName = :UserName
+    and (IsActive is not null and IsActive <> 0)",
                 new SqlParams().Add("UserName", UserName)))
             using (DbDataReader Reader = Command.ExecuteReader())
             {
                 if (!Reader.Read())
                     return null;
 
-                if (VerifyPassword
-                    && !Sec.VerifyPassword(Password, Reader.GetString(5), Reader.GetString(6), fPasswordIterations))
-                    return null;
+                if (VerifyPassword)
+                {
+                    OldHash = Reader.GetString(5);
+                    OldSalt = Reader.GetString(6);
+                    if (!Sec.VerifyPassword(Password, OldHash, OldSalt, fPasswordIterations))
+                    {
+                        return null;
+                    }
+                }
 
                 User = new()
                 {
@@ -64,9 +76,22 @@ public class AppUserAccounts
                 };
             }
 
-            using (DbCommand Command = CreateCommand(Context,
-                $"update {fTableName} set LastLoginAt = :LastLoginAt where Id = :Id and IsActive = 1",
-                new SqlParams().Add("LastLoginAt", User.LastLoginAt).Add("Id", User.Id)))
+            SqlParams Params = new SqlParams().Add("LastLoginAt", User.LastLoginAt).Add("Id", User.Id);
+            string UpdateSql = $@"
+update {fTableName}
+set LastLoginAt = :LastLoginAt
+where Id = :Id
+    and (IsActive is not null and IsActive <> 0)";
+            if (VerifyPassword)
+            {
+                // A password change or reset may have committed since verification.
+                UpdateSql += @"
+    and Password = :OldHash
+    and Salt = :OldSalt";
+                Params.Add("OldHash", OldHash).Add("OldSalt", OldSalt);
+            }
+
+            using (DbCommand Command = CreateCommand(Context, UpdateSql, Params))
             {
                 if (Command.ExecuteNonQuery() != 1)
                     return null;
@@ -116,7 +141,7 @@ public class AppUserAccounts
         string SqlText = $@"
             select Id, UserName, FullName, UserLevelId, CultureCode
             from {fTableName}
-            where Id = :Id and IsActive = 1";
+            where Id = :Id and (IsActive is not null and IsActive <> 0)";
         using (DataTable tblUsers = fStore.Select(SqlText, new SqlParams().Add("Id", Id)))
         {
             if (tblUsers.Rows.Count != 1)
@@ -174,14 +199,14 @@ public class AppUserAccounts
             }
 
             SqlParams Params = new SqlParams().Add("Id", User.Id).Add("UserName", User.UserName).Add("FullName", User.FullName)
-                .Add("Password", Hash).Add("Salt", Salt).Add("Level", (int)User.UserLevel)
+                .Add("Password", Hash).Add("Salt", Salt).Add("UserLevelId", (int)User.UserLevel)
                 .Add("CultureCode", User.CultureCode).Add("LastLoginAt", User.LastLoginAt)
                 .Add("PasswordChangedAt", User.LastLoginAt);
             using (DbCommand Insert = CreateCommand(Context,
                 $@"
 insert into {fTableName} (Id, UserName, FullName, Password, Salt, UserLevelId, CultureCode,
     LastLoginAt, PasswordChangedAt, IsActive)
-values (:Id, :UserName, :FullName, :Password, :Salt, :Level, :CultureCode,
+values (:Id, :UserName, :FullName, :Password, :Salt, :UserLevelId, :CultureCode,
     :LastLoginAt, :PasswordChangedAt, 1)", Params))
             {
                 Insert.ExecuteNonQuery();
@@ -214,7 +239,11 @@ values (:Id, :UserName, :FullName, :Password, :Salt, :Level, :CultureCode,
         using (SqlTransactionContext Transaction = fStore.BeginTransactionContext())
         {
             using (DbCommand Check = CreateCommand(Transaction,
-                $"select UserLevelId from {fTableName} where Id = :Id and IsActive = 1",
+                $@"
+select UserLevelId
+from {fTableName}
+where Id = :Id
+    and (IsActive is not null and IsActive <> 0)",
                 new SqlParams().Add("Id", Actor.Id)))
             {
                 UserLevel Level = (UserLevel)Convert.ToInt32(Check.ExecuteScalar());
@@ -226,10 +255,10 @@ values (:Id, :UserName, :FullName, :Password, :Salt, :Level, :CultureCode,
 
             string SqlText = $@"
                 insert into {fTableName} (Id, UserName, FullName, Password, Salt, UserLevelId, CultureCode, PasswordChangedAt, IsActive)
-                values (:Id, :UserName, :FullName, :Password, :Salt, :Level, :CultureCode, :PasswordChangedAt, 1)";
+                values (:Id, :UserName, :FullName, :Password, :Salt, :UserLevelId, :CultureCode, :PasswordChangedAt, 1)";
             SqlParams Params = new SqlParams().Add("Id", Guid.NewGuid().ToString("D"))
                 .Add("UserName", UserName).Add("FullName", FullName).Add("Password", Hash)
-                .Add("Salt", Salt).Add("Level", (int)UserLevel.User).Add("CultureCode", Actor.CultureCode ?? "en-US")
+                .Add("Salt", Salt).Add("UserLevelId", (int)UserLevel.User).Add("CultureCode", Actor.CultureCode ?? "en-US")
                 .Add("PasswordChangedAt", DateTime.UtcNow);
             using (DbCommand Insert = CreateCommand(Transaction, SqlText, Params))
             {
@@ -275,7 +304,7 @@ values (:Id, :UserName, :FullName, :Password, :Salt, :Level, :CultureCode,
 select Password, Salt
 from {fTableName}
 where Id = :Id
-    and IsActive = 1
+    and (IsActive is not null and IsActive <> 0)
 ";
             using (DbCommand Command = CreateCommand(Context, SelectSql, new SqlParams().Add("Id", UserId)))
             using (DbDataReader Reader = Command.ExecuteReader())
@@ -309,7 +338,7 @@ set Password = :Hash,
     Salt = :Salt,
     PasswordChangedAt = :PasswordChangedAt
 where Id = :Id
-    and IsActive = 1
+    and (IsActive is not null and IsActive <> 0)
     and Password = :OldHash
     and Salt = :OldSalt
 ";
@@ -348,7 +377,11 @@ where Id = :Id
         {
             UserLevel ActorLevel;
             using (DbCommand Check = CreateCommand(Context,
-                $"select UserLevelId from {fTableName} where Id = :Id and IsActive = 1",
+                $@"
+select UserLevelId
+from {fTableName}
+where Id = :Id
+    and (IsActive is not null and IsActive <> 0)",
                 new SqlParams().Add("Id", Actor.Id)))
             {
                 ActorLevel = (UserLevel)Convert.ToInt32(Check.ExecuteScalar());
@@ -393,7 +426,10 @@ where Id = :Id", Params))
     {
         if (string.IsNullOrWhiteSpace(UserName))
         {
-            using (DataTable Users = fStore.Select(fStore.ApplyRowLimit($"select UserName from {fTableName} where IsActive = 1", 2)))
+            using (DataTable Users = fStore.Select(fStore.ApplyRowLimit($@"
+select UserName
+from {fTableName}
+where (IsActive is not null and IsActive <> 0)", 2)))
             {
                 if (Users.Rows.Count != 1)
                     return null;

@@ -9,8 +9,8 @@ public sealed partial class PaymentDataModule
     {
         CheckHeader();
         int Direction = IsCancellation ? -SettlementDirection : SettlementDirection;
-        if (!Convert.ToBoolean(DocumentType["AffectsFinancial"]) || !Convert.ToBoolean(DocumentType["AffectsAccounting"])
-            || Convert.ToBoolean(DocumentType["IsCancellation"]) != IsCancellation
+        if (!Sys.ToBoolean(DocumentType["AffectsFinancial"]) || !Sys.ToBoolean(DocumentType["AffectsAccounting"])
+            || Sys.ToBoolean(DocumentType["IsCancellation"]) != IsCancellation
             || Convert.ToInt32(DocumentType["FinancialDirection"]) != Direction || Convert.ToInt32(DocumentType["AccountingDirection"]) != Direction)
         {
             throw new InvalidOperationException("The payment type has incompatible finance or accounting effects.");
@@ -32,7 +32,7 @@ public sealed partial class PaymentDataModule
         string AccountField = AccountTable + "Id";
         object AccountId = CurrentRow[AccountField];
         DataRow Account = LockRow(Transaction, AccountTable, AccountId);
-        if (Account == null || (!IsCancellation && !Convert.ToBoolean(Account["IsActive"])) ||
+        if (Account == null || (!IsCancellation && !Sys.ToBoolean(Account["IsActive"])) ||
             !Equals(Account["CurrencyId"], CurrentRow["CurrencyId"]))
         {
             throw new InvalidOperationException("Select an active receiving account in the receipt currency.");
@@ -137,7 +137,12 @@ values
         decimal Debit, decimal Credit, string Remarks)
     {
         object AccountId = Store.SelectResult(Transaction,
-            "select Id from Account where Code = :Code and IsPosting = 1 and IsActive = 1", null,
+            @"
+select Id
+from Account
+where Code = :Code
+    and (IsPosting is not null and IsPosting <> 0)
+    and (IsActive is not null and IsActive <> 0)", null,
             new SqlParams().Add("Code", AccountCode));
         if (Sys.IsNull(AccountId))
         {

@@ -51,7 +51,7 @@ set {Field} = (
     where U.Id = (
         select min(D.Id)
         from ProductUnitOfMeasure D
-        where D.ProductId = Product.Id and D.{Flag} = 1 and D.IsActive = 1 and D.Ratio > 0
+        where D.ProductId = Product.Id and (D.{Flag} is not null and D.{Flag} <> 0) and (D.IsActive is not null and D.IsActive <> 0) and D.Ratio > 0
     )
 )");
             if (fProvider is SqlProviderMsSql)

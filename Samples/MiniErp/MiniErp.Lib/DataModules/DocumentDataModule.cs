@@ -48,8 +48,8 @@ where {ItemTable.KeyField} = :Id and DocumentTypeId = :DocumentTypeId and {Statu
         DataRow Stored = Store.SelectResults(Transaction, SqlText, new SqlParams().Add(ItemTable.KeyField, RowId));
         if (Stored == null || !Equals(Stored["DocumentTypeId"], DraftDocumentTypeId) ||
             Convert.ToInt32(Stored[StatusFieldName]) != (int)TradeStatus.Draft ||
-            (Stored.Table.Columns.Contains("IsLocked") && Convert.ToBoolean(Stored["IsLocked"])) ||
-            (Stored.Table.Columns.Contains("IsCancelled") && Convert.ToBoolean(Stored["IsCancelled"])))
+            (Stored.Table.Columns.Contains("IsLocked") && Sys.ToBoolean(Stored["IsLocked"])) ||
+            (Stored.Table.Columns.Contains("IsCancelled") && Sys.ToBoolean(Stored["IsCancelled"])))
         {
             throw new InvalidOperationException("The document is no longer an unlocked draft.");
         }
@@ -148,7 +148,7 @@ where {ItemTable.KeyField} = :Id and DocumentTypeId = :DocumentTypeId and {Statu
             LockStoredDraft(Transaction, DocumentId, CurrentRow);
             DataRow DocumentType = Store.SelectResults(Transaction, "select * from DocumentType where Id = :Id",
                 new SqlParams().Add("Id", CurrentRow["DocumentTypeId"]));
-            if (DocumentType == null || !Convert.ToBoolean(DocumentType["IsActive"]))
+            if (DocumentType == null || !Sys.ToBoolean(DocumentType["IsActive"]))
             {
                 throw new InvalidOperationException("The document type is unavailable.");
             }

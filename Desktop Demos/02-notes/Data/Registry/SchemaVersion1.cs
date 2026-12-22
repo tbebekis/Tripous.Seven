@@ -14,7 +14,7 @@ public partial class SchemaVersion1 : SchemaVersionDef
         // ● SchemaVersionDef.Register() gives us the Version object.
         // ● Version.Tables registers a RDBMS-neutral CREATE TABLE statement.
         // ● Tripous replaces tokens such as @NVARCHAR, @DATE_TIME, @BOOL and @NOT_NULL with provider-specific SQL.
-        // ● @BOOL is provider-specific integer boolean SQL. Tripous boolean database fields are 0/1 values.
+        // ● @BOOL is provider-specific integer boolean SQL. Tripous writes 0/1 and reads any nonzero value as true.
         // ● New schema versions may add new tables, views and statements. They may also execute ALTER TABLE statements.
         // ● Version.StatementsBefore is for SQL that must run before table/view creation.
         // ● Version.StatementsAfter.Add() is for SQL that must run after table/view creation, such as seed data.

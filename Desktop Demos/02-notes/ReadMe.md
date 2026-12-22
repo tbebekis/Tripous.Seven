@@ -18,7 +18,7 @@ The theme selector saves `Ui.Theme` in the System scope of `SYS_CONFIG`. A new p
 
 `AppHost.Startup.cs` uses the maximized `StartupMainWindow` to show the application title and own early dialogs. It loads or creates the default connection, provisions SQLite, registers and applies the schema, scans loaded assemblies through `TypeStore`, and registers descriptors and commands before opening the visible window. **ShowAppFolder** opens the directory containing `DbConnections.json` and `notes.db3`.
 
-[SchemaVersion1.cs](Data/Registry/SchemaVersion1.cs) registers the `CREATE TABLE Note` statement in `SchemaVersion.Tables`. Tripous expands provider tokens such as `@NVARCHAR`, `@DATE_TIME`, `@BOOL` and `@NOT_NULL` into SQL for the selected engine. `IsPinned` is an integer-backed Boolean with values 0 and 1. A version can also register views and statements to run before or after object creation.
+[SchemaVersion1.cs](Data/Registry/SchemaVersion1.cs) registers the `CREATE TABLE Note` statement in `SchemaVersion.Tables`. Tripous expands provider tokens such as `@NVARCHAR`, `@DATE_TIME`, `@BOOL` and `@NOT_NULL` into SQL for the selected engine. `IsPinned` is an integer-backed Boolean. The list groups all nonzero values together so a pinned note with `-1` still appears first. A version can also register views and statements to run before or after object creation.
 
 ## Follow one note from SQL to the form
 

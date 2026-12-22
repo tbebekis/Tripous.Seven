@@ -96,7 +96,7 @@ public class SysStrResLocalizer : ILocalizer
                 $"SELECT LanguageId, ResKey, ResValue FROM {fResourceTable} ORDER BY ResKey");
             List<Language> LoadedLanguages = Languages.Rows.Cast<DataRow>()
                 .Select(Row => new Language((string)Row["Id"], (string)Row["Code"], Convert.ToString(Row["CultureName"]),
-                    Convert.ToBoolean(Row["IsDefault"]), Convert.ToBoolean(Row["IsActive"]))).ToList();
+                    Sys.ToBoolean(Row["IsDefault"]), Sys.ToBoolean(Row["IsActive"]))).ToList();
             Dictionary<string, Dictionary<string, string>> LoadedResources = new(StringComparer.OrdinalIgnoreCase);
             foreach (DataRow Row in Resources.Rows)
             {

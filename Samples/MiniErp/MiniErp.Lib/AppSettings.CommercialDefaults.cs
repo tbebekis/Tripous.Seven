@@ -4,14 +4,14 @@ public static partial class AppSettings
 {
     static readonly (string Table, string Title, string Filter, string PreferredCode)[] fCommercialLookups =
     [
-        ("Warehouse", "Warehouse", "IsActive = 1", ""),
-        ("CompanyBranch", "Branch", "IsActive = 1", ""),
+        ("Warehouse", "Warehouse", "(IsActive is not null and IsActive <> 0)", ""),
+        ("CompanyBranch", "Branch", "(IsActive is not null and IsActive <> 0)", ""),
         ("Currency", "Currency", "1 = 1", "EUR"),
-        ("CostCenter", "Cost Center", "IsActive = 1", ""),
-        ("PaymentMethod", "Payment Method", "IsActive = 1", "42"),
-        ("PaymentTerm", "Payment Term", "IsActive = 1", "NET30"),
-        ("PriceListType", "Price List Type", "IsActive = 1", "WHOLESALE"),
-        ("TaxBusinessGroup", "Tax Business Group", "IsActive = 1", "REGISTERED"),
+        ("CostCenter", "Cost Center", "(IsActive is not null and IsActive <> 0)", ""),
+        ("PaymentMethod", "Payment Method", "(IsActive is not null and IsActive <> 0)", "42"),
+        ("PaymentTerm", "Payment Term", "(IsActive is not null and IsActive <> 0)", "NET30"),
+        ("PriceListType", "Price List Type", "(IsActive is not null and IsActive <> 0)", "WHOLESALE"),
+        ("TaxBusinessGroup", "Tax Business Group", "(IsActive is not null and IsActive <> 0)", "REGISTERED"),
     ];
 
     /// <summary>
@@ -33,7 +33,11 @@ public static partial class AppSettings
         }
 
         LookupDef Jurisdictions = DataRegistry.AddLookup("CommercialDefaultTaxJurisdiction");
-        Jurisdictions.SqlText = "select Id, Name from TaxJurisdiction where IsActive = 1 order by Code";
+        Jurisdictions.SqlText = @"
+select Id, Name
+from TaxJurisdiction
+where (IsActive is not null and IsActive <> 0)
+order by Code";
         Jurisdictions.ValueField = "Id";
         Jurisdictions.DisplayField = "Name";
         foreach (string Group in new[] { "Sales", "Purchases" })
@@ -44,7 +48,11 @@ public static partial class AppSettings
 
         RegisterDefaultLookup(DefaultFinancePaymentMethod, "Finance", "Default Payment Method", "CommercialDefaultPaymentMethod");
         LookupDef Banks = DataRegistry.AddLookup("FinanceDefaultCompanyBankAccount");
-        Banks.SqlText = "select Id, Name from CompanyBankAccount where IsActive = 1 order by Code";
+        Banks.SqlText = @"
+select Id, Name
+from CompanyBankAccount
+where (IsActive is not null and IsActive <> 0)
+order by Code";
         Banks.ValueField = "Id";
         Banks.DisplayField = "Name";
         RegisterDefaultLookup(DefaultFinanceBankAccount, "Finance", "Default Company Bank Account", Banks.Name);
@@ -102,9 +110,9 @@ public static partial class AppSettings
         {
             string ConfiguredId = Config.GetValue($"{Group}.Default{Field.Table}", Context, Store);
             string PreferredCode = Field.Table == "CostCenter" ? Group.ToUpperInvariant() : Field.PreferredCode;
-            string PreferredMatch = Field.Table == "CompanyBranch" ? "IsPrimary = 1" : "Code = :PreferredCode";
+            string PreferredMatch = Field.Table == "CompanyBranch" ? "(IsPrimary is not null and IsPrimary <> 0)" : "Code = :PreferredCode";
             string Filter = Field.Table == "CompanyBranch"
-                ? Field.Filter + " and CompanyId = :CompanyId and (Id = :ConfiguredId or IsPrimary = 1)"
+                ? Field.Filter + " and CompanyId = :CompanyId and (Id = :ConfiguredId or (IsPrimary is not null and IsPrimary <> 0))"
                 : Field.Filter;
             SqlParams Args = new SqlParams().Add("ConfiguredId", ConfiguredId);
             if (Field.Table == "CompanyBranch")
@@ -128,7 +136,7 @@ order by case when Id = :ConfiguredId then 0 when {PreferredMatch} then 1 else 2
         {
             string ConfiguredId = Config.GetValue($"{Group}.Default{Direction}TaxJurisdiction", Context, Store);
             Row[Direction + "TaxJurisdictionId"] = Store.SelectResult(@"
-select Id from TaxJurisdiction where IsActive = 1
+select Id from TaxJurisdiction where (IsActive is not null and IsActive <> 0)
 order by case when Id = :ConfiguredId then 0 when Code = 'GR' then 1 else 2 end, Code",
                 DBNull.Value, new SqlParams().Add("ConfiguredId", ConfiguredId));
         }

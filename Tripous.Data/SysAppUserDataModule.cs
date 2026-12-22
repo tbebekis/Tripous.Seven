@@ -14,6 +14,10 @@ namespace Tripous.Data;
 [TypeStore]
 public class SysAppUserDataModule : DataModule
 {
+    // ● private fields
+    static readonly UserLevel fKnownLevels = Enum.GetValues<UserLevel>()
+        .Aggregate(UserLevel.None, (Mask, Level) => Mask | Level);
+
     // ● internal
     /// <summary>
     /// Identifies the profile fields that the form allows administrators to edit.
@@ -61,8 +65,12 @@ public class SysAppUserDataModule : DataModule
             AppUser Actor = UserContext?.CurrentUser;
             UserLevel OriginalLevel = (UserLevel)Convert.ToInt32(Row["UserLevelId", DataRowVersion.Original]);
             UserLevel CurrentLevel = (UserLevel)Convert.ToInt32(Row["UserLevelId"]);
-            bool WasActive = Convert.ToBoolean(Row["IsActive", DataRowVersion.Original]);
-            bool IsActive = Convert.ToBoolean(Row["IsActive"]);
+            if ((CurrentLevel & ~fKnownLevels) != 0)
+            {
+                throw new InvalidOperationException("Invalid user level.");
+            }
+            bool WasActive = Sys.ToBoolean(Row["IsActive", DataRowVersion.Original]);
+            bool IsActive = Sys.ToBoolean(Row["IsActive"]);
 
             if ((OriginalLevel & UserLevel.God) != 0)
             {

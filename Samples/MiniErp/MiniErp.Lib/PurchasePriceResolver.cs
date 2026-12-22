@@ -31,9 +31,9 @@ public sealed class PurchasePriceResolver : IPriceResolver
 
         DataRow Price = fStore.SelectResults(@"
 select Id, SupplierId, LastCost from ProductSupplier
-where IsActive = 1 and ProductId = :ProductId and LastCost is not null
-  and (SupplierId = :SupplierId or IsDefault = 1)
-order by case when SupplierId = :SupplierId then 0 else 1 end, IsDefault desc, Id",
+where (IsActive is not null and IsActive <> 0) and ProductId = :ProductId and LastCost is not null
+  and (SupplierId = :SupplierId or (IsDefault is not null and IsDefault <> 0))
+order by case when SupplierId = :SupplierId then 0 else 1 end, case when IsDefault is not null and IsDefault <> 0 then 1 else 0 end desc, Id",
             new SqlParams().Add("ProductId", Args.ProductId).Add("SupplierId", Args.PersonId));
         if (Price == null)
         {

@@ -26,8 +26,8 @@ static internal class ApiEndpoints
         using (DataTable tblCultures = SqlStores.CreateDefaultSqlStore().Select($@"
 select CultureName
 from {DbConfig.SysLangTableName}
-where IsActive = 1
-order by IsDefault desc, Code"))
+where (IsActive is not null and IsActive <> 0)
+order by case when IsDefault is not null and IsDefault <> 0 then 1 else 0 end desc, Code"))
         {
             string[] Cultures = tblCultures.Rows.Cast<DataRow>()
                 .Select(Row => Row.Field<string>("CultureName"))

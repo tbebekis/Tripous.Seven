@@ -54,7 +54,7 @@ public abstract partial class DocumentDataModule
         decimal CurrentQuantity = Balance == null ? 0 : Convert.ToDecimal(Balance["PrimaryQuantity"]);
         decimal CurrentCost = Balance == null ? 0 : Convert.ToDecimal(Balance["TotalCostAmount"]);
         decimal Quantity = RoundStockAmount(CurrentQuantity + Direction * PrimaryQuantity);
-        if (Quantity < 0 && !Convert.ToBoolean(Warehouse["AllowNegativeStock"]))
+        if (Quantity < 0 && !Sys.ToBoolean(Warehouse["AllowNegativeStock"]))
         {
             throw new InvalidOperationException("Stock quantity cannot become negative.");
         }

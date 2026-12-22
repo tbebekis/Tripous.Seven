@@ -29,7 +29,7 @@ CREATE TABLE TodoStatus (
         // ● This sample keeps the table minimal but compatible with SysConfigModule.
         // ● TodoTask is the master table of this sample.
         // ● TodoStatusId is a foreign key and is described in RegistryVersion1 as a lookup field.
-        // ● @BOOL is provider-specific integer boolean SQL. Tripous boolean database fields are 0/1 values.
+        // ● @BOOL is provider-specific integer boolean SQL. Tripous writes 0/1 and reads any nonzero value as true.
         SqlText = @"
 CREATE TABLE TodoTask (
    Id @NVARCHAR(40) @NOT_NULL primary key,

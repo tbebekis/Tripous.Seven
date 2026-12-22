@@ -13,7 +13,7 @@ public class NotesDataModule : DataModule
     {
         base.SetDefaultValues();
         DataRow Row = CurrentRow;
-        // ● Tripous database booleans are integer-backed 0/1 values.
+        // ● Tripous database booleans are integers. Write 0/1 and read any nonzero value as true.
         if (Sys.IsNull(Row["IsPinned"]))
             Row["IsPinned"] = 0;
     }

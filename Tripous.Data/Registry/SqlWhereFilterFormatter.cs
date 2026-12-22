@@ -33,6 +33,7 @@ static public class SqlWhereFilterFormatter
     // ● static public
     /// <summary>
     /// Formats conditions without a WHERE keyword and adds values to Params.
+    /// Boolean equality selects a fixed predicate without binding the input as a numeric parameter.
     /// ExistingSql is scanned so generated names do not collide with its parameters.
     /// Field names are SQL expressions supplied by the application, not client input.
     /// </summary>
@@ -62,6 +63,11 @@ static public class SqlWhereFilterFormatter
             string Condition;
             switch (Filter.ConditionOp)
             {
+                case ConditionOp.Equal when Filter.FilterDataType == DataFieldType.Boolean:
+                    Condition = Sys.ToBoolean(Filter.Value)
+                        ? $"{Field} is not null and {Field} <> 0"
+                        : $"{Field} is null or {Field} = 0";
+                    break;
                 case ConditionOp.Equal: Condition = $"{Field} = {AddParam(Filter.Value)}"; break;
                 case ConditionOp.NotEqual: Condition = $"{Field} <> {AddParam(Filter.Value)}"; break;
                 case ConditionOp.Greater: Condition = $"{Field} > {AddParam(Filter.Value)}"; break;

@@ -37,7 +37,7 @@ static public partial class Registry
                 join Person P on P.Id = T.PersonId
                 join Currency C on C.Id = T.CurrencyId
                 where D.ModuleName = '{Module}' and T.TradeStatusId = {(int)TradeStatus.Posted}
-                    and T.IsCancelled = 0
+                    and (T.IsCancelled is null or T.IsCancelled = 0)
                 {GroupBy}";
         SelectViewDef View = DataRegistry.AddSelectView(Name, SqlText, TitleKey: Title,
             ClassName: ByMonth ? typeof(InvoiceByMonthView).FullName : null);

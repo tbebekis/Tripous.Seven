@@ -31,6 +31,27 @@ static public class Sys
     /// </summary>
     static public bool IsNull(object Value) => Value == null || Value == DBNull.Value;
     /// <summary>
+    /// Reads an integer-backed Boolean. Null and zero are false, every nonzero integer is true.
+    /// Accepts Boolean literals and integer text from controls and filters.
+    /// </summary>
+    static public bool ToBoolean(object Value)
+    {
+        if (IsNull(Value))
+        {
+            return false;
+        }
+        if (Value is string Text)
+        {
+            if (bool.TryParse(Text, out bool Flag))
+            {
+                return Flag;
+            }
+            return decimal.Parse(Text, System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.InvariantCulture) != 0;
+        }
+        return Convert.ToBoolean(Value, System.Globalization.CultureInfo.InvariantCulture);
+    }
+    /// <summary>
     /// Compares two strings using the invariant culture, ignoring case.
     /// </summary>
     static public bool IsSameText(string A, string B) => A.IsSameText(B);

@@ -14,11 +14,27 @@ The only Tripous project this library references is [Tripous](../Tripous/ReadMe.
 
 Use [MiniCrm.Lib](../Samples/MiniCrm/MiniCrm.Lib/ReadMe.md) as a small example and [Tripous.Tests](../Tripous.Tests/ReadMe.md) for framework regression checks.
 
+## Integer Boolean fields
+
+Tripous writes 0 and 1 for new Boolean values. Existing integer values keep their meaning. `Sys.ToBoolean` reads null, `DBNull.Value` and zero as false. Every nonzero integer, including `-1` and `2`, is true. This convention does not restrict the database to two values or rewrite existing rows.
+
+Use `DataFieldType.Boolean` for a logical filter. `SelectDef.AddFilter(FieldDef)` also recognizes an integer marked with `FieldFlags.Boolean`. Both `DataModule` and `SelectView` use the following predicates for an active Boolean filter.
+
+| Selection | SQL predicate |
+| --- | --- |
+| All | No predicate |
+| True | `(IsActive is not null and IsActive <> 0)` |
+| False | `(IsActive is null or IsActive = 0)` |
+
+The formatter selects a fixed predicate without binding a numeric comparison value. An ordinary integer filter still uses a parameter and exact equality. Apply the same rules in handwritten SQL. To put all default rows first, use `order by case when IsDefault is not null and IsDefault <> 0 then 1 else 0 end desc, Name`.
+
 ## User profiles and sessions
 
 `AppUserAccounts.Authenticate` records `LastLoginAt`. An explicit culture applies to the session. Choosing **Use profile language** reads the stored preference at sign-in. Editing the profile affects future sign-ins. The web samples and templates carry the resolved culture in the authentication cookie or protected session tokens across requests and token refresh. Older credentials without a culture use the stored preference until sign-in.
 
 `SysAppUserDataModule` validates the JSON tree and copies only editable profile fields onto the current database row. Its updates exclude `UserName`, `LastLoginAt` and `PasswordChangedAt`. Local changes to those fields are rejected. Concurrent profile edits still use the last saved values.
+
+`UserLevelId` is a flags mask. Profile commits reject bits outside the declared `UserLevel` values and accept combinations of known bits subject to the existing God account restrictions.
 
 Account creation, password changes and resets write `PasswordChangedAt` in UTC in the same statement as the password hash and salt. Existing null timestamps remain unknown until the next successful password assignment.
 

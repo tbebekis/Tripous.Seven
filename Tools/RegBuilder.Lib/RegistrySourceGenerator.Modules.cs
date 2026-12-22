@@ -110,7 +110,7 @@ static public partial class RegistrySourceGenerator
         AppendTable(Source, Table, Tables, "Table", ref Index);
         foreach ((string Name, SchemaColumn Column) in ListFields)
         {
-            if (FieldType(Column).Type == DataFieldType.Boolean)
+            if (ListFieldType(Column) == DataFieldType.Boolean)
             {
                 Source.AppendLine($"            Module.SelectList[0].ColumnTypes[{Literal(Name)}] = DataColumnType.Boolean;");
             }
@@ -138,7 +138,7 @@ static public partial class RegistrySourceGenerator
                 throw new FormatException($"Unknown FilterFields name '{Filter}' on module '{Module.Name}'.");
             }
 
-            Source.AppendLine($"            Module.SelectList[0].AddFilter({Literal(Filter)}, FilterDataType: DataFieldType.{FieldType(Column).Type});");
+            Source.AppendLine($"            Module.SelectList[0].AddFilter({Literal(Filter)}, FilterDataType: DataFieldType.{ListFieldType(Column)});");
         }
 
         Source.AppendLine("        }");
@@ -191,17 +191,24 @@ static public partial class RegistrySourceGenerator
     }
 
     /// <summary>
-    /// Writes field type and flags together with the lookup, locator and snapshot metadata.
+    /// Resolves integer columns marked Boolean for list display and filtering.
     /// </summary>
-    static void AppendField(StringBuilder Source, string Variable, SchemaColumn Column)
+    static DataFieldType ListFieldType(SchemaColumn Column)
     {
-        var (Type, Length, Decimals) = FieldType(Column);
-        if (Column.IsPrimaryKey)
+        DataFieldType Type = FieldType(Column).Type;
+        if (Type is DataFieldType.Integer or DataFieldType.Int64
+            && (GetFieldFlags(Column, Type) & FieldFlags.Boolean) != 0)
         {
-            Source.AppendLine($"            {Variable}.AddId({Literal(Column.Name)}, DataFieldType.{Type}, MaxLength: {Length}).SetNullable(false);");
-            return;
+            return DataFieldType.Boolean;
         }
+        return Type;
+    }
 
+    /// <summary>
+    /// Combines the column metadata and flags implied by the SQL declaration.
+    /// </summary>
+    static FieldFlags GetFieldFlags(SchemaColumn Column, DataFieldType Type)
+    {
         FieldFlags Flags = Column.IsNullable ? FieldFlags.None : FieldFlags.Required;
         if (Type == DataFieldType.Boolean)
         {
@@ -230,6 +237,22 @@ static public partial class RegistrySourceGenerator
             }
         }
 
+        return Flags;
+    }
+
+    /// <summary>
+    /// Writes field type and flags together with the lookup, locator and snapshot metadata.
+    /// </summary>
+    static void AppendField(StringBuilder Source, string Variable, SchemaColumn Column)
+    {
+        var (Type, Length, Decimals) = FieldType(Column);
+        if (Column.IsPrimaryKey)
+        {
+            Source.AppendLine($"            {Variable}.AddId({Literal(Column.Name)}, DataFieldType.{Type}, MaxLength: {Length}).SetNullable(false);");
+            return;
+        }
+
+        FieldFlags Flags = GetFieldFlags(Column, Type);
         string Lookup = MetadataValue(Column, "Enum") != null ? EnumName(Column) : ReferenceName(Column, "Lookup");
         string Locator = ReferenceName(Column, "Locator");
         string FlagSource = "FieldFlags." + Flags.ToString().Replace(", ", " | FieldFlags.", StringComparison.Ordinal);
@@ -241,7 +264,11 @@ static public partial class RegistrySourceGenerator
             string Default = Column.DefaultValue;
             if (Type == DataFieldType.Boolean)
             {
-                Default = Default switch { "0" => "false", "1" => "true", _ => Default };
+                Default = Sys.ToBoolean(Default) ? "true" : "false";
+            }
+            else if ((Flags & FieldFlags.Boolean) != 0 && Type is DataFieldType.Integer or DataFieldType.Int64)
+            {
+                Default = Sys.ToBoolean(Default) ? "1" : "0";
             }
             Source.Append($".SetDefaultValue({Literal(Default)})");
         }

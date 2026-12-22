@@ -36,7 +36,7 @@ select P.Id, P.PriceListTypeId, P.DiscountCategoryId, P.CustomerId,
 from PriceList P
 join PriceListType T on T.Id = P.PriceListTypeId
 join Product Product on Product.Id = P.ProductId
-where P.IsActive = 1 and T.IsActive = 1
+where (P.IsActive is not null and P.IsActive <> 0) and (T.IsActive is not null and T.IsActive <> 0)
   and P.PriceListTypeId = :TypeId and P.ProductId = :ProductId and T.CurrencyId = :CurrencyId
   and P.UnitOfMeasureId = coalesce(:UnitId, Product.PrimaryUnitOfMeasureId)
   and P.MinQuantity <= :Quantity
@@ -64,7 +64,7 @@ order by case when P.CustomerId = :CustomerId then 0 else 1 end,
             CurrencyId = Price.Field<string>("CurrencyId"),
             MinQuantity = Convert.ToDecimal(Price["MinQuantity"]),
             UnitPrice = Convert.ToDecimal(Price["UnitPrice"]),
-            IsTaxIncluded = Convert.ToBoolean(Price["IsTaxIncluded"]),
+            IsTaxIncluded = Sys.ToBoolean(Price["IsTaxIncluded"]),
         };
     }
 }

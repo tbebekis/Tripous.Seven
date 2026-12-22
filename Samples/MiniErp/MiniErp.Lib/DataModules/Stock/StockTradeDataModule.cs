@@ -63,7 +63,7 @@ public sealed partial class StockTradeDataModule : DocumentDataModule
         CurrentRow["WarehouseId"] = Store.SelectResult(@"
 select Id
 from Warehouse
-where CompanyId = :CompanyId and IsActive = 1
+where CompanyId = :CompanyId and (IsActive is not null and IsActive <> 0)
 order by case when WarehouseTypeId = :MainType then 0 else 1 end, Code, Id",
             DBNull.Value, new SqlParams().Add("CompanyId", CompanyId).Add("MainType", (int)WarehouseType.Main));
     }
@@ -141,7 +141,7 @@ order by case when WarehouseTypeId = :MainType then 0 else 1 end, Code, Id",
 select P.Code, P.Name, P.PrimaryUnitOfMeasureId, U.Id as UnitId, U.Name as UnitName, PU.Ratio
 from Product P
 join UnitOfMeasure U on U.Id = coalesce(:Unit, P.PrimaryUnitOfMeasureId)
-left join ProductUnitOfMeasure PU on PU.ProductId = P.Id and PU.UnitId = U.Id and PU.IsActive = 1
+left join ProductUnitOfMeasure PU on PU.ProductId = P.Id and PU.UnitId = U.Id and (PU.IsActive is not null and PU.IsActive <> 0)
 where P.Id = :Product",
             new SqlParams().Add("Product", Line["ProductId"]).Add("Unit", UnitId));
         if (Unit == null || (!Equals(Unit["UnitId"], Unit["PrimaryUnitOfMeasureId"]) && Unit.IsNull("Ratio")))

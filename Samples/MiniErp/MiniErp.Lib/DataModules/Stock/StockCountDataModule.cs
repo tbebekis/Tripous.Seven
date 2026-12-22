@@ -36,7 +36,7 @@ public sealed class StockCountDataModule : DocumentDataModule
         CurrentRow["TradeTypeId"] = (int)TradeType.Warehouse;
         CurrentRow["CountDate"] = DateTime.Today;
         CurrentRow["WarehouseId"] = Store.SelectResult(@"
-select Id from Warehouse where CompanyId = :CompanyId and WarehouseTypeId = :Kind and IsActive = 1 order by Code",
+select Id from Warehouse where CompanyId = :CompanyId and WarehouseTypeId = :Kind and (IsActive is not null and IsActive <> 0) order by Code",
             DBNull.Value, new SqlParams().Add("CompanyId", SystemSchema.DefaultCompanyId).Add("Kind", (int)WarehouseType.Main));
     }
 

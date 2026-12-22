@@ -185,7 +185,7 @@ select
 from
     TaxJurisdiction
 where
-    IsActive = 1
+    (IsActive is not null and IsActive <> 0)
 ";
 
         return fTransaction == null ? fStore.Select(SqlText) : fStore.Select(fTransaction, SqlText);
@@ -213,8 +213,8 @@ from
     inner join TaxRate Rate on Rate.Id = R.TaxRateId
     left join TaxClause TaxClause on TaxClause.Id = R.TaxClauseId
 where
-    R.IsActive = 1
-    and Rate.IsActive = 1
+    (R.IsActive is not null and R.IsActive <> 0)
+    and (Rate.IsActive is not null and Rate.IsActive <> 0)
     and R.TaxBusinessGroupId = :TaxBusinessGroupId
     and R.TaxProductGroupId = :TaxProductGroupId
     and (R.TradeTypeId = 0 or R.TradeTypeId = :TradeTypeId)
@@ -242,8 +242,8 @@ order by
             ? RoundAmount(TaxableAmount + PreviousTaxAmount)
             : TaxableAmount;
         decimal TaxRatePercent = Convert.ToDecimal(RuleRow["TaxRatePercent"]);
-        bool IsExempt = Convert.ToBoolean(RuleRow["IsExempt"]);
-        bool IsReverseCharge = Convert.ToBoolean(RuleRow["IsReverseCharge"]);
+        bool IsExempt = Sys.ToBoolean(RuleRow["IsExempt"]);
+        bool IsReverseCharge = Sys.ToBoolean(RuleRow["IsReverseCharge"]);
         decimal TaxAmount = IsExempt || IsReverseCharge
             ? 0
             : RoundAmount(ComponentTaxableAmount * TaxRatePercent / 100);

@@ -22,7 +22,7 @@ The maximized `StartupMainWindow` shows the application title and owns early dia
 
 - [RegistryVersion1.cs](Data/Registry/RegistryVersion1.cs) declares a `LookupDef` whose source is `TodoStatus`, value field is `Id` and display field is `Name`. `TodoTask.TodoStatusId` references that lookup so the form can offer the small status list in a dropdown.
 - `LookupDef` describes the source. The runtime `LookupSource` loads the choices. Lookup definitions may also use SQL or enum values in other modules.
-- The task list SELECT joins status to display its name. The `SelectDef` supplies filters for Title and Status text, a Due Date range, and the Is Done Boolean.
+- The task list SELECT joins status to display its name. The `SelectDef` supplies filters for Title and Status text, a Due Date range, and the Is Done Boolean. All omits the filter, True includes every nonzero value and False includes zero or null.
 - The `ModuleDef` connects the SELECT and the editable `TableDef` to `ToDoDataModule`. The `FormDef` connects each module to the desktop form. `ItemPage` builds the editors from field metadata, and the module operates on the `MemTable` rows underneath.
 - [ToDoDataModule.cs](Data/DataModules/ToDoDataModule.cs) contains the task data rules. Inspect its default timestamp, status and priority logic alongside the registry's field flags.
 - **Application Settings** uses `ConfigDialog` and `SYS_CONFIG`. The registry declares the default priority, completed-task visibility and auto-open settings. The host reads the auto-open option at startup. Config resolves available values from user, company and system scopes before using the descriptor default.

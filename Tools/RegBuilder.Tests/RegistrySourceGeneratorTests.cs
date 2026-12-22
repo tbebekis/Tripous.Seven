@@ -9,6 +9,34 @@ namespace RegBuilder.Tests;
 public sealed class RegistrySourceGeneratorTests
 {
     /// <summary>
+    /// Boolean annotations affect list filters while ordinary integers retain exact equality.
+    /// </summary>
+    [Fact]
+    public void GeneratesLogicalDefaultsAndFilters()
+    {
+        const string Sql = """
+            /*
+            Module: Permission
+            FilterFields: Enabled, Visible, Quantity
+            */
+            CREATE TABLE Permission (
+                Id int PRIMARY KEY,
+                Enabled @BOOL DEFAULT -1,
+                Visible int DEFAULT 2, -- [Boolean]
+                Quantity int DEFAULT 2
+            );
+            """;
+        string Source = RegistrySourceGenerator.GenerateModules(Sql, "RegBuilder.Sample", 1);
+        Assert.Contains("AddFilter(@\"Enabled\", FilterDataType: DataFieldType.Boolean)", Source);
+        Assert.Contains("AddFilter(@\"Visible\", FilterDataType: DataFieldType.Boolean)", Source);
+        Assert.Contains("AddFilter(@\"Quantity\", FilterDataType: DataFieldType.Integer)", Source);
+        Assert.Contains("ColumnTypes[@\"Visible\"] = DataColumnType.Boolean", Source);
+        Assert.Contains("SetDefaultValue(@\"true\")", Source);
+        Assert.Contains("SetDefaultValue(@\"1\")", Source);
+        Assert.Contains("SetDefaultValue(@\"2\")", Source);
+    }
+
+    /// <summary>
     /// Registers the same three code providers that the sample schema seeds.
     /// </summary>
     [Fact]

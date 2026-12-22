@@ -13,7 +13,7 @@ select count(*)
 from Person P
 join PersonRole R on R.PersonId = P.Id
 join PersonRoleType T on T.Id = R.RoleTypeId
-where P.Id = :Id and P.IsActive = 1 and T.Code = :Role";
+where P.Id = :Id and (P.IsActive is not null and P.IsActive <> 0) and T.Code = :Role";
         SqlParams Params = new SqlParams().Add("Id", CurrentRow["PersonId"]).Add("Role", PartnerRole);
         if (Convert.ToInt32(Store.SelectResult(SqlText, 0, Params)) == 0)
         {
@@ -71,7 +71,7 @@ where P.Id = :Id and P.IsActive = 1 and T.Code = :Role";
 select Name, AddressLine1, AddressLine2, City, Region, PostalCode, CountryId, AddressTypeId, IsDefault
 from PersonAddress
 where PersonId = :PersonId
-order by IsDefault desc, Name, Id";
+order by case when IsDefault is not null and IsDefault <> 0 then 1 else 0 end desc, Name, Id";
         SqlParams Params = new SqlParams().Add("PersonId", Order["PersonId"]);
         using (DataTable tblAddresses = Store.Select(SqlText, Params))
         {
