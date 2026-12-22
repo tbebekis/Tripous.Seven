@@ -133,6 +133,44 @@ public class SqlStoreLoggingTests
 
     // ● public
     /// <summary>
+    /// Cleanup errors reach other listeners without returning to the failing writer.
+    /// </summary>
+    [Fact]
+    public void TransactionCleanupDoesNotReenterLoggingListener()
+    {
+        Action<Exception> Previous = Sys.LogExceptionProc;
+        try
+        {
+            Sys.LogExceptionProc = Logging.Logger.Error;
+            using (LogRecursionTests.Listener Writer = new(Text =>
+            {
+                if (Text == "write")
+                {
+                    RollbackFailureConnection Connection = new();
+                    Connection.DisposeError = new InvalidOperationException("connection failed");
+                    using (SqlTransactionContext Context = new(Connection))
+                    {
+                        Context.BeginTransaction();
+                        Connection.CreatedTransaction.DisposeError = new InvalidOperationException("transaction failed");
+                    }
+                }
+            }))
+            using (LogRecursionTests.Listener Other = new())
+            {
+                Logging.Logger.Info("write");
+                Logging.Logger.Flush();
+                Logging.Logger.Flush();
+                Assert.Equal(new[] { "write" }, Writer.Messages);
+                Assert.Equal(new[] { "write", "rollback failed", "transaction failed", "connection failed" }, Other.Messages);
+            }
+        }
+        finally
+        {
+            Sys.LogExceptionProc = Previous;
+        }
+    }
+
+    /// <summary>
     /// A rollback failure during context disposal is logged and both resources are disposed.
     /// </summary>
     [Fact]

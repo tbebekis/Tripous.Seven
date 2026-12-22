@@ -38,7 +38,10 @@ public class SyncedLogListener : LogListener
     /// <summary>
     /// Posts an entry for processing on the captured context.
     /// </summary>
-    public override void ProcessLog(LogEntry Entry) => fSyncContext.Post(State => OnEntryEvent((LogEntry)State), Entry);
+    public override void ProcessLog(LogEntry Entry)
+    {
+        fSyncContext.Post(Logger.CaptureDelivery(State => OnEntryEvent((LogEntry)State)), Entry);
+    }
     /// <summary>
     /// Processes an entry on the captured context before raising the entry event.
     /// </summary>

@@ -13,7 +13,41 @@ namespace Tripous.Logging;
 /// </summary>
 static public class Logger
 {
+    /// <summary>
+    /// One immutable branch of deliveries that produced a nested entry.
+    /// </summary>
+    sealed class DeliveryPath
+    {
+        readonly LogListener fListener;
+        readonly DeliveryPath fParent;
+
+        /// <summary>
+        /// Extends the path for one recipient without changing its siblings.
+        /// </summary>
+        public DeliveryPath(LogListener Listener, DeliveryPath Parent)
+        {
+            fListener = Listener;
+            fParent = Parent;
+        }
+
+        /// <summary>
+        /// Checks whether this listener instance already handled an ancestor.
+        /// </summary>
+        public bool Contains(LogListener Listener)
+        {
+            for (DeliveryPath Node = this; Node != null; Node = Node.fParent)
+            {
+                if (ReferenceEquals(Node.fListener, Listener))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
     // ● private fields
+    static readonly AsyncLocal<DeliveryPath> fDeliveryPath = new();
     static readonly object fLock = new();
     static readonly List<LogListener> fListeners = new();
     static readonly Queue<Action> fQueue = new();
@@ -28,6 +62,30 @@ static public class Logger
     static string fLogFolderPath;
 
     // ● private
+    /// <summary>
+    /// Delivers from the queued path, regardless of which caller started the worker.
+    /// </summary>
+    static void Deliver(LogEntry Entry, LogListener[] Listeners, DeliveryPath Path)
+    {
+        DeliveryPath Previous = fDeliveryPath.Value;
+        foreach (LogListener Listener in Listeners)
+        {
+            fDeliveryPath.Value = new DeliveryPath(Listener, Path);
+            try
+            {
+                Listener.ProcessLog(Entry);
+            }
+            catch (Exception Error)
+            {
+                System.Diagnostics.Debug.WriteLine(Error);
+            }
+            finally
+            {
+                fDeliveryPath.Value = Previous;
+            }
+        }
+    }
+
     static void Enqueue(Action Action)
     {
         fQueue.Enqueue(Action);
@@ -65,14 +123,37 @@ static public class Logger
 
     // ● internal
     /// <summary>
+    /// Carries the current path across contexts that do not flow ExecutionContext on Post.
+    /// </summary>
+    static internal SendOrPostCallback CaptureDelivery(SendOrPostCallback Callback)
+    {
+        DeliveryPath Path = fDeliveryPath.Value;
+        return State =>
+        {
+            DeliveryPath Previous = fDeliveryPath.Value;
+            fDeliveryPath.Value = Path;
+            try
+            {
+                Callback(State);
+            }
+            finally
+            {
+                fDeliveryPath.Value = Previous;
+            }
+        };
+    }
+
+    /// <summary>
     /// Adds a listener once.
     /// </summary>
     static internal void Add(LogListener Listener)
     {
         lock (fLock)
         {
-            if (!fListeners.Contains(Listener))
+            if (!fListeners.Any(Item => ReferenceEquals(Item, Listener)))
+            {
                 fListeners.Add(Listener);
+            }
         }
     }
     /// <summary>
@@ -81,7 +162,9 @@ static public class Logger
     static internal void Remove(LogListener Listener)
     {
         lock (fLock)
-            fListeners.Remove(Listener);
+        {
+            fListeners.RemoveAll(Item => ReferenceEquals(Item, Listener));
+        }
     }
 
     // ● static public
@@ -115,15 +198,14 @@ static public class Logger
         {
             if (fActive != 0 || fMinLevel == LogLevel.None || Entry.Level < fMinLevel || fListeners.Count == 0)
                 return;
-            LogListener[] Listeners = fListeners.ToArray();
-            Enqueue(() =>
+            DeliveryPath Path = fDeliveryPath.Value;
+            LogListener[] Listeners = Path == null
+                ? fListeners.ToArray()
+                : fListeners.Where(Listener => !Path.Contains(Listener)).ToArray();
+            if (Listeners.Length > 0)
             {
-                foreach (LogListener Listener in Listeners)
-                {
-                    try { Listener.ProcessLog(Entry); }
-                    catch (Exception Error) { System.Diagnostics.Debug.WriteLine(Error); }
-                }
-            });
+                Enqueue(() => Deliver(Entry, Listeners, Path));
+            }
         }
     }
     /// <summary>

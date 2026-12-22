@@ -46,6 +46,55 @@ public class SyncedLogListenerTests
 
     // ● public
     /// <summary>
+    /// A context that stores only the callback and state must retain the whole originating path.
+    /// </summary>
+    [Fact]
+    public void PostedEventPreservesAncestorsAndRestoresCaller()
+    {
+        SynchronizationContext Previous = SynchronizationContext.Current;
+        TestContext Context = new();
+        TestListener Synced = null;
+        using (LogRecursionTests.Listener Origin = new(Text =>
+        {
+            if (Text == "root")
+            {
+                Logging.Logger.Info("nested");
+            }
+        }))
+        using (LogRecursionTests.Listener Other = new())
+        {
+            try
+            {
+                SynchronizationContext.SetSynchronizationContext(Context);
+                Synced = new TestListener();
+                Synced.EntryEvent += (Sender, Args) =>
+                {
+                    if (Args.Entry.Text == "nested")
+                    {
+                        Logging.Logger.Info("callback");
+                        throw new InvalidOperationException("event failed");
+                    }
+                };
+                Logging.Logger.Info("root");
+                Logging.Logger.Flush();
+                Logging.Logger.Flush();
+                Assert.Throws<InvalidOperationException>(Context.Drain);
+                Logging.Logger.Info("independent");
+                Logging.Logger.Flush();
+                Context.Drain();
+                Assert.Equal(new[] { "root", "independent" }, Origin.Messages);
+                Assert.Equal(new[] { "root", "nested", "callback", "independent" }, Other.Messages);
+                Assert.Equal(new[] { "method:root", "method:nested", "method:independent" }, Synced.Order);
+            }
+            finally
+            {
+                Synced?.Unregister();
+                SynchronizationContext.SetSynchronizationContext(Previous);
+            }
+        }
+    }
+
+    /// <summary>
     /// Flush waits for posting but not for callbacks running on the captured context.
     /// </summary>
     [Fact]
