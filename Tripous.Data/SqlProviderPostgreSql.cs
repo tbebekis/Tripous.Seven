@@ -23,6 +23,13 @@ public class SqlProviderPostgreSql : SqlProvider
     {
     }
 
+    // ● database errors
+    /// <inheritdoc/>
+    public override bool IsUniqueConstraintViolation(Exception Error)
+    {
+        return Error is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
+    }
+
     // ● metadata
     /// <summary>
     /// Maps PostgreSQL column types to field types supported by the item tree.

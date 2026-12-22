@@ -18,6 +18,13 @@ public class SqlProviderOracle : SqlProvider
     {
     }
 
+    // ● database errors
+    /// <inheritdoc/>
+    public override bool IsUniqueConstraintViolation(Exception Error)
+    {
+        return Error is OracleException { Number: 1 };
+    }
+
     // ● metadata
     /// <summary>
     /// Maps Oracle column metadata to the portable item field types.

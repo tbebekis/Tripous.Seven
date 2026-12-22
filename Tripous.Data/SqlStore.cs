@@ -40,6 +40,35 @@ public partial class SqlStore
 
     // ● internal
     /// <summary>
+    /// Returns a duplicate key error for the caller to resolve after rollback.
+    /// Logs other errors normally. The caller must report any unresolved duplicate.
+    /// </summary>
+    internal DbException InsertOrGetDuplicate(DbTransaction Transaction, string SqlText, SqlParams Params)
+    {
+        try
+        {
+            using (DbCommand Command = fProvider.CreateCommand(Transaction, SqlText, Params, fConnectionInfo.CommandTimeoutSeconds))
+            {
+                LogSql(Command);
+                try
+                {
+                    Command.ExecuteNonQuery();
+                    return null;
+                }
+                catch (DbException Error) when (fProvider.IsUniqueConstraintViolation(Error))
+                {
+                    return Error;
+                }
+            }
+        }
+        catch (Exception Error)
+        {
+            Log(Error, SqlText, Params);
+            throw;
+        }
+    }
+
+    /// <summary>
     /// Gets the shared metadata schema associated with the store's connection.
     /// </summary>
     internal DbSchema Schema => fConnectionInfo.Schema;

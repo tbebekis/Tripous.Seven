@@ -66,6 +66,13 @@ public class SqlProviderSqlite : SqlProvider
     {
     }
 
+    // ● database errors
+    /// <inheritdoc/>
+    public override bool IsUniqueConstraintViolation(Exception Error)
+    {
+        return Error is SqliteException { SqliteExtendedErrorCode: 2067 or 1555 };
+    }
+
     // ● public
     /// <summary>
     /// Tests a SQLite connection without enabling creation of a missing database file.

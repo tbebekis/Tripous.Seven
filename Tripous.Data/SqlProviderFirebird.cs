@@ -61,6 +61,14 @@ public class SqlProviderFirebird : SqlProvider
     {
     }
 
+    // ● database errors
+    /// <inheritdoc/>
+    public override bool IsUniqueConstraintViolation(Exception Error)
+    {
+        return Error is FbException FbErrorInfo
+            && FbErrorInfo.Errors.Cast<FbError>().Any(Item => Item.Number is 335544665 or 335544349);
+    }
+
     // ● metadata
     /// <summary>
     /// Maps Firebird column types to field types supported by the item tree.

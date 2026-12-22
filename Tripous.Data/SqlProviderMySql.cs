@@ -38,6 +38,13 @@ public class SqlProviderMySql : SqlProvider
     {
     }
 
+    // ● database errors
+    /// <inheritdoc/>
+    public override bool IsUniqueConstraintViolation(Exception Error)
+    {
+        return Error is MySqlException { Number: 1062 };
+    }
+
     // ● metadata
     /// <summary>
     /// Maps MySQL column types to field types supported by the item tree.

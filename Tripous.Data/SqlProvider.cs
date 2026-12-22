@@ -50,6 +50,16 @@ public abstract class SqlProvider
     protected virtual DbTransaction BeginDbTransaction(DbConnection Connection, IsolationLevel Level)
         => Level == IsolationLevel.Unspecified ? Connection.BeginTransaction() : Connection.BeginTransaction(Level);
 
+    // ● database errors
+    /// <summary>
+    /// Returns true for a provider error identifying a duplicate primary key or unique value.
+    /// The caller must still check which logical record caused the conflict.
+    /// </summary>
+    public virtual bool IsUniqueConstraintViolation(Exception Error)
+    {
+        return false;
+    }
+
     // ● public
     /// <summary>
     /// The common prefix used for named parameters in SQL text.

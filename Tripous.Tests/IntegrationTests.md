@@ -4,6 +4,16 @@ The full integration suite requires access to SQL Server, Oracle, PostgreSQL, My
 
 The regular suite runs without external database credentials. [DatabaseIntegrationTests](DatabaseIntegrationTests.cs) runs a scalar query through `SqlStore` for each configured provider. [SystemSchemaIntegrationTests](SystemSchemaIntegrationTests.cs) uses separate connections for tests that create tables and write data.
 
+## Concurrent resource insertion
+
+`ResourceConcurrencyTests` defaults to a temporary SQLite file. Set `TRIPOUS_RESOURCE_PROVIDER` to a `DbServerType` name and `TRIPOUS_RESOURCE_CONNECTION` to a disposable database or test schema. Use `Pooling=False` on Firebird. The test creates two uniquely named tables and a temporary unique index on the resource table. Dropping the tables removes the index.
+
+On server databases the SQL trace callback runs a competing insert on a second connection after the first lookup has missed. SQLite uses parallel lookups because its immediate transactions serialize writers. The tests also check unrelated unique and foreign key failures and error logging.
+
+```bash
+dotnet test Tripous.Tests --filter FullyQualifiedName~ResourceConcurrencyTests
+```
+
 ## Integer Boolean checks
 
 `IntegerBooleanTests.CheckProvider` defaults to a temporary SQLite file. Set `TRIPOUS_BOOLEAN_PROVIDER` to a `DbServerType` name and `TRIPOUS_BOOLEAN_CONNECTION` to a connection string for a disposable database or test schema. The test creates three uniquely named tables, exercises filters, localization, account access and user level validation, and drops its tables afterwards. Use `Pooling=False` on Firebird to release metadata locks before cleanup.

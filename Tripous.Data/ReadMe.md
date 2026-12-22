@@ -14,6 +14,12 @@ The only Tripous project this library references is [Tripous](../Tripous/ReadMe.
 
 Use [MiniCrm.Lib](../Samples/MiniCrm/MiniCrm.Lib/ReadMe.md) as a small example and [Tripous.Tests](../Tripous.Tests/ReadMe.md) for framework regression checks.
 
+## Concurrent string resources
+
+When two localizers insert the same missing English key, the first committed value wins. After a duplicate key error, `SysStrResLocalizer` rolls back and reads the stored value in a new transaction before caching it. An explicit `ResourceTranslationService.Save` instead retries once to update the matching translation with the supplied text.
+
+`SqlProvider.IsUniqueConstraintViolation` identifies duplicate keys using driver error codes. Both paths report the original error if the requested language and key are absent after rollback. Other database errors propagate normally. The recovery applies only to resource inserts. Existing caches in other processes still require invalidation.
+
 ## Integer Boolean fields
 
 Tripous writes 0 and 1 for new Boolean values. Existing integer values keep their meaning. `Sys.ToBoolean` reads null, `DBNull.Value` and zero as false. Every nonzero integer, including `-1` and `2`, is true. This convention does not restrict the database to two values or rewrite existing rows.

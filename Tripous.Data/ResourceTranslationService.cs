@@ -13,6 +13,34 @@ namespace Tripous.Data;
 /// </summary>
 static public class ResourceTranslationService
 {
+    // ● static internal
+    /// <summary>
+    /// Projects the two required key columns as expressions. The Firebird driver otherwise
+    /// reports each part of the composite unique key as individually unique to DataTable.Load.
+    /// </summary>
+    internal static string SelectResourcesSql(string Table)
+    {
+        return $@"
+select coalesce(LanguageId, LanguageId) as LanguageId,
+       coalesce(ResKey, ResKey) as ResKey, ResValue
+from {Table}
+order by ResKey";
+    }
+
+    /// <summary>
+    /// Attempts the shared resource insert. The caller decides how to resolve a duplicate.
+    /// </summary>
+    internal static DbException InsertResource(SqlStore Store, DbTransaction Transaction, string Table,
+        string LanguageId, string Key, string Value)
+    {
+        string InsertSql = $@"
+insert into {Table} (Id, LanguageId, ResKey, ResValue)
+values (:Id, :LanguageId, :ResKey, :ResValue)";
+        SqlParams Values = new SqlParams().Add("Id", Guid.NewGuid().ToString())
+            .Add("LanguageId", LanguageId).Add("ResKey", Key).Add("ResValue", Value);
+        return Store.InsertOrGetDuplicate(Transaction, InsertSql, Values);
+    }
+
     // ● static public
     /// <summary>
     /// Loads translations, with the resource key and English source text marked read-only.
@@ -25,7 +53,7 @@ select Id, Code, Name, CultureName
 from {DbConfig.SysLangTableName}
 where (IsActive is not null and IsActive <> 0)
 order by case when IsDefault is not null and IsDefault <> 0 then 1 else 0 end desc, Code"))
-        using (DataTable Source = Store.Select($"select LanguageId, ResKey, ResValue from {DbConfig.SysStrResTableName} order by ResKey"))
+        using (DataTable Source = Store.Select(SelectResourcesSql(DbConfig.SysStrResTableName)))
         {
             DataTable Result = new("ResourceTranslations");
             DataColumn KeyColumn = Result.Columns.Add("ResKey", typeof(string));
@@ -81,17 +109,35 @@ order by case when IsDefault is not null and IsDefault <> 0 then 1 else 0 end de
         }
         else
         {
-            using (SqlTransactionContext Context = Store.BeginTransactionContext())
+            DbException Duplicate = null;
+            while (true)
             {
-                object Id = Store.SelectResult(Context.Transaction, $"select Id from {Table} where {Where}", null, Params);
-                if (Sys.IsNull(Id))
-                    Store.ExecSql(Context.Transaction,
-                        $"insert into {Table} (Id, LanguageId, ResKey, ResValue) values (:Id, :LanguageId, :ResKey, :ResValue)",
-                        Params.Add("Id", Guid.NewGuid().ToString("D")).Add("ResValue", Value));
-                else
-                    Store.ExecSql(Context.Transaction, $"update {Table} set ResValue = :ResValue where Id = :Id",
-                        new SqlParams().Add("Id", Id).Add("ResValue", Value));
-                Context.Commit();
+                using (SqlTransactionContext Context = Store.BeginTransactionContext())
+                {
+                    object Id = Store.SelectResult(Context.Transaction, $"select Id from {Table} where {Where}", null, Params);
+                    if (Sys.IsNull(Id))
+                    {
+                        // Only retry as an update of the same language and key.
+                        if (Duplicate != null)
+                        {
+                            Sys.LogError(Duplicate);
+                            ExceptionDispatchInfo.Throw(Duplicate);
+                        }
+                        Duplicate = InsertResource(Store, Context.Transaction, Table, LanguageId, Key, Value);
+                        if (Duplicate != null)
+                        {
+                            Context.Rollback();
+                            continue;
+                        }
+                    }
+                    else
+                    {
+                        Store.ExecSql(Context.Transaction, $"update {Table} set ResValue = :ResValue where Id = :Id",
+                            new SqlParams().Add("Id", Id).Add("ResValue", Value));
+                    }
+                    Context.Commit();
+                    break;
+                }
             }
         }
         if (Texts.Current is SysStrResLocalizer Localizer)

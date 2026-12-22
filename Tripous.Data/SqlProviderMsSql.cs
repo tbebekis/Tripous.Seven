@@ -18,6 +18,14 @@ public class SqlProviderMsSql : SqlProvider
     {
     }
 
+    // ● database errors
+    /// <inheritdoc/>
+    public override bool IsUniqueConstraintViolation(Exception Error)
+    {
+        return Error is SqlException SqlExceptionInfo
+            && SqlExceptionInfo.Errors.Cast<SqlError>().Any(Item => Item.Number is 2601 or 2627);
+    }
+
     // ● metadata
     /// <summary>
     /// Maps SQL Server columns to item field types that can hold their values.

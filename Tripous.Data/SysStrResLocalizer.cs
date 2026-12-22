@@ -93,7 +93,7 @@ public class SysStrResLocalizer : ILocalizer
             DataTable Languages = fStore.Select(Context.Transaction,
                 $"SELECT Id, Code, CultureName, IsDefault, IsActive FROM {fLangTable} ORDER BY Code");
             DataTable Resources = fStore.Select(Context.Transaction,
-                $"SELECT LanguageId, ResKey, ResValue FROM {fResourceTable} ORDER BY ResKey");
+                ResourceTranslationService.SelectResourcesSql(fResourceTable));
             List<Language> LoadedLanguages = Languages.Rows.Cast<DataRow>()
                 .Select(Row => new Language((string)Row["Id"], (string)Row["Code"], Convert.ToString(Row["CultureName"]),
                     Sys.ToBoolean(Row["IsDefault"]), Sys.ToBoolean(Row["IsActive"]))).ToList();
@@ -148,21 +148,47 @@ public class SysStrResLocalizer : ILocalizer
         }
         return Default ?? Key;
     }
+    /// <summary>
+    /// Caches the committed English value, including one inserted by a competing localizer.
+    /// </summary>
     string InsertMissingEnglishKey(string Key, string Value)
     {
-        char Prefix = SqlProvider.GlobalPrefix;
+        string SelectSql = $@"
+select ResValue from {fResourceTable}
+where LanguageId = :LanguageId and ResKey = :ResKey";
         SqlParams Params = new SqlParams().Add("LanguageId", fEnglishId).Add("ResKey", Key);
+        DbException Duplicate = null;
         using (SqlTransactionContext Context = fStore.BeginTransactionContext())
         {
-            DataTable Existing = fStore.Select(Context.Transaction,
-                $"SELECT ResValue FROM {fResourceTable} WHERE LanguageId = {Prefix}LanguageId AND ResKey = {Prefix}ResKey", Params);
-            if (Existing.Rows.Count > 0)
-                Value = (string)Existing.Rows[0]["ResValue"];
+            DataRow Existing = fStore.SelectResults(Context.Transaction, SelectSql, Params);
+            if (Existing != null)
+            {
+                Value = (string)Existing["ResValue"];
+            }
             else
-                fStore.ExecSql(Context.Transaction,
-                    $"INSERT INTO {fResourceTable} (Id, LanguageId, ResKey, ResValue) VALUES ({Prefix}Id, {Prefix}LanguageId, {Prefix}ResKey, {Prefix}ResValue)",
-                    Params.Add("Id", Guid.NewGuid().ToString()).Add("ResValue", Value));
-            Context.Commit();
+            {
+                Duplicate = ResourceTranslationService.InsertResource(fStore, Context.Transaction,
+                    fResourceTable, fEnglishId, Key, Value);
+            }
+            if (Duplicate == null)
+            {
+                Context.Commit();
+            }
+            else
+            {
+                Context.Rollback();
+            }
+        }
+
+        if (Duplicate != null)
+        {
+            DataRow Winner = fStore.SelectResults(SelectSql, Params);
+            if (Winner == null)
+            {
+                Sys.LogError(Duplicate);
+                ExceptionDispatchInfo.Throw(Duplicate);
+            }
+            Value = (string)Winner["ResValue"];
         }
         if (!fResources.TryGetValue(fEnglishId, out Dictionary<string, string> Entries))
         {
