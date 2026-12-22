@@ -11,7 +11,7 @@ namespace Tripous.Tests;
 /// <summary>
 /// Verifies the behavior of general-purpose helpers used by the Desktop layer.
 /// </summary>
-public class AvalonHelperTests
+public class DesktopHelperTests
 {
     /// <summary>
     /// Provides flags that exercise the full width of an unsigned enum.

@@ -167,7 +167,7 @@ public class LogListenerTests
     /// A source uses the innermost scope, copies scope properties and retains the default scope.
     /// </summary>
     [Fact]
-    public void SourceScopesFollowAvalonBehavior()
+    public void LogSourceUsesInnermostScopeAndRestoresDefaultScope()
     {
         RecordingListener Recorder = new();
         try

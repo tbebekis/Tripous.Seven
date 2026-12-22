@@ -974,7 +974,7 @@ public class MemTable : DataTable, IRowProvider, IRowProviderHost
     }
     /// <summary>
     /// Deletes all detail rows and then this table's rows.
-    /// When requested, accepts the deletions immediately as in Avalon.
+    /// By default, accepts the deletions immediately. Pass false to keep them pending.
     /// </summary>
     public void DeleteAll(bool AcceptChangesToo = true)
     {

@@ -1,9 +1,9 @@
 ﻿/*
- * Tripous.Avalon
- * Copyright (c) Theo Bebekis
+ * Tripous.Seven
+ * Copyright (c) 2026 Theodoros Bebekis
  *
- * Licensed under the Tripous License.
- * See License.txt for details.
+ * SPDX-License-Identifier: MIT
+ * See LICENSE for details.
  */
 
 

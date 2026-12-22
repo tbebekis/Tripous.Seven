@@ -151,12 +151,10 @@ Current leaning:
 - Non-observable lists can still render but require explicit refresh or adapter notifications.
 - DataView-style sources must be supported through adapter notifications, not by assuming `ObservableCollection<T>`.
 
-Tripous.Avalon reference:
+A `DataView` adapter can use two sources of notifications.
 
-- Current `DataGridBinder` binds Avalonia `DataGrid` to `DataView` by wrapping it in `DataViewItemsSource`.
-- `DataViewItemsSource` derives from `ObservableCollection<DataRowView>` and listens to `DataView.ListChanged`.
-- Display templates listen to `DataTable.ColumnChanged` to refresh changed cells.
-- Edit templates write values explicitly through `DataRowView[columnName]`.
+- Listen to `DataView.ListChanged` to track changes to the visible rows and their order.
+- Use `DataTable.ColumnChanged` to identify the cell that needs refreshing after a value changes.
 
 Design consequence:
 

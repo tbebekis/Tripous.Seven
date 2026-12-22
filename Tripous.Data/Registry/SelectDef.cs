@@ -69,7 +69,7 @@ public class SelectDef : BaseDef
         }
     }
     /// <summary>
-    /// Creates suggested filters from SELECT result metadata using Avalon's common column names.
+    /// Suggests filters for SELECT result columns with common names such as Code, Name and City.
     /// Returns a new collection and does not change FilterDefs. Types are determined by the driver;
     /// an integer database column cannot by itself identify a logical Boolean field.
     /// </summary>

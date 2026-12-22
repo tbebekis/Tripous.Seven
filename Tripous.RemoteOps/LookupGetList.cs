@@ -15,7 +15,7 @@ namespace Tripous.RemoteOps;
 public class LookupGetList : ReferenceRemoteOperation
 {
     /// <summary>
-    /// Returns the lookup's key and display values in the Avalon table format.
+    /// Returns a JSON table with lookup keys in Id and display text in Name.
     /// </summary>
     public override RemoteResponse Execute(RemoteRequest Request)
     {

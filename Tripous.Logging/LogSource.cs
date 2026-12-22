@@ -73,7 +73,7 @@ public class LogSource
     }
     /// <summary>
     /// Logs an entry with the current scope's properties.
-    /// Scope properties override matching entry properties, as in Avalon.
+    /// Scope properties override entry properties with the same key.
     /// </summary>
     public void Log(string EventId, LogLevel Level, Exception Ex, string Text, Dictionary<string, object> Params)
     {

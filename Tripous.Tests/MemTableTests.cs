@@ -1156,7 +1156,7 @@ public class MemTableTests
         Assert.Equal(DataRowState.Unchanged, SubDetail.Rows[0].RowState);
     }
     /// <summary>
-    /// By default deletions are accepted immediately, matching Avalon.
+    /// DeleteAll accepts deletions immediately by default.
     /// </summary>
     [Fact]
     public void DeleteAllAcceptsDeletionsByDefault()

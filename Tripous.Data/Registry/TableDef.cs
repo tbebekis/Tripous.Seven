@@ -45,7 +45,6 @@ public class TableDef : BaseDef
                 Field.Flags |= FieldFlags.NoInsertUpdate;
         }
     }
-
     /// <summary>
     /// Finds the fields that link this table to one of its direct details.
     /// </summary>
@@ -62,14 +61,12 @@ public class TableDef : BaseDef
     public TableDef FindAnyJoinTable(string NameOrAlias)
         => FindJoin(Join => string.Equals(Join.Name, NameOrAlias, StringComparison.OrdinalIgnoreCase)
             || string.Equals(Join.Alias, NameOrAlias, StringComparison.OrdinalIgnoreCase));
-
     /// <summary>
     /// Finds a direct join that uses the specified field of this table in its join condition.
     /// </summary>
     public TableDef FindJoinTableByMasterKeyField(string MasterKeyField)
         => string.IsNullOrWhiteSpace(MasterKeyField) ? null
             : Joins.FirstOrDefault(Join => string.Equals(Join.MasterField, MasterKeyField, StringComparison.OrdinalIgnoreCase));
-
     /// <summary>
     /// Finds the first join using the specified parent field anywhere in this table's join tree.
     /// Use the direct lookup when the field name is meaningful only within one table.
@@ -82,12 +79,10 @@ public class TableDef : BaseDef
     /// Returns whether this table declares a field with the specified name.
     /// </summary>
     public bool FieldExists(string FieldName) => Fields.Contains(FieldName);
-
     /// <summary>
     /// Finds a field declared directly on this table by name, or returns null.
     /// </summary>
     public FieldDef FindField(string FieldName) => Fields.Find(FieldName);
-
     /// <summary>
     /// Finds a field declared directly on this table by name, or throws if absent.
     /// </summary>
@@ -97,7 +92,6 @@ public class TableDef : BaseDef
     /// Returns this table's bindable fields in declaration order.
     /// </summary>
     public List<FieldDef> GetBindableFields() => Fields.Where(Field => Field.IsBindable).ToList();
-
     /// <summary>
     /// Groups bindable fields by name without distinguishing case.
     /// General comes first, followed by configured groups and then groups found in the fields.
@@ -151,7 +145,6 @@ public class TableDef : BaseDef
             return null;
         }
     }
-
     /// <summary>
     /// Returns the localized title of a declared field found by name or alias.
     /// If the field cannot be found, returns the supplied name or alias.
@@ -187,7 +180,6 @@ public class TableDef : BaseDef
                 Column.Caption = FindAnyFieldTitle(Column.ColumnName);
         }
     }
-
     /// <summary>
     /// Finds the descriptor for a memory column by its name, including projected join aliases.
     /// Use the owning table descriptor to determine which fields belong to the database table.
@@ -362,13 +354,13 @@ public class TableDef : BaseDef
         Fields.Add(Field);
         return Field;
     }
+    
     /// <summary>
     /// Adds the primary key field using the application's default key type.
     /// When no name is supplied, uses the configured KeyField.
     /// </summary>
     public FieldDef AddId(string FieldName = null, FieldFlags Flags = FieldFlags.Required | FieldFlags.Hidden)
         => AddId(FieldName, DbConfig.DefaultPrimaryKeyType, Flags);
-
     /// <summary>
     /// Adds the primary key field with an explicit string or integer type.
     /// A supplied name becomes the table's KeyField.
@@ -389,35 +381,17 @@ public class TableDef : BaseDef
     /// </summary>
     public FieldDef AddStringId(string FieldName = null, FieldFlags Flags = FieldFlags.Required | FieldFlags.Hidden, int MaxLength = 40)
         => AddId(FieldName, DataFieldType.String, Flags, MaxLength);
-
     /// <summary>
     /// Adds a 32-bit integer primary key.
     /// </summary>
     public FieldDef AddIntegerId(string FieldName = null, FieldFlags Flags = FieldFlags.Required | FieldFlags.Hidden)
         => AddId(FieldName, DataFieldType.Integer, Flags);
-
     /// <summary>
     /// Adds a 64-bit integer primary key.
     /// </summary>
     public FieldDef AddInt64Id(string FieldName = null, FieldFlags Flags = FieldFlags.Required | FieldFlags.Hidden)
         => AddId(FieldName, DataFieldType.Int64, Flags);
 
-    /// <summary>
-    /// Adds a direct detail and defines the columns linking it to its master.
-    /// </summary>
-    public TableDef AddDetail(string DetailTableName, string MasterField, string DetailField)
-    {
-        TableDef Detail = new()
-        {
-            Name = DetailTableName,
-            Master = this,
-            ModuleDef = ModuleDef,
-            MasterField = MasterField,
-            DetailField = DetailField
-        };
-        Details.Add(Detail);
-        return Detail;
-    }
     /// <summary>
     /// Adds a string field to this table definition.
     /// </summary>
@@ -468,6 +442,24 @@ public class TableDef : BaseDef
     /// </summary>
     public FieldDef AddTextBlob(string FieldName, string Group = null, string TitleKey = null, FieldFlags Flags = FieldFlags.None)
         => AddField(FieldName, DataFieldType.TextBlob, Flags: Flags | FieldFlags.Memo, Group: Group, TitleKey: TitleKey);
+   
+    /// <summary>
+    /// Adds a direct detail and defines the columns linking it to its master.
+    /// </summary>
+    public TableDef AddDetail(string DetailTableName, string MasterField, string DetailField)
+    {
+        TableDef Detail = new()
+        {
+            Name = DetailTableName,
+            Master = this,
+            ModuleDef = ModuleDef,
+            MasterField = MasterField,
+            DetailField = DetailField
+        };
+        Details.Add(Detail);
+        return Detail;
+    }
+    
     /// <summary>
     /// Checks the table name, key field name and presence of fields.
     /// </summary>
@@ -538,7 +530,6 @@ public class TableDef : BaseDef
     /// </summary>
     static string GetMasterRelationFieldName(TableDef Detail)
         => string.IsNullOrWhiteSpace(Detail.MasterField) ? "Id" : Detail.MasterField;
-
     /// <summary>
     /// Resolves the detail column name, defaulting to the detail's key.
     /// </summary>
@@ -688,37 +679,31 @@ public class TableDef : BaseDef
     /// </summary>
     [JsonIgnore]
     public ModuleDef ModuleDef { get; set; }
-
     /// <summary>
     /// Gets or sets the table that declares this join.
     /// </summary>
     [JsonIgnore]
     public TableDef Owner { get; set; }
-
     /// <summary>
     /// Gets whether this table is a detail of another table.
     /// </summary>
     [JsonIgnore]
     public bool IsDetail => Master != null;
-
     /// <summary>
     /// Gets whether another table declares this table as a join.
     /// </summary>
     [JsonIgnore]
     public bool IsJoin => Owner != null;
-
     /// <summary>
     /// Gets whether this table has direct detail definitions.
     /// </summary>
     [JsonIgnore]
     public bool HasDetails => fDetails?.Count > 0;
-
     /// <summary>
     /// Gets whether this table has direct join definitions.
     /// </summary>
     [JsonIgnore]
     public bool HasJoins => Joins.Count > 0;
-
     /// <summary>
     /// Gets or sets the master table definition, when this is a detail.
     /// </summary>
@@ -794,19 +779,16 @@ public class TableDef : BaseDef
     /// A primary key or unique constraint on the detail link enforces this in the database.
     /// </summary>
     public bool IsOneToOne { get; set; }
-
     /// <summary>
     /// Gets or sets whether clients should display this table.
     /// For example, a form can hide a one-to-one detail or omit the grid for a
     /// multi-row detail. Hidden tables remain available in the item tree.
     /// </summary>
     public bool IsUiVisible { get; set; } = true;
-
     /// <summary>
     /// Gets or sets the preferred display order of the table's field groups.
     /// </summary>
     public List<string> FieldGroups { get; set; } = new();
-
     /// <summary>
     /// Gets or sets the fields described by this table.
     /// </summary>
