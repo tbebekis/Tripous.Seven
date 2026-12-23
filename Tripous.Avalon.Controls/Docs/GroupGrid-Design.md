@@ -390,8 +390,9 @@ V1 should define predictable movement before implementation.
 Initial keys:
 
 - Arrow keys move current cell.
-- Tab moves to next editable cell.
-- Shift+Tab moves to previous editable cell.
+- Tab moves to the next editable cell, continuing at the first editable cell of the next visible data row.
+- Shift+Tab moves to the previous editable cell, continuing at the last editable cell of the previous visible data row.
+- Both skip hidden and read-only columns. See the [desktop grid navigation specification](../../Tripous.Avalon.Desktop/DataGrid/grid-navigation-spec.md).
 - Enter begins edit or commits edit.
 - Escape cancels edit.
 - F2 begins edit.
@@ -406,7 +407,7 @@ Current leaning:
 - Arrow keys are left to the editor while editing.
 - Enter begins edit when not editing.
 - Enter commits edit when editing and stays on the same cell for V1.
-- Tab commits edit and moves horizontally.
+- Tab and Shift+Tab attempt to commit the edit before moving in the requested direction.
 - Escape cancels edit.
 - F2 begins edit.
 - Home/End move to first/last visible cell in the row.

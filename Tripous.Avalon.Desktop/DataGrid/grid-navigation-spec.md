@@ -7,13 +7,11 @@
 - When a printable key opens edit mode, the typed character is not posted automatically. The editor opens with the existing value selected.
 
 ## Tab Navigation
-- `Tab` moves from cell to cell.
-- `Shift+Tab` moves to the previous cell.
-- `Tab` works the same whether the cell is in edit mode or not.
-- If the cell is in edit mode, `Tab` commits/posts the current editor value first.
-- After commit, focus moves to the next or previous cell.
-- When focus reaches the last cell of the row, `Tab` does not move to the next row.
-- When focus reaches the first cell of the row, `Shift+Tab` does not move to the previous row.
+- Standalone `GroupGrid` controls and bound detail grids follow the same rules.
+- `Tab` moves to the next editable cell in display order. `Shift+Tab` moves to the previous editable cell. Both skip hidden and read-only columns.
+- From the last editable cell in a row, `Tab` continues at the first editable cell in the next visible data row.
+- From the first editable cell in a row, `Shift+Tab` continues at the last editable cell in the previous visible data row.
+- If an editor is open, either key first attempts to commit the cell value. After a successful commit, the same navigation rules apply.
 
 ## Arrow Navigation
 - In edit mode, `Left` and `Right` are handled by the inplace editor.
@@ -33,11 +31,11 @@
 - After cancel, edit mode closes and the same cell remains selected.
 
 ## Boundaries
-- Cell navigation stays within the current row.
-- Moving to another row is done only with `Up` or `Down`.
+- `Left` and `Right` stay within the current row. `Tab` and `Shift+Tab` can cross row boundaries as described above.
+- At the first or last editable cell of the entire grid, moving beyond the available rows does not wrap to the opposite end of the grid.
 - Keyboard navigation should not move focus outside the grid while the grid is active.
 
 ## Responsibilities
-- `DataGridBinder` creates columns and inplace editors.
-- `GridEditController` controls keyboard editing and navigation behavior.
-- The controller tracks edit state through grid edit events, not by guessing from focused controls.
+- `GroupGridBinder` and `UiItemDetails` configure bound columns and detail editors.
+- `GroupGrid` handles keyboard input and editor commits.
+- `GroupGridEngine.MoveCurrentToNextEditableCell` selects the destination for `Tab` and `Shift+Tab`.
