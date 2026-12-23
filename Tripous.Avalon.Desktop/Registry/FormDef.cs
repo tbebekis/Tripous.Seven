@@ -25,9 +25,21 @@ public class FormDef: BaseDef
 
     // ● protected methods
     /// <summary>
-    /// Returns the title key for this instance.
+    /// Pluralizes the title and separates words without adding spaces to existing separators.
     /// </summary>
-    protected override string GetTitleKey() => string.Join(" ", base.GetTitleKey().ToPlural().SplitToWordList());
+    protected override string GetTitleKey()
+    {
+        StringBuilder Title = new();
+        foreach (string Word in base.GetTitleKey().ToPlural().SplitToWordList())
+        {
+            if (Title.Length > 0 && !char.IsWhiteSpace(Title[^1]))
+            {
+                Title.Append(' ');
+            }
+            Title.Append(Word);
+        }
+        return Title.ToString();
+    }
 
     // ● public
     /// <summary>
@@ -116,7 +128,14 @@ public class FormDef: BaseDef
     public string Group
     {
         get => !string.IsNullOrWhiteSpace(fGroup) ? fGroup : "General Forms";
-        set { if (fGroup != value) { fGroup = value; NotifyPropertyChanged(nameof(Module)); } }
+        set
+        {
+            if (fGroup != value)
+            {
+                fGroup = value;
+                NotifyPropertyChanged(nameof(Group));
+            }
+        }
     }
     /// <summary>
     /// When true then no edits are allowed.
@@ -144,6 +163,7 @@ public class FormDef: BaseDef
     /// <summary>
     /// The FactBoxes displayed by the item page of this form.
     /// </summary>
+    [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
     public DefList<ItemFactBoxDef> FactBoxes
     {
         get
