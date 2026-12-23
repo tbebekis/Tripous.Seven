@@ -476,6 +476,39 @@ where name in ('IsSalesDefault', 'IsPurchaseDefault')")));
     }
 
     /// <summary>
+    /// A rejected session insert rolls back LastLoginAt. A later reset revokes a committed login.
+    /// </summary>
+    [Fact]
+    public void PasswordLoginCommitsWithSessionAndResetRevokesIt()
+    {
+        UserContext Admin = new(CreateFirstUser());
+        Registry.RegisterSchemas(fConnection.Name, IncludeWebApi: true).Execute();
+        AppUserAccounts Accounts = new(fConnection);
+        WebApi.ApiSessions Sessions = new(fConnection, new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider());
+        const string Password = "Staff test password";
+        Accounts.CreateUser(Admin, "staff", "Staff", Password);
+        fStore.ExecSql(@"
+create trigger RejectSession before insert on AppUserSession
+begin
+    select raise(ignore);
+end");
+        Assert.Null(Sessions.Login(Accounts, "staff", "wrong", null));
+        Assert.Throws<InvalidOperationException>(() => Sessions.Login(Accounts, "staff", Password, null));
+        Assert.Equal(0, Convert.ToInt32(fStore.SelectResult(@"
+select count(*) from SYS_APP_USER
+where UserName = 'staff' and LastLoginAt is not null")));
+        fStore.ExecSql("drop trigger RejectSession");
+
+        WebApi.TokenResponse Tokens = Sessions.Login(Accounts, "staff", Password, null);
+        Assert.NotNull(Sessions.Authenticate(Tokens.AccessToken, out UserContext Staff));
+        WebApi.WebApiUserSessions Manager = new(fConnection);
+        Accounts.ResetPassword(Admin, Staff.CurrentUser.Id, "Replacement password", Manager.RevokeForUser);
+        Assert.Null(Sessions.Authenticate(Tokens.AccessToken, out _));
+        Assert.Null(Sessions.Refresh(Tokens.RefreshToken));
+        Assert.Null(Sessions.Login(Accounts, "staff", Password, null));
+        Assert.NotNull(Sessions.Login(Accounts, "staff", "Replacement password", null));
+    }
+    /// <summary>
     /// Keeps independent session cultures through profile changes and refresh while rechecking access.
     /// </summary>
     [Fact]
@@ -486,8 +519,8 @@ where name in ('IsSalesDefault', 'IsPurchaseDefault')")));
         AppUserAccounts Accounts = new(fConnection);
         const string Password = "MiniErp test password";
         WebApi.ApiSessions Sessions = new(fConnection, new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider());
-        WebApi.TokenResponse English = Sessions.CreateSession(Accounts.Authenticate(User.UserName, Password));
-        WebApi.TokenResponse Greek = Sessions.CreateSession(Accounts.Authenticate(User.UserName, Password, "el-GR"));
+        WebApi.TokenResponse English = Sessions.Login(Accounts, User.UserName, Password, null);
+        WebApi.TokenResponse Greek = Sessions.Login(Accounts, User.UserName, Password, "el-GR");
         Assert.NotNull(Sessions.Authenticate(English.AccessToken, out UserContext First));
         Assert.NotNull(Sessions.Authenticate(Greek.AccessToken, out UserContext Second));
         Assert.Equal("en-US", First.CurrentUser.CultureCode);

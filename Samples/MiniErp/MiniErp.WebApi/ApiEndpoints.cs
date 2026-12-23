@@ -154,8 +154,8 @@ order by case when IsDefault is not null and IsDefault <> 0 then 1 else 0 end de
                 }
             }
 
-            AppUser User = Accounts.Authenticate(Request.UserName, Request.Password, Culture);
-            return User == null ? Results.Unauthorized() : Results.Ok(Sessions.CreateSession(User));
+            TokenResponse Tokens = Sessions.Login(Accounts, Request.UserName, Request.Password, Culture);
+            return Tokens == null ? Results.Unauthorized() : Results.Ok(Tokens);
         });
         Api.MapPost("/refresh", (RefreshRequest Request, ApiSessions Sessions) =>
         {

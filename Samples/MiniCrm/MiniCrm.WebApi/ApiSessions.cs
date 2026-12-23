@@ -93,19 +93,21 @@ internal sealed class ApiSessions
             .Add("Now", Now);
     }
 
-    // ● public
     /// <summary>
-    /// Creates one session for an authenticated account.
-    /// <para>The session is saved to the database.</para>
+    /// Builds the session identity and expiry for a new sign-in.
     /// </summary>
-    public TokenResponse CreateSession(AppUser User)
+    static SessionToken NewSession(AppUser User, DateTime Now)
     {
-        DateTime Now = DateTime.UtcNow;
-        SessionToken Session = new(Guid.NewGuid().ToString(), User.Id, Now.Add(fSessionLifetime), 1)
+        return new SessionToken(Guid.NewGuid().ToString(), User.Id, Now.Add(fSessionLifetime), 1)
         {
             CultureCode = User.CultureCode ?? string.Empty
         };
-        TokenResponse Tokens = Issue(Session, Now);
+    }
+    /// <summary>
+    /// Saves the session using the login transaction when supplied.
+    /// </summary>
+    void SaveSession(SessionToken Session, DateTime Now, DbTransaction Transaction)
+    {
         string SqlText = @"
 insert into AppUserSession (
     Id, AppUserId, CreatedAt, ExpiresAt, RefreshTokenVersion
@@ -116,7 +118,45 @@ values (
         SqlParams Params = Parameters(Session, Now)
             .Add("ExpiresAt", Session.ExpiresAt)
             .Add("Version", Session.Version);
-        fStore.ExecSql(SqlText, Params);
+        int Inserted = Transaction == null
+            ? fStore.ExecSql(SqlText, Params)
+            : fStore.ExecSql(Transaction, SqlText, Params);
+        if (Inserted != 1)
+        {
+            throw new InvalidOperationException("Could not save the login session.");
+        }
+    }
+
+    // ● public
+    /// <summary>
+    /// Saves the session with the password login. Token protection can access
+    /// the database independently, so issue tokens only after commit.
+    /// </summary>
+    public TokenResponse Login(AppUserAccounts Accounts, string UserName, string Password, string CultureCode)
+    {
+        SessionToken Session = null;
+        AppUser User = Accounts.Authenticate(UserName, Password, CultureCode, (Transaction, Profile) =>
+        {
+            DateTime Now = DateTime.UtcNow;
+            Session = NewSession(Profile, Now);
+            SaveSession(Session, Now, Transaction);
+        });
+        if (User == null)
+        {
+            return null;
+        }
+
+        return Issue(Session, DateTime.UtcNow);
+    }
+    /// <summary>
+    /// Creates the initial session after first-account setup.
+    /// </summary>
+    public TokenResponse CreateSession(AppUser User)
+    {
+        DateTime Now = DateTime.UtcNow;
+        SessionToken Session = NewSession(User, Now);
+        TokenResponse Tokens = Issue(Session, Now);
+        SaveSession(Session, Now, null);
         return Tokens;
     }
     /// <summary>

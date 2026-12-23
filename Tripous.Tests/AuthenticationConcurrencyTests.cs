@@ -119,7 +119,14 @@ public class AuthenticationConcurrencyTests
                         Busy = true;
                     }
                 });
-                AppUser Result = Login.Authenticate(Operation, OldPassword);
+                int Calls = 0;
+                AppUser Result = Login.Authenticate(Operation, OldPassword, null, (Transaction, Profile) =>
+                {
+                    Assert.Equal(Id, Profile.Id);
+                    Assert.NotNull(Transaction.Connection);
+                    Calls++;
+                });
+                Assert.Equal(Busy ? 1 : 0, Calls);
                 if (Busy)
                 {
                     Assert.NotNull(Result);

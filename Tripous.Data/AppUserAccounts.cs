@@ -32,7 +32,8 @@ public class AppUserAccounts
     /// Reads the active account, verifies the password when requested, and records a successful sign-in.
     /// Returns null when the account cannot be signed in.
     /// </summary>
-    AppUser ReadActiveUser(string UserName, string Password, string CultureCode, bool VerifyPassword)
+    AppUser ReadActiveUser(string UserName, string Password, string CultureCode, bool VerifyPassword,
+        Action<DbTransaction, AppUser> BeforeCommit = null)
     {
         using (SqlTransactionContext Context = fStore.BeginTransactionContext())
         {
@@ -97,6 +98,7 @@ where Id = :Id
                     return null;
             }
 
+            BeforeCommit?.Invoke(Context.Transaction, User);
             Context.Commit();
             return User;
         }
@@ -273,9 +275,23 @@ where Id = :Id
     /// The optional culture overrides the stored preference for this session only.
     /// </summary>
     public AppUser Authenticate(string UserName, string Password, string CultureCode = null)
-        => string.IsNullOrWhiteSpace(UserName) || string.IsNullOrEmpty(Password)
-            ? null
-            : ReadActiveUser(UserName.Trim(), Password, CultureCode, VerifyPassword: true);
+    {
+        return Authenticate(UserName, Password, CultureCode, null);
+    }
+    /// <summary>
+    /// Runs BeforeCommit after the guarded login update, in the same transaction.
+    /// Throw to roll back the login. Publish session tokens only after this method returns successfully.
+    /// </summary>
+    public AppUser Authenticate(string UserName, string Password, string CultureCode,
+        Action<DbTransaction, AppUser> BeforeCommit)
+    {
+        if (string.IsNullOrWhiteSpace(UserName) || string.IsNullOrEmpty(Password))
+        {
+            return null;
+        }
+
+        return ReadActiveUser(UserName.Trim(), Password, CultureCode, VerifyPassword: true, BeforeCommit: BeforeCommit);
+    }
     /// <summary>
     /// Changes the signed-in account password after verifying its current password.
     /// </summary>

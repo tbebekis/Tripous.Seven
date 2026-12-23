@@ -36,6 +36,8 @@ The formatter selects a fixed predicate without binding a numeric comparison val
 
 ## User profiles and sessions
 
+For password login, the Web APIs use the `Authenticate` overload with an `Action<DbTransaction, AppUser>` callback. It runs after the guarded `LastLoginAt` update. Insert the session through that transaction so a concurrent password reset cannot finish revoking sessions between the update and the insert. Throwing from the callback rolls back both writes. The Web APIs protect and return tokens after commit because key storage can open its own database transaction.
+
 `AppUserAccounts.Authenticate` records `LastLoginAt`. An explicit culture applies to the session. Choosing **Use profile language** reads the stored preference at sign-in. Editing the profile affects future sign-ins. The web samples and templates carry the resolved culture in the authentication cookie or protected session tokens across requests and token refresh. Older credentials without a culture use the stored preference until sign-in.
 
 `SysAppUserDataModule` validates the JSON tree and copies only editable profile fields onto the current database row. Its updates exclude `UserName`, `LastLoginAt` and `PasswordChangedAt`. Local changes to those fields are rejected. Concurrent profile edits still use the last saved values.
