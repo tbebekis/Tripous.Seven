@@ -75,7 +75,7 @@ public partial class SqlStore
         {
             using (DataTable tblSchema = new())
             {
-                tblSchema.Load(Reader);
+                ResultAdapter.LoadRows(tblSchema, Reader);
                 foreach (DataColumn Source in tblSchema.Columns)
                 {
                     if (Table.Columns.Contains(Source.ColumnName))
@@ -109,7 +109,7 @@ public partial class SqlStore
                 Target.ExtendedProperties.Remove(ProvisionalListColumnType);
             }
         }
-        Table.Load(Reader);
+        ResultAdapter.LoadRows(Table, Reader);
     }
 
     /// <summary>

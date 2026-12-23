@@ -15,6 +15,27 @@ namespace Tripous.Data;
 /// </summary>
 public partial class SqlStore
 {
+    // ● private types
+    /// <summary>
+    /// Exposes the provider-independent Fill overload for an open reader.
+    /// </summary>
+    sealed class ResultAdapter : DbDataAdapter
+    {
+        /// <summary>
+        /// A projected source key can repeat in a join, a partial key or a UNION ALL.
+        /// Keep caller-defined constraints without inferring keys from reader metadata.
+        /// </summary>
+        static public void LoadRows(DataTable tblResult, DbDataReader Reader)
+        {
+            using (ResultAdapter Adapter = new())
+            {
+                Adapter.MissingSchemaAction = MissingSchemaAction.Add;
+                Adapter.FillLoadOption = LoadOption.PreserveChanges;
+                Adapter.Fill(tblResult, Reader);
+            }
+        }
+    }
+
     // ● private fields
     static readonly AsyncLocal<Action<string>> fSqlStatementSink = new();
     readonly DbConnectionInfo fConnectionInfo;
@@ -321,7 +342,7 @@ public partial class SqlStore
                     try
                     {
                         Table.Clear();
-                        Table.Load(Reader);
+                        ResultAdapter.LoadRows(Table, Reader);
                     }
                     finally
                     {

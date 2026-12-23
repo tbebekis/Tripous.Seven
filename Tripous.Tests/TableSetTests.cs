@@ -311,10 +311,12 @@ public class TableSetTests
         }
     }
     /// <summary>
-    /// A required column from an earlier SELECT can make the next load fail.
+    /// Only a column explicitly required by the caller can block a later projection.
     /// </summary>
-    [Fact]
-    public void ListSelectCanFailWhenPreviousRequiredColumnIsAbsent()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ListSelectHonorsExplicitlyRequiredColumns(bool RequireName)
     {
         string FilePath = Path.Combine(Path.GetTempPath(), $"tripous-list-constraint-{Guid.NewGuid():N}.db");
         try
@@ -322,14 +324,32 @@ public class TableSetTests
             SqlStore Store = new(new DbConnectionInfo { Name = "ListConstraint", ConnectionString = $"Data Source={FilePath};Pooling=False" });
             Store.ExecSql("CREATE TABLE Customer (Id TEXT PRIMARY KEY, Name TEXT NOT NULL, Code TEXT NOT NULL)");
             Store.ExecSql("INSERT INTO Customer (Id, Name, Code) VALUES ('1', 'Theo', 'C01')");
-            MemTable List = new("List");
-            TableSet Set = new(Store, List, new MemTable("Item"));
-
-            Assert.Equal(1, Set.ListSelect("SELECT Id, Name FROM Customer").RowCount);
-            Assert.False(List.Columns["Name"].AllowDBNull);
-            TableSetResult Result = Set.ListSelect("SELECT Id, Code FROM Customer");
-            Assert.Equal(TableSetResultStatus.ListSelectFailed, Result.Status);
-            Assert.IsType<ConstraintException>(Result.Exception);
+            using (MemTable tblList = new("List"))
+            {
+                using (MemTable tblItem = new("Item"))
+                {
+                    TableSet Set = new(Store, tblList, tblItem);
+                    if (RequireName)
+                    {
+                        tblList.Columns.Add("Name", typeof(string)).AllowDBNull = false;
+                    }
+                    Assert.Equal(1, Set.ListSelect("SELECT Id, Name FROM Customer").RowCount);
+                    Assert.Equal(!RequireName, tblList.Columns["Name"].AllowDBNull);
+                    TableSetResult Result = Set.ListSelect("SELECT Id, Code FROM Customer");
+                    if (RequireName)
+                    {
+                        Assert.Equal(TableSetResultStatus.ListSelectFailed, Result.Status);
+                        Assert.IsType<ConstraintException>(Result.Exception);
+                    }
+                    else
+                    {
+                        Assert.Null(Result.Exception);
+                        Assert.Equal(1, Result.RowCount);
+                        Assert.Equal(DBNull.Value, tblList.Rows[0]["Name"]);
+                        Assert.Equal("C01", tblList.Rows[0]["Code"]);
+                    }
+                }
+            }
         }
         finally
         {

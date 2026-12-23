@@ -13,7 +13,124 @@ namespace Tripous.Tests;
 /// </summary>
 public class SqlStoreTests
 {
+    // ● private
+    /// <summary>
+    /// Checks the complete ordered result, including repeated values and identical rows.
+    /// </summary>
+    static void CheckRows(DataTable tblResult, string[] Expected)
+    {
+        Assert.Equal(Expected.Length, tblResult.Rows.Count);
+        Assert.Equal(Expected, tblResult.Rows.Cast<DataRow>().Select(Row => $"{Row[0]}:{Row[1]}").ToArray());
+        Assert.Empty(tblResult.PrimaryKey);
+        Assert.False(tblResult.Columns[0].Unique);
+        foreach (DataRow Row in tblResult.Rows)
+        {
+            Assert.Equal(DataRowState.Unchanged, Row.RowState);
+        }
+    }
+
     // ● public
+    /// <summary>
+    /// A source key need not identify a result row. Set TRIPOUS_SELECT_PROVIDER and
+    /// TRIPOUS_SELECT_CONNECTION to run against a disposable test database instead of SQLite.
+    /// </summary>
+    [Theory]
+    [InlineData("Composite")]
+    [InlineData("Unique")]
+    [InlineData("Join")]
+    [InlineData("Union")]
+    public void SelectPreservesRepeatedKeys(string Scenario)
+    {
+        string Name = "TP" + Guid.NewGuid().ToString("N")[..12];
+        string FilePath = Path.Combine(Path.GetTempPath(), Name + ".db");
+        string Provider = Environment.GetEnvironmentVariable("TRIPOUS_SELECT_PROVIDER");
+        DbServerType Server = string.IsNullOrEmpty(Provider) ? DbServerType.Sqlite : Enum.Parse<DbServerType>(Provider);
+        SqlStore Store = new(new DbConnectionInfo
+        {
+            DbServerType = Server,
+            ConnectionString = Server == DbServerType.Sqlite ? $"Data Source={FilePath};Pooling=False"
+                : Environment.GetEnvironmentVariable("TRIPOUS_SELECT_CONNECTION") ?? throw new InvalidOperationException("Missing test connection.")
+        });
+        string Parent = Name + "P";
+        string Child = Name + "C";
+        Stack<string> Created = new();
+        try
+        {
+            Store.ExecSql($"create table {Parent} (Id integer not null primary key, Title varchar(10))");
+            Created.Push(Parent);
+            string Constraint = Scenario == "Unique" ? "unique" : "primary key";
+            Store.ExecSql($@"
+create table {Child} (
+    K1 integer not null,
+    K2 integer not null,
+    Title varchar(10),
+    {Constraint} (K1, K2)
+)");
+            Created.Push(Child);
+            Store.ExecSql(new[]
+            {
+                $"insert into {Parent} values (1, 'A')",
+                $"insert into {Parent} values (2, 'B')",
+                $"insert into {Child} values (1, 1, 'X')",
+                $"insert into {Child} values (1, 2, 'Y')",
+                $"insert into {Child} values (2, 1, 'Z')"
+            });
+            string Sql = Scenario switch
+            {
+                "Composite" => $"select K1, Title from {Child} order by K1, K2",
+                "Unique" => $"select K1, K2 from {Child} order by K1, K2",
+                "Join" => $@"
+select p.Id, c.Title
+from {Parent} p
+join {Child} c on c.K1 = p.Id
+order by p.Id, c.K2",
+                "Union" => $@"
+select Id, Title from {Parent}
+union all
+select Id, Title from {Parent}
+order by 1",
+                _ => throw new ArgumentOutOfRangeException(nameof(Scenario))
+            };
+            string[] Expected = Scenario switch
+            {
+                "Union" => ["1:A", "1:A", "2:B", "2:B"],
+                "Unique" => ["1:1", "1:2", "2:1"],
+                _ => ["1:X", "1:Y", "2:Z"]
+            };
+            using (DataTable tblResult = Store.Select(Sql))
+            {
+                CheckRows(tblResult, Expected);
+            }
+            using (MemTable tblList = new("List"))
+            {
+                using (MemTable tblItem = new("Item"))
+                {
+                    TableSet Set = new(Store, tblList, tblItem);
+                    for (int Pass = 0; Pass < 2; Pass++)
+                    {
+                        TableSetResult Loaded = Set.ListSelect(Sql, new SqlParams());
+                        Assert.Null(Loaded.Exception);
+                        CheckRows(tblList, Expected);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            if (Server == DbServerType.Sqlite)
+            {
+                File.Delete(FilePath);
+            }
+            else
+            {
+                foreach (string TableName in Created)
+                {
+                    Store.ExecSql($"drop table {TableName}");
+                }
+            }
+        }
+    }
+
     /// <summary>
     /// SQLite lists learn expression types from data and preserve them when a search returns no rows.
     /// </summary>

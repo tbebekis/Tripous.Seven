@@ -4,6 +4,14 @@ The full integration suite requires access to SQL Server, Oracle, PostgreSQL, My
 
 The regular suite runs without external database credentials. [DatabaseIntegrationTests](DatabaseIntegrationTests.cs) runs a scalar query through `SqlStore` for each configured provider. [SystemSchemaIntegrationTests](SystemSchemaIntegrationTests.cs) uses separate connections for tests that create tables and write data.
 
+## SELECT result rows
+
+`SqlStoreTests.SelectPreservesRepeatedKeys` compares the ordered results of direct and repeated list queries for partial primary keys, composite unique constraints, joins and `UNION ALL`. It uses a temporary SQLite file by default. To test a server, set `TRIPOUS_SELECT_PROVIDER` to a `DbServerType` name and `TRIPOUS_SELECT_CONNECTION` to a test connection with permission to create and drop tables. Each case creates and drops two uniquely named tables.
+
+```bash
+dotnet test Tripous.Tests --filter FullyQualifiedName~SelectPreservesRepeatedKeys
+```
+
 ## User level combinations
 
 `UserLevelTests` checks all 64 list labels, the 33 lookup choices, substring and exact filters, and profile updates through local and JSON commits. The default uses a temporary SQLite file. Set `TRIPOUS_LEVEL_PROVIDER` to a `DbServerType` name and `TRIPOUS_LEVEL_CONNECTION` to a disposable database or test schema. The test creates and drops one uniquely named user table. Use `Pooling=False` on Firebird.

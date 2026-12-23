@@ -14,6 +14,12 @@ The only Tripous project this library references is [Tripous](../Tripous/ReadMe.
 
 Use [MiniCrm.Lib](../Samples/MiniCrm/MiniCrm.Lib/ReadMe.md) as a small example and [Tripous.Tests](../Tripous.Tests/ReadMe.md) for framework regression checks.
 
+## SELECT result columns
+
+`SqlStore.Select`, `SelectTo` and list queries load column names, types and rows without inferring primary keys or uniqueness from the source tables. A join can repeat an identifier, a projection can omit part of a key, and `UNION ALL` can return identical rows. All of these rows belong in the result.
+
+The reader adapter uses `MissingSchemaAction.Add`. Source constraints such as `NOT NULL` do not automatically carry over to new result columns. Constraints explicitly defined on a destination table still apply. Use an unconstrained destination to retain arbitrary duplicates. SQLite list queries retain their special handling for expressions whose type is unknown until values arrive.
+
 ## Concurrent string resources
 
 When two localizers insert the same missing English key, the first committed value wins. After a duplicate key error, `SysStrResLocalizer` rolls back and reads the stored value in a new transaction before caching it. An explicit `ResourceTranslationService.Save` instead retries once to update the matching translation with the supplied text.
