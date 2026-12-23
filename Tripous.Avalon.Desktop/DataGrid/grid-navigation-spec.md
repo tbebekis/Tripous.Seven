@@ -12,7 +12,7 @@
 - If the current cell is read-only, start the search at its actual position and move in the requested direction.
 - From the last editable cell in a row, `Tab` continues at the first editable cell in the next visible data row.
 - From the first editable cell in a row, `Shift+Tab` continues at the last editable cell in the previous visible data row.
-- If an editor is open, either key first attempts to commit the cell value. After a successful commit, the same navigation rules apply.
+- If an editor is open, either key first attempts to commit the cell value. After a successful commit, move to the next editable cell in the requested direction if one exists. Otherwise, follow the boundary rules below.
 
 ## Arrow Navigation
 - In edit mode, `Left` and `Right` are handled by the inplace editor.
@@ -33,8 +33,9 @@
 
 ## Boundaries
 - `Left` and `Right` stay within the current row. `Tab` and `Shift+Tab` can cross row boundaries as described above.
-- At the first or last editable cell of the entire grid, moving beyond the available rows does not wrap to the opposite end of the grid.
-- Keyboard navigation should not move focus outside the grid while the grid is active.
+- With no editor open, `Tab` at the last editable cell of the entire grid moves focus to the next control in the form's tab order. `Shift+Tab` at the first editable cell moves focus to the previous control.
+- With an editor open at either boundary, the first outward keypress commits a valid value, closes the editor and keeps focus on the same grid cell. Pressing the same key combination again moves focus out of the grid.
+- Neither direction wraps to the opposite end of the grid.
 
 ## Responsibilities
 - `GroupGridBinder` and `UiItemDetails` configure bound columns and detail editors.

@@ -393,6 +393,7 @@ Initial keys:
 - Tab moves to the next editable cell, continuing at the first editable cell of the next visible data row.
 - Shift+Tab moves to the previous editable cell, continuing at the last editable cell of the previous visible data row.
 - Both skip hidden and read-only columns. See the [desktop grid navigation specification](../../Tripous.Avalon.Desktop/DataGrid/grid-navigation-spec.md).
+- At either end of the grid, an outward Tab or Shift+Tab moves focus to the adjacent control in the form's tab order. If an editor is open, the first press commits a valid edit and keeps focus on the cell. The second press leaves the grid.
 - Enter begins edit or commits edit.
 - Escape cancels edit.
 - F2 begins edit.
