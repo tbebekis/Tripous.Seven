@@ -23,6 +23,10 @@ public class AppForm: UserControl, IBroadcasterListener
     /// The modal result of the modal dialog displaying this form.
     /// </summary>
     private ModalResult fModalResult;
+    /// <summary>
+    /// The requested result for the current close attempt.
+    /// </summary>
+    private ModalResult fPendingModalResult;
 
     // ● protected fields
     /// <summary>
@@ -31,6 +35,18 @@ public class AppForm: UserControl, IBroadcasterListener
     protected string fTitleText;
 
     // ● protected
+    /// <summary>
+    /// Gets the result requested by the dialog, or <see cref="ModalResult.None"/> for a direct close.
+    /// Use this in <see cref="CanCloseForm"/> to distinguish OK from Cancel before publication.
+    /// </summary>
+    protected ModalResult PendingModalResult
+    {
+        get
+        {
+            return fPendingModalResult;
+        }
+    }
+
     /// <summary>
     /// Called just before form initialization
     /// </summary>
@@ -274,36 +290,50 @@ public class AppForm: UserControl, IBroadcasterListener
             ParentTabControl.SelectedItem = ParentTabPage;
     }
     /// <summary>
-    /// Returns true if this page can close.
+    /// Returns true if this page can close. The requested dialog result is available through
+    /// <see cref="PendingModalResult"/> while the published result remains unchanged.
     /// </summary>
-    public virtual bool CanCloseForm() => true;
+    public virtual bool CanCloseForm()
+    {
+        return true;
+    }
     /// <summary>
-    /// Closes this page.
-    /// <para>This default implementation it just removes the parent <see cref="ParentTabPage"/> from its parent <see cref="TabControl"/>.</para>
+    /// Checks the close request before publishing a dialog result or returning data to the caller.
+    /// Then removes the parent <see cref="ParentTabPage"/> or closes the parent window.
     /// </summary>
     public virtual void CloseForm()
     {
-        if (CanCloseForm())
+        if (!CanCloseForm())
         {
-            IsClosing = true;
-            try
-            {
-                Closing();
-                
-                if ((ParentTabControl != null) && (ParentTabPage != null))
-                    ParentTabControl.Items.Remove(ParentTabPage);
-                else if (ParentWindow != null)
-                    ParentWindow.Close();
-            }
-            finally
-            {
-                IsClosing = false;
-            }
-
-            Closed();
+            return;
         }
-        
 
+        if (fPendingModalResult != ModalResult.None)
+        {
+            fModalResult = fPendingModalResult;
+            Context.ModalResult = fModalResult;
+            PassResultBack();
+        }
+
+        IsClosing = true;
+        try
+        {
+            Closing();
+            if ((ParentTabControl != null) && (ParentTabPage != null))
+            {
+                ParentTabControl.Items.Remove(ParentTabPage);
+            }
+            else if (ParentWindow != null)
+            {
+                ParentWindow.Close();
+            }
+        }
+        finally
+        {
+            IsClosing = false;
+        }
+
+        Closed();
     }
  
     // ● properties
@@ -375,22 +405,35 @@ public class AppForm: UserControl, IBroadcasterListener
     public bool IsModal => Context.DisplayMode == FormDisplayMode.Dialog;
     /// <summary>
     /// The modal result of the modal dialog displaying this instance.
-    /// <para>Setting this to anything other than <see cref="ModalResult.None"/> closes the container form.</para>
+    /// <para>A non-empty result requests closure. If <see cref="CanCloseForm"/> rejects it,
+    /// the result and caller data remain unchanged and the same request can be retried.</para>
     /// </summary>
     public virtual ModalResult ModalResult
     {
-        get => IsModal ? fModalResult : ModalResult.None;
+        get
+        {
+            return IsModal ? fModalResult : ModalResult.None;
+        }
         set
         {
-            if (IsModal && fModalResult != value)
+            if (!IsModal || fModalResult == value || fPendingModalResult != ModalResult.None)
+            {
+                return;
+            }
+            if (value == ModalResult.None)
             {
                 fModalResult = value;
-                if (fModalResult != ModalResult.None)
-                {
-                    Context.ModalResult = fModalResult;
-                    PassResultBack();
-                    CloseForm();     
-                }
+                return;
+            }
+
+            fPendingModalResult = value;
+            try
+            {
+                CloseForm();
+            }
+            finally
+            {
+                fPendingModalResult = ModalResult.None;
             }
         }
     }
