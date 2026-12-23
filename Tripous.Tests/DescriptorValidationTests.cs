@@ -23,7 +23,7 @@ public class DescriptorValidationTests
         ModuleDef Module = new() { Name = "Customer" };
         Module.Table.Name = "Customer";
         Module.Table.Fields.Add(new FieldDef { Name = "Id" });
-        TableDef Detail = new() { Name = "Address" };
+        TableDef Detail = new() { Name = "Address", DetailField = "Id" };
         Detail.Fields.Add(new FieldDef { Name = "Id" });
         FieldDef Field = new() { Name = "Amount", DataType = DataFieldType.Integer, DefaultValue = "bad" };
         Detail.Fields.Add(Field);

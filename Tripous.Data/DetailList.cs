@@ -22,7 +22,10 @@ public class DetailList : System.Collections.ObjectModel.Collection<MemTable>
     {
         RefreshFromMaster();
     }
-    void CheckSubtree()
+    /// <summary>
+    /// Validates every descendant relation before activation or recursive deletion.
+    /// </summary>
+    internal void CheckSubtree()
     {
         foreach (MemTable Detail in this)
         {

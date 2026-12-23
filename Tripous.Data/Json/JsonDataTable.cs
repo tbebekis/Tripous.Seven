@@ -245,7 +245,7 @@ public class JsonDataTable
     /// <summary>
     /// Gets or sets the detail field name.
     /// </summary>
-    public string DetailField { get; set; } = "Id";
+    public string DetailField { get; set; } = "";
     /// <summary>
     /// Gets or sets the master table name.
     /// </summary>

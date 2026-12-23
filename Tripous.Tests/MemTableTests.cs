@@ -1371,6 +1371,116 @@ public class MemTableTests
         Assert.Throws<ArgumentException>(() => Detail.GetChildRows(MasterRow));
     }
     /// <summary>
+    /// Neither Id nor the detail key may silently stand in for the missing link.
+    /// </summary>
+    [Fact]
+    public void ExplicitDetailFieldRequiredBeforeUse()
+    {
+        using (MemTable tblMaster = new("Orders"))
+        using (MemTable tblChild = new("Lines") { KeyField = "OrderId" })
+        using (MemTable tblCopy = new())
+        {
+            tblMaster.AddDetail(tblChild);
+            tblMaster.Columns.Add("Id", typeof(int));
+            tblChild.Columns.Add("OrderId", typeof(int));
+            tblChild.Columns.Add("Id", typeof(int));
+            DataRow Parent = tblMaster.Rows.Add(1);
+            tblMaster.Rows.Add(2);
+            DataRow First = tblChild.Rows.Add(1, 2);
+            DataRow Second = tblChild.Rows.Add(2, 1);
+            tblChild.AcceptChanges();
+            Assert.Equal("Id", tblMaster.KeyField);
+            Assert.Equal("Id", tblChild.MasterField);
+            Assert.Empty(tblChild.DetailFields);
+            Assert.Empty(tblChild.DetailField);
+            Assert.Empty(new JsonDataTable().DetailField);
+            Assert.Empty(new JsonDataTable(tblChild).DetailField);
+            tblCopy.CopyFrom(tblMaster);
+            Assert.Empty(tblCopy.Details[0].DetailFields);
+            Assert.Throws<InvalidOperationException>(() => tblMaster.DetailsActive = true);
+            Assert.False(tblMaster.DetailsActive);
+            Assert.Throws<InvalidOperationException>(() => tblChild.GetChildRows(Parent));
+            Assert.Throws<InvalidOperationException>(() => tblMaster.DeleteDetailRows(Parent));
+            Assert.Equal(DataRowState.Unchanged, First.RowState);
+            Assert.Equal(DataRowState.Unchanged, Second.RowState);
+            tblChild.DetailField = "OrderId";
+            tblMaster.DetailsActive = true;
+            Assert.Same(First, Assert.Single(tblChild.GetChildRows(Parent)));
+            tblMaster.DeleteDetailRows(Parent);
+            Assert.Equal(DataRowState.Deleted, First.RowState);
+            Assert.Equal(DataRowState.Unchanged, Second.RowState);
+        }
+    }
+
+    /// <summary>
+    /// A single assignment cannot complete a composite relation using parts of the key.
+    /// </summary>
+    [Fact]
+    public void CompositeDetailMappingMustBeComplete()
+    {
+        using (MemTable tblMaster = new("Orders"))
+        using (MemTable tblChild = new("Lines"))
+        using (MemTable tblCopy = new())
+        {
+            tblMaster.Columns.Add("Id", typeof(int));
+            tblMaster.Columns.Add("Zone", typeof(int));
+            tblChild.Columns.Add("Id", typeof(int));
+            tblChild.Columns.Add("Zone", typeof(int));
+            tblChild.Columns.Add("OrderId", typeof(int));
+            tblChild.KeyFields = ["Id", "Zone"];
+            tblChild.MasterFields = ["Id", "Zone"];
+            tblChild.DetailField = "OrderId";
+            tblMaster.AddDetail(tblChild);
+            DataRow Parent = tblMaster.Rows.Add(1, 2);
+            Assert.Throws<InvalidOperationException>(() => tblChild.GetChildRows(Parent));
+            tblChild.DetailFields = ["OrderId", " "];
+            Assert.Throws<InvalidOperationException>(() => tblMaster.DetailsActive = true);
+            tblChild.DetailFields = ["OrderId", "Zone"];
+            tblMaster.DetailsActive = true;
+            tblCopy.CopyFrom(tblMaster);
+            Assert.Equal(tblChild.DetailFields, tblCopy.Details[0].DetailFields);
+            Assert.NotSame(tblChild.DetailFields, tblCopy.Details[0].DetailFields);
+        }
+    }
+
+    /// <summary>
+    /// A malformed later branch must prevent deletion even when its parent has no matching rows.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DeleteDetailRowsValidatesTheWholeSubtreeFirst(bool HasUnrelatedParent)
+    {
+        using (MemTable tblMaster = CreateTable())
+        using (MemTable tblFirst = new("First") { DetailField = "Id" })
+        using (MemTable tblLater = new("Later") { DetailField = "Id" })
+        using (MemTable tblLeaf = new("Leaf"))
+        {
+            tblFirst.Columns.Add("Id", typeof(int));
+            tblLater.Columns.Add("Id", typeof(int));
+            tblLeaf.Columns.Add("Id", typeof(int));
+            tblMaster.AddDetail(tblFirst);
+            tblMaster.AddDetail(tblLater);
+            tblLater.AddDetail(tblLeaf);
+            DataRow Parent = tblMaster.Rows.Add(1);
+            DataRow Child = tblFirst.Rows.Add(1);
+            tblFirst.AcceptChanges();
+            if (HasUnrelatedParent)
+            {
+                tblLater.Rows.Add(2);
+            }
+            int Deletions = 0;
+            tblFirst.RowDeleting += (Sender, Args) => Deletions++;
+            Assert.Throws<InvalidOperationException>(() => tblMaster.DeleteDetailRows(Parent));
+            Assert.Equal(0, Deletions);
+            Assert.Equal(DataRowState.Unchanged, Child.RowState);
+            tblLeaf.DetailField = "Id";
+            tblMaster.DeleteDetailRows(Parent);
+            Assert.Equal(DataRowState.Deleted, Child.RowState);
+        }
+    }
+
+    /// <summary>
     /// Single-field accessors update their first mapping without changing other fields.
     /// </summary>
     [Fact]
@@ -1379,12 +1489,15 @@ public class MemTableTests
         MemTable Table = new("Item") { KeyFields = new[] { "Key1", "Key2" }, MasterFields = new[] { "Parent1", "Parent2" } };
         Assert.Equal("Key1", Table.KeyField);
         Assert.Equal("Parent1", Table.MasterField);
-        Assert.Equal("Key1", Table.DetailField);
+        Assert.Empty(Table.DetailField);
         Table.DetailField = "Detail1";
         Table.MasterField = "Master1";
         Assert.Equal(new[] { "Key1", "Key2" }, Table.KeyFields);
         Assert.Equal(new[] { "Master1", "Parent2" }, Table.MasterFields);
-        Assert.Equal(new[] { "Detail1", "Key2" }, Table.DetailFields);
+        Assert.Equal(new[] { "Detail1" }, Table.DetailFields);
+        Table.DetailFields = ["First", "Second"];
+        Table.DetailField = "Detail1";
+        Assert.Equal(new[] { "Detail1", "Second" }, Table.DetailFields);
         Table.KeyField = "Id";
         Assert.Equal(new[] { "Id", "Key2" }, Table.KeyFields);
         Assert.Equal("Detail1", Table.DetailField);

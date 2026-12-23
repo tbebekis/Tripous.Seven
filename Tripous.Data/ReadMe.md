@@ -48,6 +48,14 @@ The application users list displays all 64 combinations of the six individual fl
 
 Account creation, password changes and resets write `PasswordChangedAt` in UTC in the same statement as the password hash and salt. Existing null timestamps remain unknown until the next successful password assignment.
 
+## Explicit detail fields
+
+`MemTable.KeyFields` and `MasterFields` default to `Id`. A detail starts with an empty `DetailFields` array. Set `DetailField` even when the link is also the primary key. For composite relations, supply every column in the same order as `MasterFields`. Assigning the singular property changes only the first entry.
+
+An inactive tree can be assembled in stages. Activation and `GetChildRows` require complete mappings. Before deleting descendants, `DeleteDetailRows` checks the entire subtree, including empty branches. An invalid mapping leaves every row untouched.
+
+Every detail descriptor needs a `DetailField`, for example `Orders.AddDetail("Lines", "Id", "OrderId")`. The JSON field keeps its name and defaults to an empty string. Update any hand-built descriptors or packets that relied on an inferred key.
+
 ## Detail ownership during commit
 
 `TableSet.Commit` and `CommitBatch` use the same checks for local and reconstructed items. Every detail must have a unique key and an unambiguous parent. New rows may refer to a new parent through its temporary key. A deleted child may refer to a deleted parent. Active rows cannot refer to deleted parents.

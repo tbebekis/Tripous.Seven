@@ -389,7 +389,7 @@ public class TableDefTests
     {
         TableDef Table = new();
         Assert.Equal("Id", Table.KeyField);
-        Assert.Equal("Id", Table.DetailField);
+        Assert.Empty(Table.DetailField);
         Assert.Throws<InvalidOperationException>(() => Table.CheckDescriptor());
         Table.Name = "Customer";
         Assert.Throws<InvalidOperationException>(() => Table.CheckDescriptor());
@@ -398,6 +398,30 @@ public class TableDefTests
         Table.KeyField = "";
         Assert.Throws<InvalidOperationException>(() => Table.CheckDescriptor());
     }
+    /// <summary>
+    /// Matching key names are valid only when explicitly mapped by the detail.
+    /// </summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void DetailDescriptorRequiresExplicitLink(string Field)
+    {
+        TableDef Parent = new() { Name = "Parent" };
+        Parent.Fields.Add(new FieldDef { Name = "Id" });
+        TableDef Child = Parent.AddDetail("Child", "Id", Field);
+        Child.Fields.Add(new FieldDef { Name = "Id" });
+        Assert.Contains("DetailField", Assert.Throws<InvalidOperationException>(Parent.CheckDescriptor).Message);
+        Assert.Throws<InvalidOperationException>(Child.CheckDescriptor);
+        Child.DetailField = "Id";
+        Parent.CheckDescriptor();
+        using (MemTable tblChild = Child.CreateDescriptorTable())
+        {
+            Assert.Equal("Id", tblChild.DetailField);
+            Assert.Equal("Id", new JsonDataTable(tblChild).DetailField);
+        }
+    }
+
     /// <summary>
     /// Updating references connects fields and nested details to their owners.
     /// </summary>

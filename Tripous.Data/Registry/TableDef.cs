@@ -50,7 +50,8 @@ public class TableDef : BaseDef
     /// </summary>
     internal (FieldDef Master, FieldDef Detail) GetRelationFields(TableDef Detail)
     {
-        return (FindField(GetMasterRelationFieldName(Detail)), Detail.FindField(GetDetailRelationFieldName(Detail)));
+        Detail.RequireDetailField();
+        return (FindField(GetMasterRelationFieldName(Detail)), Detail.FindField(Detail.DetailField));
     }
 
     // ● public
@@ -467,6 +468,10 @@ public class TableDef : BaseDef
     {
         CheckTreeTopology();
         base.CheckDescriptor();
+        if (Master != null)
+        {
+            RequireDetailField();
+        }
         DataTableDef.ValidateIdentifier(Name);
         if (string.IsNullOrWhiteSpace(KeyField))
             throw new InvalidOperationException(Texts.GS($"E_{GetType()}_NoKeyField", "Table key field is required."));
@@ -495,7 +500,7 @@ public class TableDef : BaseDef
             if (MasterFieldDef == null)
                 throw new InvalidOperationException($"Detail table '{Detail.Name}' refers to missing master field '{GetMasterRelationFieldName(Detail)}' on '{Name}'.");
             if (DetailFieldDef == null)
-                throw new InvalidOperationException($"Detail table '{Detail.Name}' has no relation field '{GetDetailRelationFieldName(Detail)}'.");
+                throw new InvalidOperationException($"Detail table '{Detail.Name}' has no relation field '{Detail.DetailField}'.");
             if (!string.IsNullOrWhiteSpace(MasterFieldDef.Expression) || !string.IsNullOrWhiteSpace(DetailFieldDef.Expression))
                 throw new InvalidOperationException($"Master-detail fields for '{Detail.Name}' cannot be computed.");
             Type MasterType = GetRelationFieldType(MasterFieldDef.DataType);
@@ -531,10 +536,15 @@ public class TableDef : BaseDef
     static string GetMasterRelationFieldName(TableDef Detail)
         => string.IsNullOrWhiteSpace(Detail.MasterField) ? "Id" : Detail.MasterField;
     /// <summary>
-    /// Resolves the detail column name, defaulting to the detail's key.
+    /// Requires the child column even when it has the same name as the primary key.
     /// </summary>
-    static string GetDetailRelationFieldName(TableDef Detail)
-        => string.IsNullOrWhiteSpace(Detail.DetailField) ? Detail.KeyField : Detail.DetailField;
+    void RequireDetailField()
+    {
+        if (string.IsNullOrWhiteSpace(DetailField))
+        {
+            throw new InvalidOperationException($"Detail table '{Name}' requires an explicit DetailField.");
+        }
+    }
 
     void CheckTreeTopology()
     {
@@ -759,11 +769,11 @@ public class TableDef : BaseDef
         }
     }
     /// <summary>
-    /// Gets or sets the detail field name, falling back to the key field.
+    /// Gets or sets the explicit detail field name. A top table needs no detail field.
     /// </summary>
     public string DetailField
     {
-        get => fDetailField ?? KeyField;
+        get => fDetailField ?? "";
         set
         {
             if (fDetailField == value)

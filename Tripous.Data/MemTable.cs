@@ -69,7 +69,7 @@ public class MemTable : DataTable, IRowProvider, IRowProviderHost
     MemTable fMasterBeforeEventsDisabled;
     DetailList fDetails;
     TableSqls fSqls;
-    string[] fDetailFields;
+    string[] fDetailFields = [];
     bool fApplyingRowFilters;
     bool fViewSyncPending;
     bool fDetailRefreshPending;
@@ -238,6 +238,10 @@ public class MemTable : DataTable, IRowProvider, IRowProviderHost
             throw new InvalidOperationException($"Invalid master-detail field mapping for '{TableName}'.");
         for (int Index = 0; Index < MasterFields.Length; Index++)
         {
+            if (string.IsNullOrWhiteSpace(MasterFields[Index]) || string.IsNullOrWhiteSpace(DetailFields[Index]))
+            {
+                throw new InvalidOperationException($"Incomplete master-detail field mapping for '{TableName}'.");
+            }
             DataColumn Parent = Master.Columns[MasterFields[Index]];
             DataColumn Child = Columns[DetailFields[Index]];
             if (Parent == null || Child == null || Parent.DataType != Child.DataType)
@@ -651,7 +655,7 @@ public class MemTable : DataTable, IRowProvider, IRowProviderHost
                         ImportRow(Row);
                     KeyFields = Source.KeyFields?.ToArray();
                     MasterFields = Source.MasterFields?.ToArray();
-                    fDetailFields = Source.fDetailFields?.ToArray();
+                    fDetailFields = Source.DetailFields.ToArray();
                     AutoGenerateGuidKeys = Source.AutoGenerateGuidKeys;
                     Sqls.AssignFrom(Source.Sqls);
                     CurrentRow = Rows.Cast<DataRow>().FirstOrDefault(IsValidRow);
@@ -856,13 +860,21 @@ public class MemTable : DataTable, IRowProvider, IRowProviderHost
         ArgumentNullException.ThrowIfNull(MasterRow);
         if (!ReferenceEquals(MasterRow.Table, this) || MasterRow.RowState == DataRowState.Deleted || MasterRow.RowState == DataRowState.Detached)
             throw new ArgumentException("The row must be an active row of this table.", nameof(MasterRow));
+        Details.CheckSubtree();
+        DeleteValidatedDetailRows(MasterRow);
+    }
+    /// <summary>
+    /// Deletes children only after all mappings, including empty branches, have been checked.
+    /// </summary>
+    void DeleteValidatedDetailRows(DataRow MasterRow)
+    {
         foreach (MemTable Detail in Details)
         {
-            foreach (DataRow Row in Detail.GetChildRows(MasterRow))
+            foreach (DataRow Row in Detail.Select(Detail.CreateRelationFilter(MasterRow)))
             {
                 if (Row.RowState == DataRowState.Deleted || Row.RowState == DataRowState.Detached)
                     continue;
-                Detail.DeleteDetailRows(Row);
+                Detail.DeleteValidatedDetailRows(Row);
                 Row.Delete();
             }
         }
@@ -1049,7 +1061,11 @@ public class MemTable : DataTable, IRowProvider, IRowProviderHost
     /// <summary>
     /// Gets or sets the detail fields paired with the master fields.
     /// </summary>
-    public string[] DetailFields { get => fDetailFields ?? KeyFields; set => fDetailFields = value; }
+    public string[] DetailFields
+    {
+        get => fDetailFields;
+        set => fDetailFields = value ?? [];
+    }
     /// <summary>
     /// Gets or sets the first table key field.
     /// </summary>
@@ -1083,15 +1099,20 @@ public class MemTable : DataTable, IRowProvider, IRowProviderHost
     /// </summary>
     public string DetailField
     {
-        get => DetailFields != null && DetailFields.Length > 0 ? DetailFields[0] : "";
+        get => fDetailFields.Length > 0 ? fDetailFields[0] ?? "" : "";
         set
         {
-            if (fDetailFields == null)
-                fDetailFields = KeyFields?.ToArray() ?? Array.Empty<string>();
             if (fDetailFields.Length == 0)
-                fDetailFields = new[] { value };
+            {
+                if (!string.IsNullOrWhiteSpace(value))
+                {
+                    fDetailFields = [value];
+                }
+            }
             else
-                fDetailFields[0] = value;
+            {
+                fDetailFields[0] = value ?? "";
+            }
         }
     }
     /// <summary>
