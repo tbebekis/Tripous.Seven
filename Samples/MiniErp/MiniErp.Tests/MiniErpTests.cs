@@ -476,6 +476,22 @@ where name in ('IsSalesDefault', 'IsPurchaseDefault')")));
     }
 
     /// <summary>
+    /// A legacy combined level cannot authorize an existing session or refresh its tokens.
+    /// </summary>
+    [Fact]
+    public void SessionRejectsCombinedLevel()
+    {
+        AppUser User = CreateFirstUser();
+        Registry.RegisterSchemas(fConnection.Name, IncludeWebApi: true).Execute();
+        WebApi.ApiSessions Sessions = new(fConnection, new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider());
+        WebApi.TokenResponse Tokens = Sessions.CreateSession(User);
+        Assert.NotNull(Sessions.Authenticate(Tokens.AccessToken, out _));
+        fStore.ExecSql("update SYS_APP_USER set UserLevelId = 4100");
+        Assert.Null(Sessions.Authenticate(Tokens.AccessToken, out _));
+        Assert.Null(Sessions.Refresh(Tokens.RefreshToken));
+    }
+
+    /// <summary>
     /// A rejected session insert rolls back LastLoginAt. A later reset revokes a committed login.
     /// </summary>
     [Fact]

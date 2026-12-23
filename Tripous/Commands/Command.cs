@@ -26,12 +26,7 @@ public class Command
     /// </summary>
     internal bool CanAccessUser(AppUser User)
     {
-        UserLevel Level = User?.UserLevel ?? UserLevel.None;
-        if ((Level & UserLevel.Admin) != 0)
-            Level |= UserLevel.User;
-        if ((Level & UserLevel.User) != 0)
-            Level |= UserLevel.Guest;
-        return (Level & UserLevel.God) != 0 || (Level & Definition.SecurityLevel) == Definition.SecurityLevel;
+        return UserLevels.CanAccess(User?.UserLevel ?? UserLevel.None, Definition.SecurityLevel);
     }
 
     // ● public

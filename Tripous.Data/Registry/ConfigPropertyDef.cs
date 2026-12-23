@@ -59,12 +59,7 @@ public class ConfigPropertyDef : BaseDef
     /// </summary>
     public bool CanAccess(UserContext Context)
     {
-        UserLevel Level = Context?.CurrentUser?.UserLevel ?? UserLevel.None;
-        if ((Level & UserLevel.Admin) != 0)
-            Level |= UserLevel.User;
-        if ((Level & UserLevel.User) != 0)
-            Level |= UserLevel.Guest;
-        return (Level & UserLevel.God) != 0 || (Level & SecurityLevel) == SecurityLevel;
+        return UserLevels.CanAccess(Context?.CurrentUser?.UserLevel ?? UserLevel.None, SecurityLevel);
     }
 
     // ● properties
@@ -75,7 +70,14 @@ public class ConfigPropertyDef : BaseDef
     /// <summary>
     /// Gets or sets the minimum user level required to view or modify this configuration property.
     /// </summary>
-    public UserLevel SecurityLevel { get; set; }
+    public UserLevel SecurityLevel
+    {
+        get;
+        set
+        {
+            field = UserLevels.Check(value);
+        }
+    }
     /// <summary>
     /// Gets or sets the value kind of the property. Determines how the value is edited, validated, serialized and displayed.
     /// </summary>

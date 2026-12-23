@@ -199,7 +199,7 @@ order by Id"
             JsonDataModule InvalidPacket = new(Module);
             Assert.Throws<InvalidOperationException>(() => Users.Create(Actor).JsonCommit(InvalidPacket));
             Module.Cancel();
-            foreach (int Invalid in new[] { 16, 18, -1 })
+            foreach (int Invalid in new[] { 6, 4100, 16, 18, -1 })
             {
                 Assert.True(Module.Edit(Id));
                 Module.CurrentRow["UserLevelId"] = Invalid;
@@ -207,10 +207,10 @@ order by Id"
                 Module.Cancel();
             }
             Assert.True(Module.Edit(Id));
-            UserLevel Levels = UserLevel.Admin | UserLevel.User;
-            Module.CurrentRow["UserLevelId"] = (int)Levels;
+            UserLevel Level = UserLevel.Admin;
+            Module.CurrentRow["UserLevelId"] = (int)Level;
             Module.Commit(true);
-            Assert.Equal(Levels, Accounts.FindActiveProfile(Id).UserLevel);
+            Assert.Equal(Level, Accounts.FindActiveProfile(Id).UserLevel);
         }
         finally
         {

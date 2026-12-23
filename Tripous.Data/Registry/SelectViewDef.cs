@@ -24,21 +24,7 @@ public class SelectViewDef : BaseDef
     /// </summary>
     public bool CanAccess(AppUser User)
     {
-        UserLevel Level = User?.UserLevel ?? UserLevel.None;
-        if ((Level & UserLevel.God) != 0)
-        {
-            return true;
-        }
-        if ((Level & UserLevel.Admin) != 0)
-        {
-            Level |= UserLevel.User;
-        }
-        if ((Level & UserLevel.User) != 0)
-        {
-            Level |= UserLevel.Guest;
-        }
-
-        return (Level & SecurityLevel) == SecurityLevel;
+        return UserLevels.CanAccess(User?.UserLevel ?? UserLevel.None, SecurityLevel);
     }
     /// <summary>
     /// Creates the configured view implementation.
@@ -68,7 +54,14 @@ public class SelectViewDef : BaseDef
     /// <summary>
     /// Gets or sets the minimum security level required to open the view.
     /// </summary>
-    public UserLevel SecurityLevel { get; set; }
+    public UserLevel SecurityLevel
+    {
+        get;
+        set
+        {
+            field = UserLevels.Check(value);
+        }
+    }
     /// <summary>
     /// Gets or sets the query and its filter definitions.
     /// </summary>

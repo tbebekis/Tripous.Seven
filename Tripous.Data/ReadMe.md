@@ -48,11 +48,21 @@ For password login, the Web APIs use the `Authenticate` overload with an `Action
 
 `SysAppUserDataModule` validates the JSON tree and copies only editable profile fields onto the current database row. Its updates exclude `UserName`, `LastLoginAt` and `PasswordChangedAt`. Local changes to those fields are rejected. Concurrent profile edits still use the last saved values.
 
-`UserLevelId` is a flags mask. Profile commits reject bits outside the declared `UserLevel` values and accept combinations of known bits subject to the existing God account restrictions.
+`UserLevelId` stores exactly one level. The application users list and lookup share the same seven values. The IDs remain stable.
 
-The application users list displays all 64 combinations of the six individual flags in numeric order. For example, 6 displays as `User, Admin`. The text filter defaults to `Contains`, so both `Admin` and `Adm` match that row. Choose `Equal` with `Admin` to select only the standalone level.
+| Level | ID | Access |
+| --- | ---: | --- |
+| None | 0 | Unrestricted resources only |
+| Guest | 1 | Guest |
+| User | 2 | User and Guest |
+| Admin | 4 | Admin, User and Guest |
+| ClientApp | 8 | ClientApp |
+| Service | 256 | Service |
+| God | 4096 | All defined levels |
 
-`UserLevelLookupSource` supplies 33 choices, comprising the 32 combinations without God and God alone. Existing combinations such as `Admin, God` appear in the list but have no matching option in the editor. Editing other fields must preserve the stored mask. The server still rejects assigning God or changing a God account's mask. Registration supports up to ten distinct single bits to bound the number of SQL CASE branches.
+A requirement of `None` permits everyone, including callers without a user context. Commands, modules, forms, select views and configuration properties share `UserLevels.CanAccess`. The server enforces the requirement using its own user context. The `JsonDataModule.SecurityLevel` array contains one name or is empty for `None`.
+
+Before upgrading, check accounts for combined or undefined IDs. For example, an account with ID 4100 cannot sign in or renew its session. Tripous rejects invalid levels without automatically changing stored data. Only first account setup can grant God. Profile edits cannot demote or deactivate that account.
 
 Account creation, password changes and resets write `PasswordChangedAt` in UTC in the same statement as the password hash and salt. Existing null timestamps remain unknown until the next successful password assignment.
 

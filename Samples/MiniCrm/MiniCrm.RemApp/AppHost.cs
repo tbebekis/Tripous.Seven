@@ -395,7 +395,7 @@ static internal class AppHost
     /// </summary>
     static void RegisterCommands(MainWindow Main, string UserName, string Level)
     {
-        Enum.TryParse(Level, ignoreCase: true, out UserLevel CurrentLevel);
+        UserLevel CurrentLevel = UserLevels.Parse(Level);
         RemAppCommandRegistry Commands = new(CurrentLevel);
         Commands.RegisterLocal(fCommandDefs.Get("ShowAppFolder"), Main.ShowAppFolder);
         Commands.RegisterLocal(fCommandDefs.Get("ApplicationSettings"), _ => ShowApplicationSettingsAsync(Main));

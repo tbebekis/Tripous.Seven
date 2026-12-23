@@ -90,7 +90,7 @@ internal sealed class SchemaModule
                 WebItemViewName = Value;
                 break;
             case "SECURITYLEVEL":
-                if (!Enum.TryParse(Value, ignoreCase: true, out UserLevel Level))
+                if (!UserLevels.TryParse(Value, out UserLevel Level))
                 {
                     throw new FormatException($"Invalid security level '{Value}'.");
                 }

@@ -27,9 +27,16 @@ public sealed class AppUser
     /// </summary>
     public string FullName { get; init; }
     /// <summary>
-    /// Gets the user's assigned levels.
+    /// Gets the user's assigned level.
     /// </summary>
-    public UserLevel UserLevel { get; init; }
+    public UserLevel UserLevel
+    {
+        get;
+        init
+        {
+            field = UserLevels.Check(value);
+        }
+    }
     /// <summary>
     /// Gets the user's email address.
     /// </summary>
@@ -59,13 +66,13 @@ public sealed class AppUser
     /// </summary>
     public string Remarks { get; init; }
     /// <summary>
-    /// Gets whether the user has the administrator flag.
+    /// Gets whether the user is an administrator.
     /// </summary>
-    public bool IsAdmin => (UserLevel & UserLevel.Admin) == UserLevel.Admin;
+    public bool IsAdmin => UserLevel == UserLevel.Admin;
     /// <summary>
-    /// Gets whether the user has the God flag.
+    /// Gets whether the user is God.
     /// </summary>
-    public bool IsGod => (UserLevel & UserLevel.God) == UserLevel.God;
+    public bool IsGod => UserLevel == UserLevel.God;
     /// <summary>
     /// Gets the custom properties associated with the user.
     /// </summary>

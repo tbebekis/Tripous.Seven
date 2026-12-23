@@ -13,6 +13,18 @@ namespace Tripous.Data;
 /// </summary>
 public class JsonDataModule
 {
+    // ● private
+    /// <summary>
+    /// Checks the packet on assignment and before serializing a potentially modified list.
+    /// </summary>
+    static void CheckSecurityLevel(List<string> Names)
+    {
+        if (Names == null || Names.Count > 1 || Names.Count == 1 && !Enum.GetNames<UserLevel>().Contains(Names[0]))
+        {
+            throw new JsonException("Expected an empty array or one user level name.");
+        }
+    }
+
     // ● constructor
     /// <summary>
     /// Creates an empty data module packet.
@@ -34,9 +46,10 @@ public class JsonDataModule
         Description = Source.ModuleDef.Description;
         IsSingleSelect = Source.ModuleDef.IsSingleSelect;
         UseFilters = Source.ModuleDef.UseFilters;
-        SecurityLevel.AddRange(Enum.GetValues<UserLevel>()
-            .Where(Level => Level != UserLevel.None && (Source.ModuleDef.SecurityLevel & Level) == Level)
-            .Select(Level => Level.ToString()));
+        if (Source.ModuleDef.SecurityLevel != UserLevel.None)
+        {
+            SecurityLevel = [Source.ModuleDef.SecurityLevel.ToString()];
+        }
         RowVersionFieldName = Source.ModuleDef.RowVersionFieldName;
         RequireRowVersionOnDelete = Source.ModuleDef.RequireRowVersionOnDelete;
         ItemCaptionField = Source.ModuleDef.ItemCaptionField;
@@ -76,11 +89,22 @@ public class JsonDataModule
     /// </summary>
     public bool UseFilters { get; set; } = true;
     /// <summary>
-    /// Gets or sets the names of the module's required UserLevel flags.
-    /// For example, User and Service are sent as two entries. None uses an empty list.
+    /// Gets or sets the required level as one name or an empty array for None.
     /// The server enforces access using the user's context before creating the module.
     /// </summary>
-    public List<string> SecurityLevel { get; set; } = new();
+    public List<string> SecurityLevel
+    {
+        get
+        {
+            CheckSecurityLevel(field);
+            return field;
+        }
+        set
+        {
+            CheckSecurityLevel(value);
+            field = value.Count == 1 && value[0] == nameof(UserLevel.None) ? new() : value;
+        }
+    } = new();
     /// <summary>
     /// Gets or sets the name of the version field to read from the selected list row.
     /// </summary>

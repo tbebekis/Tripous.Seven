@@ -101,14 +101,7 @@ public class ModuleDef : BaseDef
     /// </summary>
     public bool CanAccess(AppUser User)
     {
-        UserLevel Level = User?.UserLevel ?? UserLevel.None;
-        if ((Level & UserLevel.God) != 0)
-            return true;
-        if ((Level & UserLevel.Admin) != 0)
-            Level |= UserLevel.User;
-        if ((Level & UserLevel.User) != 0)
-            Level |= UserLevel.Guest;
-        return (Level & SecurityLevel) == SecurityLevel;
+        return UserLevels.CanAccess(User?.UserLevel ?? UserLevel.None, SecurityLevel);
     }
 
     /// <summary>
@@ -179,10 +172,17 @@ public class ModuleDef : BaseDef
     public bool GuidOids => (Table?.FindField(Table.KeyField)?.DataType ?? DbConfig.DefaultPrimaryKeyType) == DataFieldType.String;
 
     /// <summary>
-    /// Gets or sets the user levels required to access the module.
+    /// Gets or sets the user level required to access the module.
     /// None allows callers without a user context.
     /// </summary>
-    public UserLevel SecurityLevel { get; set; }
+    public UserLevel SecurityLevel
+    {
+        get;
+        set
+        {
+            field = UserLevels.Check(value);
+        }
+    }
     /// <summary>
     /// Gets or sets the group under which the module is listed.
     /// </summary>

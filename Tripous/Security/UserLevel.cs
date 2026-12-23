@@ -12,7 +12,7 @@ namespace Tripous;
 /// The level of a user, i.e. Guest, Admin, User, etc.
 /// <para>CAUTION: Do NOT change the numbers. This type is used in systems, such as BC, where Options or Enums are zero-based.</para>
 /// </summary>
-[Flags, TypeStore]
+[TypeStore]
 public enum UserLevel
 {
     /// <summary>

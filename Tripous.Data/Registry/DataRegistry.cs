@@ -51,6 +51,10 @@ static public class DataRegistry
     static public ModuleDef AddOrUpdateModule(string Name, string TitleKey = null, string ClassName = null,
         string ListSelectSql = null, bool? IsSingleSelect = null, UserLevel? SecurityLevel = null)
     {
+        if (SecurityLevel.HasValue)
+        {
+            UserLevels.Check(SecurityLevel.Value);
+        }
         ArgumentException.ThrowIfNullOrWhiteSpace(Name);
         ModuleDef Definition = Modules.Find(Name);
         if (Definition == null)
@@ -257,6 +261,10 @@ static public class DataRegistry
     static public SelectViewDef AddOrUpdateSelectView(string Name, string SqlText = null, string TitleKey = null,
         string ClassName = null, string ConnectionName = null, UserLevel? SecurityLevel = null)
     {
+        if (SecurityLevel.HasValue)
+        {
+            UserLevels.Check(SecurityLevel.Value);
+        }
         ArgumentException.ThrowIfNullOrWhiteSpace(Name);
         SelectViewDef Definition = SelectViews.Find(Name);
         if (Definition == null)

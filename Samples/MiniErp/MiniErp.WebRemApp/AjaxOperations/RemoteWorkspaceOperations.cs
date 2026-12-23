@@ -46,7 +46,7 @@ public sealed class RemoteWorkspaceOperations : AjaxOperation
             case "APP.GETCOMMANDS":
                 Result["Commands"] = Session.Commands
                     .Where(Command => Command.Name != "ShowAppFolder"
-                        && (Command.SecurityLevel == UserLevel.None || Session.User.IsAdmin || Session.User.IsGod))
+                        && UserLevels.CanAccess(Session.User.UserLevel, Command.SecurityLevel))
                     .SelectMany(Command =>
                     {
                         object Entry = CreateCommand(Command.Name,

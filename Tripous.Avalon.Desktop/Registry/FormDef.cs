@@ -23,22 +23,6 @@ public class FormDef: BaseDef
     UserLevel fSecurityLevel;
     DefList<ItemFactBoxDef> fFactBoxes;
 
-    // ● private methods
-    bool IsAllowed(UserLevel UserLevel)
-    {
-        if (SecurityLevel == UserLevel.None)
-            return true;
-        if ((UserLevel & UserLevel.God) == UserLevel.God)
-            return true;
-        if ((UserLevel & UserLevel.Admin) == UserLevel.Admin)
-            return SecurityLevel == UserLevel.Admin || SecurityLevel == UserLevel.User || SecurityLevel == UserLevel.Guest;
-        if ((UserLevel & UserLevel.User) == UserLevel.User)
-            return SecurityLevel == UserLevel.User || SecurityLevel == UserLevel.Guest;
-        if ((UserLevel & UserLevel.Guest) == UserLevel.Guest)
-            return SecurityLevel == UserLevel.Guest;
-        return (UserLevel & SecurityLevel) == SecurityLevel;
-    }
-
     // ● protected methods
     /// <summary>
     /// Returns the title key for this instance.
@@ -77,8 +61,7 @@ public class FormDef: BaseDef
     /// </summary>
     public bool CanAccess(AppUser User)
     {
-        UserLevel UserLevel = User != null ? User.UserLevel : UserLevel.None;
-        return IsAllowed(UserLevel);
+        return UserLevels.CanAccess(User?.UserLevel ?? UserLevel.None, SecurityLevel);
     }
 
     // ● properties
@@ -149,7 +132,14 @@ public class FormDef: BaseDef
     public UserLevel SecurityLevel
     {
         get => fSecurityLevel;
-        set { if (fSecurityLevel != value) { fSecurityLevel = value; NotifyPropertyChanged(nameof(SecurityLevel)); } }
+        set
+        {
+            if (fSecurityLevel != value)
+            {
+                fSecurityLevel = UserLevels.Check(value);
+                NotifyPropertyChanged(nameof(SecurityLevel));
+            }
+        }
     }
     /// <summary>
     /// The FactBoxes displayed by the item page of this form.

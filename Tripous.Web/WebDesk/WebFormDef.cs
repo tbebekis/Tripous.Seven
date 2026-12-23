@@ -43,25 +43,6 @@ public class WebFormDef : BaseDef
     UserLevel fSecurityLevel;
     DefList<ItemFactBoxDef> fFactBoxes;
 
-    // ● private
-    /// <summary>
-    /// Checks the minimum role using the same role hierarchy as desktop forms.
-    /// </summary>
-    bool IsAllowed(UserLevel UserLevel)
-    {
-        if (SecurityLevel == UserLevel.None)
-            return true;
-        if ((UserLevel & UserLevel.God) == UserLevel.God)
-            return true;
-        if ((UserLevel & UserLevel.Admin) == UserLevel.Admin)
-            return SecurityLevel == UserLevel.Admin || SecurityLevel == UserLevel.User || SecurityLevel == UserLevel.Guest;
-        if ((UserLevel & UserLevel.User) == UserLevel.User)
-            return SecurityLevel == UserLevel.User || SecurityLevel == UserLevel.Guest;
-        if ((UserLevel & UserLevel.Guest) == UserLevel.Guest)
-            return SecurityLevel == UserLevel.Guest;
-        return (UserLevel & SecurityLevel) == SecurityLevel;
-    }
-
     // ● protected
     /// <summary>
     /// Returns the title key for this instance.
@@ -103,8 +84,7 @@ public class WebFormDef : BaseDef
     /// </summary>
     public bool CanAccess(AppUser User)
     {
-        UserLevel UserLevel = User != null ? User.UserLevel : UserLevel.None;
-        return IsAllowed(UserLevel);
+        return UserLevels.CanAccess(User?.UserLevel ?? UserLevel.None, SecurityLevel);
     }
 
     // ● properties
@@ -246,7 +226,7 @@ public class WebFormDef : BaseDef
         {
             if (fSecurityLevel != value)
             {
-                fSecurityLevel = value;
+                fSecurityLevel = UserLevels.Check(value);
                 NotifyPropertyChanged(nameof(SecurityLevel));
             }
         }

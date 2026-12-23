@@ -54,6 +54,24 @@ public sealed class AppUserProfileTests : IDisposable
     }
 
     /// <summary>
+    /// Old combinations cannot authenticate or authorize privileged writes through a cached session.
+    /// </summary>
+    [Theory]
+    [InlineData(4100)]
+    [InlineData(6)]
+    [InlineData(16)]
+    public void InvalidStoredLevelRejectsAccountOperations(int Id)
+    {
+        fStore.ExecSql("update SYS_APP_USER set UserLevelId = :LevelId", new SqlParams().Add("LevelId", Id));
+        Assert.Throws<InvalidOperationException>(() => fAccounts.Authenticate("admin", Password));
+        Assert.Throws<InvalidOperationException>(() => fAccounts.FindActiveProfile(fAdmin.CurrentUser.Id));
+        Assert.Throws<InvalidOperationException>(() => fAccounts.CreateUser(fAdmin, "staff", "Staff", Password));
+        Assert.Throws<InvalidOperationException>(() => fAccounts.ChangePassword(fAdmin, Password, "replacement"));
+        Assert.Throws<InvalidOperationException>(() => fAccounts.ResetPassword(fAdmin, fAdmin.CurrentUser.Id, "replacement"));
+        Assert.Equal(Id, fStore.Int64Result("select UserLevelId from SYS_APP_USER", -1));
+    }
+
+    /// <summary>
     /// Reads the persisted timestamp independently of the profile being edited.
     /// </summary>
     object PasswordTime()

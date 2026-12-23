@@ -80,6 +80,7 @@ static public class Json
             Options.Converters.Add(new JsonDecimalConverter(Decimals));
             Options.Converters.Add(new JsonDoubleConverter(Decimals));
         }
+        Options.Converters.Insert(0, new UserLevelConverter());
         Options.Converters.Add(new JsonStringEnumConverter(Options.PropertyNamingPolicy));
         if (ExcludeProperties != null)
         {

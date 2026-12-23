@@ -69,7 +69,14 @@ public class CommandDef : BaseDef
     /// <summary>
     /// Gets or sets the access level required to execute the command.
     /// </summary>
-    public UserLevel SecurityLevel { get; set; }
+    public UserLevel SecurityLevel
+    {
+        get;
+        set
+        {
+            field = UserLevels.Check(value);
+        }
+    }
     /// <summary>
     /// Gets or sets the child command definitions.
     /// </summary>

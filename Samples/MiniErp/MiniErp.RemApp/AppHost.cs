@@ -198,7 +198,7 @@ static internal partial class AppHost
             Definition.ClassName = FormType.FullName;
         }
         CommandDef[] Commands = Json.Deserialize<CommandDef[]>(Response["Commands"].ToJsonString());
-        UserLevel Level = Enum.Parse<UserLevel>(Response["UserLevel"].GetValue<string>());
+        UserLevel Level = UserLevels.Parse(Response["UserLevel"].GetValue<string>());
         SelectViewDef[] Views = Response["SelectViews"] == null ? [] : Json.Deserialize<SelectViewDef[]>(Response["SelectViews"].ToJsonString());
         return (Registry, Commands, Level, Response["CultureCode"]?.GetValue<string>(), Views,
             Response["OpenDashboard"]?.GetValue<bool>() == true);

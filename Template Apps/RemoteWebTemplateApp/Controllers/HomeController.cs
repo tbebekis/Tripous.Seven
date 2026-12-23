@@ -212,7 +212,7 @@ public sealed class HomeController : Controller
             ClientType = RemoteClientType.Web,
         }, Cancellation);
         if (Profile["IsSuccess"]?.GetValue<bool>() != true ||
-            !Enum.TryParse(Profile["UserLevel"]?.GetValue<string>(), out UserLevel Level))
+            !UserLevels.TryParse(Profile["UserLevel"]?.GetValue<string>(), out UserLevel Level))
         {
             throw new InvalidOperationException("The API returned no user profile.");
         }

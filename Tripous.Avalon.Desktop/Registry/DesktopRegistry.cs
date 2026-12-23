@@ -70,6 +70,10 @@ static public class DesktopRegistry
     /// </summary>
     static public FormDef AddOrUpdateForm(string Name, string TitleKey = null, string Module = null, string ClassName = null, string Group = null, string ItemClassName = null, bool? IsReadOnly = null, UserLevel? SecurityLevel = null)
     {
+        if (SecurityLevel.HasValue)
+        {
+            UserLevels.Check(SecurityLevel.Value);
+        }
         if (string.IsNullOrWhiteSpace(Name))
             throw new ArgumentException($"Cannot add or update a {nameof(FormDef)} without a name.", nameof(Name));
 

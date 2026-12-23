@@ -244,6 +244,25 @@ CREATE TABLE Sample (Id int PRIMARY KEY, Choice int -- Lookup Choices ClassName:
     }
 
     /// <summary>
+    /// Rejects invalid level IDs and lists even when Enum.TryParse would return a declared value.
+    /// </summary>
+    [Theory]
+    [InlineData("6")]
+    [InlineData("16")]
+    [InlineData("Admin, Admin")]
+    [InlineData("None, God")]
+    public void RejectsInvalidSecurityLevel(string Level)
+    {
+        string Sql = $@"
+/*
+Module: Resource
+SecurityLevel: {Level}
+*/
+CREATE TABLE Resource (Id int PRIMARY KEY, Name @NVARCHAR(96));";
+        Assert.Throws<FormatException>(() => RegistrySourceGenerator.GenerateForms(Sql, "Demo", 1));
+    }
+
+    /// <summary>
     /// Preserves custom desktop form and item page types and uses the form name for lookup navigation.
     /// </summary>
     [Fact]

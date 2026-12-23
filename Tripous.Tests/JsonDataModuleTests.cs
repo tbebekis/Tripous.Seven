@@ -29,7 +29,7 @@ public class JsonDataModuleTests
             ModuleDef Definition = new() { Name = "CustomerModule", TitleKey = "Customers", ConnectionName = ConnectionName };
             Definition.SelectList.Add("All", "SELECT Id, Active FROM Customer");
             Definition.SelectList.Add("Active", "SELECT Id, Active FROM Customer WHERE Active = 1");
-            Definition.SecurityLevel = UserLevel.User | UserLevel.Service;
+            Definition.SecurityLevel = UserLevel.User;
             Definition.Table.Name = "Customer";
             Definition.Table.FieldGroups.Add("Status");
             Definition.DetailOrder["Customer"] = new() { "Contacts", "Addresses" };
@@ -39,7 +39,7 @@ public class JsonDataModuleTests
             SqlStore Store = SqlStores.CreateSqlStore(ConnectionName);
             Store.ExecSql("CREATE TABLE Country (Id TEXT, Name TEXT)");
             Store.ExecSql("INSERT INTO Country VALUES ('GR', 'Greece')");
-            DataModule Module = Definition.Create(new UserContext(new AppUser { UserLevel = UserLevel.Admin | UserLevel.Service }));
+            DataModule Module = Definition.Create(new UserContext(new AppUser { UserLevel = UserLevel.Admin }));
             Module.Insert();
             Module.ItemTable.Rows[0]["Active"] = 1;
             Module.ListTable.Columns.Add("Name", typeof(string));
@@ -63,7 +63,7 @@ public class JsonDataModuleTests
             Assert.Equal("Greece", Packet.Stocks[0].Rows[0].Data[1]);
             JsonDataModule Copy = Json.Deserialize<JsonDataModule>(Json.Serialize(Packet));
             Assert.Equal("CustomerModule", Copy.Name);
-            Assert.Equal(new[] { "User", "Service" }, Copy.SecurityLevel);
+            Assert.Equal(new[] { "User" }, Copy.SecurityLevel);
             Assert.Equal(Definition.Title, Copy.Title);
             Assert.Equal("Customers", Copy.TitleKey);
             Assert.Equal(new[] { "All", "Active" }, Copy.QueryNames);

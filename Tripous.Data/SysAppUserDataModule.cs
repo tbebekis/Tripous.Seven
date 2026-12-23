@@ -14,10 +14,6 @@ namespace Tripous.Data;
 [TypeStore]
 public class SysAppUserDataModule : DataModule
 {
-    // ● private fields
-    static readonly UserLevel fKnownLevels = Enum.GetValues<UserLevel>()
-        .Aggregate(UserLevel.None, (Mask, Level) => Mask | Level);
-
     // ● internal
     /// <summary>
     /// Identifies the profile fields that the form allows administrators to edit.
@@ -63,23 +59,19 @@ public class SysAppUserDataModule : DataModule
             }
 
             AppUser Actor = UserContext?.CurrentUser;
-            UserLevel OriginalLevel = (UserLevel)Convert.ToInt32(Row["UserLevelId", DataRowVersion.Original]);
-            UserLevel CurrentLevel = (UserLevel)Convert.ToInt32(Row["UserLevelId"]);
-            if ((CurrentLevel & ~fKnownLevels) != 0)
-            {
-                throw new InvalidOperationException("Invalid user level.");
-            }
+            UserLevel OriginalLevel = UserLevels.FromId(Row["UserLevelId", DataRowVersion.Original]);
+            UserLevel CurrentLevel = UserLevels.FromId(Row["UserLevelId"]);
             bool WasActive = Sys.ToBoolean(Row["IsActive", DataRowVersion.Original]);
             bool IsActive = Sys.ToBoolean(Row["IsActive"]);
 
-            if ((OriginalLevel & UserLevel.God) != 0)
+            if (OriginalLevel == UserLevel.God)
             {
                 if (Actor?.IsGod != true || CurrentLevel != OriginalLevel || !IsActive)
                 {
                     throw new UnauthorizedAccessException("The God account must remain active and keep its user level.");
                 }
             }
-            else if ((CurrentLevel & UserLevel.God) != 0)
+            else if (CurrentLevel == UserLevel.God)
             {
                 throw new UnauthorizedAccessException("God privileges can only be assigned during first run.");
             }
@@ -108,6 +100,13 @@ public class SysAppUserDataModule : DataModule
             || Packet.Rows[0]?.State != (int)DataRowState.Modified)
         {
             throw new InvalidOperationException("An updated user profile is required.");
+        }
+
+        // Reject invalid IDs before the generic row conversion can coerce a Boolean to 0 or 1.
+        int Index = ItemTable.Columns["UserLevelId"].Ordinal;
+        if (Packet.Rows[0].Data?.Length == ItemTable.Columns.Count)
+        {
+            UserLevels.FromId(Packet.Rows[0].Data[Index]);
         }
 
         using (DataTable tblProfile = ItemTable.Clone())

@@ -12,9 +12,9 @@ The regular suite runs without external database credentials. [DatabaseIntegrati
 dotnet test Tripous.Tests --filter FullyQualifiedName~SelectPreservesRepeatedKeys
 ```
 
-## User level combinations
+## User levels
 
-`UserLevelTests` checks all 64 list labels, the 33 lookup choices, substring and exact filters, and profile updates through local and JSON commits. The default uses a temporary SQLite file. Set `TRIPOUS_LEVEL_PROVIDER` to a `DbServerType` name and `TRIPOUS_LEVEL_CONNECTION` to a disposable database or test schema. The test creates and drops one uniquely named user table. Use `Pooling=False` on Firebird.
+`UserLevelTests` checks seven list labels and lookup choices, access requirements, substring and exact filters, local and JSON profile updates and rejection of legacy combinations. The default uses a temporary SQLite file. Set `TRIPOUS_LEVEL_PROVIDER` to a `DbServerType` name and `TRIPOUS_LEVEL_CONNECTION` to a disposable database or test schema. The test creates and drops one uniquely named user table. Use `Pooling=False` on Firebird.
 
 ```bash
 dotnet test Tripous.Tests --filter FullyQualifiedName~UserLevelTests

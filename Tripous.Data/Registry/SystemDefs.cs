@@ -23,15 +23,6 @@ static public class SystemDefs
             .Select(Value => $"        when {Convert.ToInt64(Value)} then '{Value}'"));
     }
 
-    /// <summary>
-    /// Builds the user list labels for every known combination, including existing God masks.
-    /// </summary>
-    static string BuildUserLevelCases()
-    {
-        return string.Join("\n", UserLevelLookupSource.Levels
-            .Select(Item => $"        when {(int)Item.Value} then '{Item.Text}'"));
-    }
-
     static ModuleDef CreateSingleTableModule(DataTableDef Schema, string Name, string Title, Type ModuleType, string ConnectionName)
     {
         ModuleDef Definition = new()
@@ -156,7 +147,7 @@ order by case when IsDefault is not null and IsDefault <> 0 then 1 else 0 end de
         SelectDef Select = Definition.SelectList.Add("Default", $@"
 select Id, UserName, FullName,
     trim(case UserLevelId
-{BuildUserLevelCases()}
+{BuildEnumCases<UserLevel>()}
         else ''
     end) as UserLevel,
     CultureCode, Email, Phone, LastLoginAt, PasswordChangedAt, IsActive

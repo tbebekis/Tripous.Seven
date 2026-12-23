@@ -11,6 +11,7 @@ internal sealed class ApiSessions
     readonly IDataProtector fAccess;
     readonly IDataProtector fRefresh;
     readonly SqlStore fStore;
+    static readonly string fLevelIds = string.Join(",", Enum.GetValues<UserLevel>().Select(Level => (int)Level));
     readonly string fUserTable = DbConfig.SysAppUserTableName;
 
     // ● constructor
@@ -181,6 +182,7 @@ where S.Id = :Id
     and S.ExpiresAt > :Now
     and S.RevokedAt is null
     and (U.IsActive is not null and U.IsActive <> 0)
+    and U.UserLevelId in ({fLevelIds})
 ";
         using (DataTable tblUsers = fStore.Select(SqlText, Parameters(Token, Now)))
         {
@@ -195,7 +197,7 @@ where S.Id = :Id
                 Id = Row.Field<string>("Id"),
                 UserName = Row.Field<string>("UserName"),
                 FullName = Row.Field<string>("FullName"),
-                UserLevel = (UserLevel)Convert.ToInt32(Row["UserLevelId"]),
+                UserLevel = UserLevels.FromId(Row["UserLevelId"]),
                 CultureCode = Token.CultureCode == null
                     ? Row.Field<string>("CultureCode")
                     : (Token.CultureCode.Length == 0 ? null : Token.CultureCode),
@@ -238,6 +240,7 @@ where Id = :Id
         from {fUserTable} U
         where U.Id = AppUserSession.AppUserId
             and (U.IsActive is not null and U.IsActive <> 0)
+            and U.UserLevelId in ({fLevelIds})
     )
 ";
             int Updated = fStore.ExecSql(Context.Transaction, RotateSql, Params);

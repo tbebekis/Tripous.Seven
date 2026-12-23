@@ -62,7 +62,9 @@ public class AuthenticationConcurrencyTests
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "fProvider")]
     static extern ref SqlProvider GetProvider(SqlStore Store);
 
-    /// <summary>Exercises password change, administrative reset and deactivation on separate accounts.</summary>
+    /// <summary>
+    /// Exercises password change, administrative reset, level change and deactivation on separate accounts.
+    /// </summary>
     [Fact]
     [Trait("Category", "Integration")]
     public void ConcurrentAccountUpdates()
@@ -92,7 +94,7 @@ public class AuthenticationConcurrencyTests
             UserContext Admin = new(Writer.CreateFirstAdministrator("owner", "Owner", "Administrator password"));
             const string OldPassword = "Original password";
             const string NewPassword = "Replacement password";
-            foreach (string Operation in new[] { "change", "reset", "disable" })
+            foreach (string Operation in new[] { "change", "reset", "disable", "level" })
             {
                 Writer.CreateUser(Admin, Operation, "Staff", OldPassword);
                 string Id = (string)Store.SelectResult($"select Id from {Name} where UserName = :Name", null, new SqlParams().Add("Name", Operation));
@@ -101,6 +103,8 @@ public class AuthenticationConcurrencyTests
                 {
                     "change" => () => Writer.ChangePassword(Staff, OldPassword, NewPassword),
                     "reset" => () => Writer.ResetPassword(Admin, Id, NewPassword),
+                    "level" => () => Store.ExecSql($"update {Name} set UserLevelId = :LevelId where Id = :Id",
+                        new SqlParams().Add("LevelId", (int)UserLevel.Guest).Add("Id", Id)),
                     _ => () => Store.ExecSql($"update {Name} set IsActive = 0 where Id = :Id", new SqlParams().Add("Id", Id))
                 };
                 AppUserAccounts Login = new(Info);
@@ -139,6 +143,11 @@ public class AuthenticationConcurrencyTests
                     Assert.Equal(0, Convert.ToInt32(Store.SelectResult($@"
 select count(*) from {Name}
 where Id = :Id and LastLoginAt is not null", null, new SqlParams().Add("Id", Id))));
+                }
+                if (Operation == "level")
+                {
+                    Assert.Equal(UserLevel.Guest, Writer.Authenticate(Operation, OldPassword).UserLevel);
+                    continue;
                 }
                 Assert.Null(Writer.Authenticate(Operation, OldPassword));
                 Assert.Equal(Operation != "disable", Writer.Authenticate(Operation, NewPassword) != null);

@@ -70,18 +70,19 @@ where UserName = :UserName
                     Id = Reader.GetString(0),
                     UserName = Reader.GetString(1),
                     FullName = Reader.GetString(2),
-                    UserLevel = (UserLevel)Convert.ToInt32(Reader.GetValue(3)),
+                    UserLevel = UserLevels.FromId(Reader.GetValue(3)),
                     CultureCode = string.IsNullOrWhiteSpace(CultureCode) ? (Reader.IsDBNull(4) ? null : Reader.GetString(4)) : CultureCode,
                     IsActive = true,
                     LastLoginAt = DateTime.UtcNow,
                 };
             }
 
-            SqlParams Params = new SqlParams().Add("LastLoginAt", User.LastLoginAt).Add("Id", User.Id);
+            SqlParams Params = new SqlParams().Add("LastLoginAt", User.LastLoginAt).Add("Id", User.Id)
+                .Add("LevelId", (int)User.UserLevel);
             string UpdateSql = $@"
 update {fTableName}
 set LastLoginAt = :LastLoginAt
-where Id = :Id
+where Id = :Id and UserLevelId = :LevelId
     and (IsActive is not null and IsActive <> 0)";
             if (VerifyPassword)
             {
@@ -157,7 +158,7 @@ where Id = :Id
                 Id = Row.Field<string>("Id"),
                 UserName = Row.Field<string>("UserName"),
                 FullName = Row.Field<string>("FullName"),
-                UserLevel = (UserLevel)Convert.ToInt32(Row["UserLevelId"]),
+                UserLevel = UserLevels.FromId(Row["UserLevelId"]),
                 CultureCode = SessionCultureCode == null
                     ? Row.Field<string>("CultureCode")
                     : (SessionCultureCode.Length == 0 ? null : SessionCultureCode),
@@ -248,8 +249,8 @@ where Id = :Id
     and (IsActive is not null and IsActive <> 0)",
                 new SqlParams().Add("Id", Actor.Id)))
             {
-                UserLevel Level = (UserLevel)Convert.ToInt32(Check.ExecuteScalar());
-                if ((Level & (UserLevel.Admin | UserLevel.God)) == 0)
+                UserLevel Level = UserLevels.FromId(Check.ExecuteScalar() ?? 0);
+                if (!UserLevels.CanAccess(Level, UserLevel.Admin))
                 {
                     throw new UnauthorizedAccessException("Only an active administrator or God user can create an account.");
                 }
@@ -317,7 +318,7 @@ where Id = :Id
             string OldHash;
             string OldSalt;
             string SelectSql = $@"
-select Password, Salt
+select Password, Salt, UserLevelId
 from {fTableName}
 where Id = :Id
     and (IsActive is not null and IsActive <> 0)
@@ -330,6 +331,7 @@ where Id = :Id
                     throw new UnauthorizedAccessException("An active account is required.");
                 }
 
+                UserLevels.FromId(Reader.GetValue(2));
                 OldHash = Reader.GetString(0);
                 OldSalt = Reader.GetString(1);
             }
@@ -400,8 +402,8 @@ where Id = :Id
     and (IsActive is not null and IsActive <> 0)",
                 new SqlParams().Add("Id", Actor.Id)))
             {
-                ActorLevel = (UserLevel)Convert.ToInt32(Check.ExecuteScalar());
-                if ((ActorLevel & (UserLevel.Admin | UserLevel.God)) == 0)
+                ActorLevel = UserLevels.FromId(Check.ExecuteScalar() ?? 0);
+                if (!UserLevels.CanAccess(ActorLevel, UserLevel.Admin))
                     throw new UnauthorizedAccessException("Only an active administrator or God user can change another account's password.");
             }
 
@@ -409,8 +411,8 @@ where Id = :Id
                 $"select UserLevelId from {fTableName} where Id = :Id",
                 new SqlParams().Add("Id", UserId)))
             {
-                UserLevel Level = (UserLevel)Convert.ToInt32(Check.ExecuteScalar());
-                if ((Level & UserLevel.God) != 0 && (ActorLevel & UserLevel.God) == 0)
+                UserLevel Level = UserLevels.FromId(Check.ExecuteScalar() ?? 0);
+                if (Level == UserLevel.God && ActorLevel != UserLevel.God)
                 {
                     throw new UnauthorizedAccessException("Only a God user can reset a God account's password.");
                 }
