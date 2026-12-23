@@ -87,7 +87,7 @@ public class DialogWindow: Window
     /// <returns>The dialog information.</returns>
     static public async Task<DialogInfo> ShowModal<T>(Control Caller) where T : DialogWindow, new()
     {
-        return await ShowModal<T>(Caller, null);
+        return await ShowModal<T>(InputData: null, Caller: Caller);
     }
     /// <summary>
     /// Shows a dialog window modally.
