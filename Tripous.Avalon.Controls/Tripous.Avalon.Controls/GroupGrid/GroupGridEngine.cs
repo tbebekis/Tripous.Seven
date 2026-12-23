@@ -912,11 +912,29 @@ public class GroupGridEngine
     /// <returns>True if the edit was committed; otherwise, false.</returns>
     public bool CommitEdit(object Value)
     {
+        return CommitEdit(Value, null);
+    }
+    /// <summary>
+    /// Lets the editor report conversion failures before validation and posting begin.
+    /// </summary>
+    internal bool CommitEdit(object Value, Action OnConversionError)
+    {
         if (fEditingCell.IsEmpty || !IsValidEditableCell(fEditingCell))
+        {
             return false;
+        }
 
         GroupGridCell Cell = fEditingCell;
-        object ParsedValue = Cell.Column.ParseValue(Value);
+        object ParsedValue;
+        try
+        {
+            ParsedValue = Cell.Column.ParseValue(Value);
+        }
+        catch (Exception Error) when (OnConversionError != null && Error is FormatException or OverflowException)
+        {
+            OnConversionError();
+            return false;
+        }
         GroupGridCellEditEventArgs Args = new(Cell, ParsedValue);
 
         CellValidating?.Invoke(this, Args);

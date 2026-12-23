@@ -367,6 +367,7 @@ Current leaning:
 - Use adapter methods only for data access and write permission.
 - Use column parser/converter for text-to-value conversion.
 - A failed validation keeps the editor open.
+- If numeric conversion fails, keep the draft visible and focused, indicate the error and leave the stored value unchanged. The user can correct the draft and retry or press Escape to discard it.
 - Escape cancels without setting the value.
 - Commit should go through one path regardless of mouse, keyboard, or focus loss.
 - The core model owns only editing state and lifecycle events.

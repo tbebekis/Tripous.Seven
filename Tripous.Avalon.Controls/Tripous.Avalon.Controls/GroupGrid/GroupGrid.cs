@@ -1659,14 +1659,17 @@ public class GroupGrid: Control, IGroupGridDropDownEditorHost
         switch (Args.Key)
         {
             case Key.Enter:
-                Args.Handled = CommitCellEdit();
+                Args.Handled = CommitCellEdit() || HasNumericConversionError();
                 break;
             case Key.Escape:
                 Args.Handled = CancelCellEdit();
                 break;
             case Key.Tab:
                 if (!CommitCellEdit())
+                {
+                    Args.Handled = HasNumericConversionError();
                     return;
+                }
                 fEngine.MoveCurrentToNextEditableCell(!Args.KeyModifiers.HasFlag(KeyModifiers.Shift));
                 ScrollCurrentCellIntoViewCore();
                 Args.Handled = true;
@@ -1710,6 +1713,16 @@ public class GroupGrid: Control, IGroupGridDropDownEditorHost
     }
 
     // ● edit commit helpers
+    /// <summary>
+    /// Keeps the navigation key in the numeric editor when parsing fails.
+    /// </summary>
+    bool HasNumericConversionError()
+    {
+        return fActiveEditor is GroupGridNumberInplaceEditor Editor && DataValidationErrors.GetHasErrors(Editor.EditorControl);
+    }
+    /// <summary>
+    /// Commits the current editor through the same path as an explicit grid commit.
+    /// </summary>
     bool CommitCellEdit()
     {
         if (!fEngine.IsEditing)
@@ -1724,19 +1737,15 @@ public class GroupGrid: Control, IGroupGridDropDownEditorHost
                 if (fActiveEditor is GroupGridTextInplaceEditor)
                     fCellEditText = Convert.ToString(EditorValue, CultureInfo.CurrentCulture) ?? string.Empty;
             }
-            object Value = NormalizeEditorValue(fEngine.EditingCell, EditorValue);
-            bool Result = fEngine.CommitEdit(Value);
-            if (Result)
-            {
-                fCellEditText = string.Empty;
-                CloseActiveEditor();
-            }
-            return Result;
+            return CommitEdit(EditorValue);
         }
         catch
         {
+            // Numeric conversion failures already returned false before validation.
             if (fActiveEditor is GroupGridNumberInplaceEditor)
+            {
                 CancelCellEdit();
+            }
 
             // Invalid editor text remains pending so the user can correct it.
             return true;
@@ -4213,7 +4222,13 @@ public class GroupGrid: Control, IGroupGridDropDownEditorHost
     /// <returns>True if the edit was committed; otherwise, false.</returns>
     public bool CommitEdit(object Value)
     {
-        bool Result = fEngine.CommitEdit(NormalizeEditorValue(fEngine.EditingCell, Value));
+        Action OnConversionError = null;
+        if (fActiveEditor is GroupGridNumberInplaceEditor Editor)
+        {
+            Editor.ClearConversionError();
+            OnConversionError = Editor.ShowConversionError;
+        }
+        bool Result = fEngine.CommitEdit(NormalizeEditorValue(fEngine.EditingCell, Value), OnConversionError);
         if (Result)
         {
             fCellEditText = string.Empty;

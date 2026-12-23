@@ -14,6 +14,12 @@
 - From the first editable cell in a row, `Shift+Tab` continues at the last editable cell in the previous visible data row.
 - If an editor is open, either key first attempts to commit the cell value. After a successful commit, move to the next editable cell in the requested direction if one exists. Otherwise, follow the boundary rules below.
 
+## Invalid numeric input
+- If the numeric editor cannot convert the text to the column type, keep the editor focused on the same cell and show an error. Preserve both the draft text and the last stored value.
+- This applies to malformed numbers, values outside the target type's range and blank text that the column cannot parse.
+- While conversion fails, `Tab`, `Shift+Tab` and `Enter` stay in the editor, including at the grid boundaries. The grid does not post the draft.
+- After correction, a successful commit clears the error and follows the usual navigation rules. `Escape` discards the draft, clears the error and displays the original value.
+
 ## Arrow Navigation
 - In edit mode, `Left` and `Right` are handled by the inplace editor.
 - Outside edit mode, `Left` and `Right` move between cells in the current row.
@@ -22,7 +28,7 @@
 
 ## Enter
 - Outside edit mode, `Enter` puts the current cell in edit mode.
-- In edit mode, `Enter` commits/posts the current editor value.
+- In edit mode, `Enter` attempts to commit the current editor value.
 - After `Enter` commits, edit mode closes and the same cell remains selected.
 - `Enter` does not move to the next cell or row.
 

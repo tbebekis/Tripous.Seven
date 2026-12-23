@@ -494,6 +494,85 @@ public class GroupGridControlTests
         Assert.True(Grid.IsEditing);
     }
     /// <summary>
+    /// Keeps invalid numeric input available for correction without posting it.
+    /// </summary>
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("")]
+    [InlineData("2147483648")]
+    public void CommitEdit_InvalidInteger_PreservesDraftUntilCorrected(string Draft)
+    {
+        ObservableCollection<GridTestRow> Rows = CreateRows();
+        GroupGrid Grid = CreateGrid(Rows);
+        GroupGridColumn Quantity = Column(Grid, nameof(GridTestRow.Quantity));
+        Quantity.ValueType = typeof(int);
+        GroupGridNumberInplaceEditor Editor = new();
+        Grid.CreateInplaceEditor += (Sender, Args) =>
+        {
+            Args.Editor = Editor;
+            Args.Handled = true;
+        };
+        int Commits = 0;
+        Grid.CellValueCommitted += (Sender, Args) =>
+        {
+            Commits++;
+        };
+        Assert.True(Grid.SetCurrentCell(0, Quantity));
+        Assert.True(Grid.BeginEdit());
+        Editor.Value = Draft;
+
+        Assert.False(Grid.CommitEdit(Editor.Value));
+        Assert.True(Grid.IsEditing);
+        Assert.True(DataValidationErrors.GetHasErrors(Editor.EditorControl));
+        Assert.Equal(Draft, Editor.Value);
+        Assert.Equal(2, Rows[0].Quantity);
+        Assert.Equal(0, Commits);
+
+        Editor.Value = "25";
+        Assert.True(Grid.CommitEdit(Editor.Value));
+        Assert.False(Grid.IsEditing);
+        Assert.False(DataValidationErrors.GetHasErrors(Editor.EditorControl));
+        Assert.Equal(25, Rows[0].Quantity);
+        Assert.Equal(1, Commits);
+    }
+    /// <summary>
+    /// An invalid draft consumes the navigation key and Escape restores the original value.
+    /// </summary>
+    [Theory]
+    [InlineData(Key.Tab, KeyModifiers.None)]
+    [InlineData(Key.Tab, KeyModifiers.Shift)]
+    [InlineData(Key.Enter, KeyModifiers.None)]
+    public void InvalidNumber_RejectsNavigationUntilEscape(Key KeyCode, KeyModifiers Modifiers)
+    {
+        ObservableCollection<GridTestRow> Rows = CreateRows();
+        GroupGrid Grid = CreateGrid(Rows);
+        GroupGridColumn Quantity = Column(Grid, nameof(GridTestRow.Quantity));
+        GroupGridNumberInplaceEditor Editor = new();
+        Grid.CreateInplaceEditor += (Sender, Args) =>
+        {
+            Args.Editor = Editor;
+            Args.Handled = true;
+        };
+        Assert.True(Grid.SetCurrentCell(1, Quantity));
+        Assert.True(Grid.BeginEdit());
+        Editor.Value = "abc";
+        KeyEventArgs Press = new() { RoutedEvent = InputElement.KeyDownEvent, Key = KeyCode, KeyModifiers = Modifiers };
+        Editor.EditorControl.RaiseEvent(Press);
+
+        Assert.True(Press.Handled);
+        Assert.True(Grid.IsEditing);
+        Assert.Equal(new GroupGridCell(1, Quantity), Grid.CurrentCell);
+        Assert.Equal("abc", Editor.Value);
+        Assert.True(DataValidationErrors.GetHasErrors(Editor.EditorControl));
+        Assert.Equal(5, Rows[1].Quantity);
+
+        Editor.EditorControl.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape });
+        Assert.False(Grid.IsEditing);
+        Assert.False(DataValidationErrors.GetHasErrors(Editor.EditorControl));
+        Assert.Equal(new GroupGridCell(1, Quantity), Grid.CurrentCell);
+        Assert.Equal(5, Rows[1].Quantity);
+    }
+    /// <summary>
     /// Verifies control-level edit canceled event is raised when editing is canceled.
     /// </summary>
     [Fact]
