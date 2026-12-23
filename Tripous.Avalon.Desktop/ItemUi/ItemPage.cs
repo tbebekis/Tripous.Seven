@@ -784,6 +784,11 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
         if (Context.Binding?.Table?.CurrentRow == null || string.IsNullOrWhiteSpace(Context.Binding.FieldName))
             return;
 
+        if (ControlBindingHelper.IsEmpty(Value) && !ControlBindingHelper.CanClear(Context.Binding.DataColumn, Context.Binding.FieldDef))
+        {
+            return;
+        }
+
         if (Context.Binding.LocatorDef != null)
         {
             LocatorMapper Mapper = new();
@@ -1038,6 +1043,12 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
     {
         if (IsReadOnly || Context?.Binding == null ||
             !ReferenceMenuCommandContext.IsAllowed(Context.Binding.LocatorDef, Context.ActionType))
+        {
+            return false;
+        }
+
+        if (Context.ActionType == ReferenceMenuActionType.Clear
+            && !ControlBindingHelper.CanClear(Context.Binding.DataColumn, Context.Binding.FieldDef))
         {
             return false;
         }

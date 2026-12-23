@@ -77,6 +77,32 @@ public class BatchCommitTests
 
     // ● public
     /// <summary>
+    /// Normal and batch commits reject missing required values before writing a row.
+    /// </summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void RequiredNameStopsItemAndBatch(string Value)
+    {
+        using (Fixture F = new())
+        {
+            F.Definition.Table.GetField("Name").AddFlags(FieldFlags.Required);
+            DataModule Module = F.Definition.Create();
+            Module.Insert();
+            Module.CurrentRow["Name"] = (object)Value ?? DBNull.Value;
+            TripousBusinessException Error = Assert.Throws<TripousBusinessException>(() => Module.Commit(false));
+            Assert.Contains("Customer", Error.Message);
+            Assert.Contains("Name", Error.Message);
+
+            BatchCommitArgs Args = new(() => true, _ => false, 1);
+            BatchCommitResult Result = Module.CommitBatch(Args);
+            Assert.IsType<TripousBusinessException>(Result.Exception);
+            Assert.Equal(0, Result.CommittedCount);
+            Assert.Equal(0L, Convert.ToInt64(F.Store.Select("SELECT COUNT(*) FROM Customer").Rows[0][0]));
+        }
+    }
+    /// <summary>
     /// Skipped iterations do not count as posts; confirmed progress tracks the last posted iteration.
     /// </summary>
     [Fact]

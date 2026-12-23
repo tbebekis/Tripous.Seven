@@ -474,6 +474,11 @@ static public class UiItemDetails
     {
         if (Sender is not GroupGrid Grid || Args.Cell.Column?.Tag is not GroupGridColumnBinding Binding)
             return;
+        GroupGridBinder.CheckEmptyValue(Sender, Args);
+        if (Args.Cancel)
+        {
+            return;
+        }
         if (Binding.LocatorDef == null || Binding.LocatorMapPlan == null || Args.Value is not DataRow SourceRow)
             return;
         if (Grid.CurrentRow is not DataRowView RowView || RowView.Row == null)

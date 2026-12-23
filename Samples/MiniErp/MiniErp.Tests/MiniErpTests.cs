@@ -947,6 +947,8 @@ where Code in ('PersonAddress', 'WarehouseLocation', 'BillOfMaterial')", 0));
         SalesInvoiceDataModule Invoice = Delivery.CreateInvoice();
         object CurrencyId = Invoice.CurrentRow["CurrencyId"];
         Invoice.CurrentRow["CurrencyId"] = DBNull.Value;
+        Assert.Contains("CurrencyId", Assert.Throws<TripousBusinessException>(() => Invoice.Commit(true)).Message);
+        Invoice.CurrentRow["CurrencyId"] = Guid.NewGuid().ToString();
         Assert.Contains("Select a valid currency", Assert.Throws<InvalidOperationException>(() => Invoice.Commit(true)).Message);
         Invoice.CurrentRow["CurrencyId"] = CurrencyId;
 

@@ -104,6 +104,18 @@ static public class GroupGridBinder
         };
     }
 
+    /// <summary>
+    /// Cancels a forbidden clear before the adapter or lookup snapshots change.
+    /// </summary>
+    static internal void CheckEmptyValue(object Sender, GroupGridCellEditEventArgs Args)
+    {
+        if (Args.Cell.Column?.Tag is GroupGridColumnBinding Binding && ControlBindingHelper.IsEmpty(Args.Value)
+            && !ControlBindingHelper.CanClear(Binding.DataColumn, Binding.FieldDef))
+        {
+            Args.Cancel = true;
+        }
+    }
+
     // ● public
     /// <summary>
     /// Binds a group grid to a data view using select definition metadata.
@@ -172,6 +184,7 @@ static public class GroupGridBinder
     /// <param name="Grid">The group grid.</param>
     static public void UnBindGrid(GroupGrid Grid)
     {
+        Grid.CellValueCommitting -= CheckEmptyValue;
         Grid.ItemsSource = null;
         Grid.Columns.Clear();
         Grid.ClearCurrentCell();
@@ -194,11 +207,19 @@ static public class GroupGridBinder
             if (Field?.IsDateTime == true && Field.DateTimeDisplayMode != DateTimeDisplayMode.Default)
                 Result.AddRange(CreateDatePartColumns(Field, IsReadOnly: true));
             else
-                Result.Add(CreateGridColumn(Column, Format: Column.DataType.GetDefaultFormat(), Alignment: Column.DataType.GetTextAlignment(), IsReadOnly: Column.ReadOnly));
+            {
+                GroupGridColumn GridColumn = CreateGridColumn(Column, Format: Column.DataType.GetDefaultFormat(), Alignment: Column.DataType.GetTextAlignment(), IsReadOnly: Column.ReadOnly);
+                GridColumn.GetInfo().FieldDef = Field;
+                Result.Add(GridColumn);
+            }
         }
 
+        Grid.CellValueCommitting -= CheckEmptyValue;
+        Grid.CellValueCommitting += CheckEmptyValue;
         foreach (GroupGridColumn Column in Result)
+        {
             Grid.Columns.Add(Column);
+        }
 
         return Result;
     }

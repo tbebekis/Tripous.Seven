@@ -328,6 +328,7 @@ public class RowVersionTests
     public void InsertRollbackRestoresVersion()
     {
         using Fixture F = new();
+        F.Definition.Table.GetField("Version").AddFlags(FieldFlags.Required);
         DataModule Module = F.Definition.Create();
         Module.Insert();
         Assert.True(Module.CurrentRow.IsNull("Version"));

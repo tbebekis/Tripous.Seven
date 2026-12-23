@@ -58,7 +58,19 @@ public class DataModule : IDataModule
                 throw new InvalidOperationException("The outcome of the previous generated code reservation is unknown; reload the item before retrying.");
         }
         if (Args.Stage == TransactionStage.Post && Args.ExecTime == ExecTime.Before)
+        {
             AssignCodeValue(Args.Transaction);
+            // A custom provider may skip numbering or return an empty code.
+            if (!string.IsNullOrWhiteSpace(ModuleDef.CodeProvider) && ItemTable.Rows.Count == 1
+                && ItemTable.Rows[0].RowState == DataRowState.Added)
+            {
+                FieldDef Field = ModuleDef.Table.FindField(ModuleDef.CodeFieldName);
+                if (Field?.IsRequired == true)
+                {
+                    RequireValue(ItemTable.Rows[0], Field);
+                }
+            }
+        }
         if (Args.Stage == TransactionStage.Rollback && Args.ExecTime == ExecTime.After && fGeneratedCodeRow != null)
         {
             fGeneratedCodeRow[fGeneratedCodeColumn] = fGeneratedCodePreviousValue;
@@ -882,9 +894,62 @@ public class DataModule : IDataModule
             throw new InvalidOperationException("Cannot delete while the current item has unsaved changes.");
     }
     /// <summary>
-    /// Checks whether the item tree can be saved.
+    /// Rejects missing business values without including row contents in the error.
     /// </summary>
-    public virtual void CheckCanCommit(bool Reselect) { }
+    static void RequireValue(DataRow Row, FieldDef Field)
+    {
+        object Value = Row[Field.Name];
+        if (Value == null || Value == DBNull.Value || Value is string Text && string.IsNullOrWhiteSpace(Text))
+        {
+            string Message = Texts.L("A value is required for field {0} in table {1}.");
+            throw new TripousBusinessException(string.Format(Message, Field.Name, Row.Table.TableName));
+        }
+    }
+    /// <summary>
+    /// Identifies values supplied by the insert path after validation.
+    /// </summary>
+    bool GeneratedOnInsert(MemTable tbl, FieldDef Field)
+    {
+        if (Field.Name.IsSameText(tbl.KeyField))
+        {
+            Type KeyType = tbl.Columns[Field.Name].DataType;
+            return (KeyType == typeof(int) || KeyType == typeof(long)) && Store.OidMode != OidMode.None;
+        }
+        return tbl == ItemTable && (Field.Name.IsSameText(ModuleDef.RowVersionFieldName)
+            || !string.IsNullOrWhiteSpace(ModuleDef.CodeProvider) && Field.Name.IsSameText(ModuleDef.CodeFieldName));
+    }
+    /// <summary>
+    /// Checks required fields on changed rows, including details hidden by the current view.
+    /// Overrides should call the base implementation.
+    /// </summary>
+    public virtual void CheckCanCommit(bool Reselect)
+    {
+        if (!IsInitialized)
+        {
+            return;
+        }
+
+        foreach (TableDef Definition in ModuleDef.GetTables())
+        {
+            MemTable tbl = GetTable(Definition.Name);
+            foreach (FieldDef Field in Definition.Fields)
+            {
+                if (!Field.IsRequired)
+                {
+                    continue;
+                }
+
+                bool Generated = GeneratedOnInsert(tbl, Field);
+                foreach (DataRow Row in tbl.Rows)
+                {
+                    if (Row.RowState == DataRowState.Modified || (Row.RowState == DataRowState.Added && !Generated))
+                    {
+                        RequireValue(Row, Field);
+                    }
+                }
+            }
+        }
+    }
 
     // ● list selection
     /// <summary>

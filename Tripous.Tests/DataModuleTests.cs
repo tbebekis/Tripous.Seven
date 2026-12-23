@@ -335,6 +335,56 @@ public class DataModuleTests
 
     // ● public
     /// <summary>
+    /// Checks hidden grandchildren after JSON restoration and ignores unchanged and deleted rows.
+    /// </summary>
+    [Fact]
+    public void RequiredFieldsIncludeHiddenRows()
+    {
+        string ConnectionName = $"Connection_{Guid.NewGuid():N}";
+        Db.Connections.Add(new DbConnectionInfo { Name = ConnectionName, ConnectionString = "Data Source=:memory:" });
+        try
+        {
+            ModuleDef Definition = CreateDefinition("CustomerModule", ConnectionName);
+            Definition.Table.AddInteger("Quantity").AddFlags(FieldFlags.Required);
+            Definition.Table.AddBoolean("Active").AddFlags(FieldFlags.Required);
+            TableDef Notes = Definition.Table.Details.Get("Address").AddDetail("AddressNote", "Id", "AddressId");
+            Notes.AddIntegerId();
+            Notes.AddString("AddressId", 40);
+            Notes.AddString("Body", 40).AddFlags(FieldFlags.Required);
+            DataModule Client = new();
+            Client.Initialize(Definition);
+            Client.Insert();
+            Client.CurrentRow["Quantity"] = 0;
+            Client.CurrentRow["Active"] = false;
+            MemTable tblAddresses = Client.GetTable("Address");
+            tblAddresses.AddNewRow()["City"] = "First";
+            MemTable tblNotes = Client.GetTable("AddressNote");
+            DataRow Note = tblNotes.AddNewRow();
+            Note["Body"] = "  ";
+            tblAddresses.AddNewRow()["City"] = "Second";
+            Assert.Null(tblNotes.CurrentRow);
+            Assert.Throws<TripousBusinessException>(() => Client.CheckCanCommit(false));
+
+            DataModule Server = new();
+            Server.Initialize(Definition);
+            JsonDataModule Packet = Json.Deserialize<JsonDataModule>(Json.Serialize(Client.JsonInitialize()));
+            TripousBusinessException Error = Assert.Throws<TripousBusinessException>(() => Server.JsonCommit(Packet));
+            Assert.Contains("AddressNote", Error.Message);
+            Assert.Contains("Body", Error.Message);
+
+            Note.AcceptChanges();
+            Client.CheckCanCommit(false);
+            Note["Body"] = "";
+            Assert.Throws<TripousBusinessException>(() => Client.CheckCanCommit(false));
+            Note.Delete();
+            Client.CheckCanCommit(false);
+        }
+        finally
+        {
+            Db.Connections.Remove(ConnectionName);
+        }
+    }
+    /// <summary>
     /// Restores a fourth level even when the last address has no visible notes.
     /// </summary>
     [Fact]

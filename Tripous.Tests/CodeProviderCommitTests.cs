@@ -15,6 +15,20 @@ namespace Tripous.Tests;
 public class CodeProviderCommitTests
 {
     // ● test module
+    /// <summary>
+    /// Simulates an application that opts out of numbering for a particular item.
+    /// </summary>
+    sealed class NoCodeModule : DataModule
+    {
+        /// <summary>
+        /// Skips code reservation.
+        /// </summary>
+        protected override CodeProviderDef GetCodeProviderDef()
+        {
+            return null;
+        }
+    }
+
     sealed internal class NumberSeriesModule : DataModule
     {
         public NumberSeriesModule(string ConnectionName)
@@ -123,7 +137,7 @@ public class CodeProviderCommitTests
         }
         Definition.Table.Name = "Customer";
         Definition.Table.Fields.Add(new FieldDef { Name = "Id" });
-        Definition.Table.Fields.Add(new FieldDef { Name = "OrderNumber" });
+        Definition.Table.Fields.Add(new FieldDef { Name = "OrderNumber", Flags = FieldFlags.Required });
         Definition.Table.Fields.Add(new FieldDef { Name = "Name" });
         try
         {
@@ -137,6 +151,13 @@ public class CodeProviderCommitTests
             Store.ExecSql("CREATE TABLE Customer (Id TEXT PRIMARY KEY, OrderNumber TEXT NOT NULL, Name TEXT NOT NULL)");
             Store.ExecSql("INSERT INTO SYS_NUMBER_SERIES (Id, Code, Name, Pattern) VALUES (:Id, :Code, :Name, :Pattern)", new SqlParams().Add("Id", Guid.NewGuid().ToString()).Add("Code", SelectedProvider.Name).Add("Name", SelectedProvider.Name).Add("Pattern", "C-{XXXX}"));
             RemOp.Initialize();
+            NoCodeModule Unnumbered = new();
+            Unnumbered.Initialize(Definition);
+            Unnumbered.Insert();
+            Unnumbered.CurrentRow["Name"] = "Alice";
+            Assert.Contains("OrderNumber", Assert.Throws<TripousBusinessException>(() => Unnumbered.Commit(false)).Message);
+            Assert.Equal(0L, Store.Int64Result("SELECT COUNT(*) FROM Customer", -1));
+
             DataModule Input = Definition.Create();
             Input.Insert();
             RemoteRequest Request = new() { Id = Guid.NewGuid().ToString(), OperationName = "DataModule.Commit" };

@@ -9,9 +9,9 @@ public sealed class AssetDataModule : DataModule
     /// <summary>
     /// Sets creation audit fields on new depreciation lines before saving.
     /// </summary>
-    protected override void Committing(bool Reselect)
+    protected override void SetAuditValues()
     {
-        base.Committing(Reselect);
+        base.SetAuditValues();
         DateTime Now = DateTime.UtcNow;
         foreach (DataRow Line in GetTable("AssetDepreciationLine").Rows)
         {

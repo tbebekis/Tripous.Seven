@@ -272,7 +272,7 @@ public class DataModuleCommitTests
         TableDef Note = new() { Name = "AddressNote", MasterField = "Id", DetailField = "AddressId" };
         Note.Fields.Add(new FieldDef { Name = "Id" });
         Note.Fields.Add(new FieldDef { Name = "AddressId" });
-        Note.Fields.Add(new FieldDef { Name = "Text" });
+        Note.Fields.Add(new FieldDef { Name = "Text", Flags = FieldFlags.Required });
         Address.Details.Add(Note);
         Definition.Table.Details.Add(Address);
         try
@@ -303,6 +303,14 @@ public class DataModuleCommitTests
             SecondNote["Text"] = "Second note";
             RemoteRequest Request = new() { Id = Guid.NewGuid().ToString(), OperationName = "DataModule.Commit" };
             Request.Params["ModuleName"] = ModuleName;
+            FirstNote["Text"] = "  ";
+            Request.Params["DataModule"] = new JsonDataModule(Input);
+            RemoteResponse MissingText = RemoteOperations.Execute(Json.Deserialize<RemoteRequest>(Json.Serialize(Request)));
+            Assert.False(MissingText.IsSuccess);
+            Assert.Contains("AddressNote", MissingText.ErrorText);
+            Assert.Contains("Text", MissingText.ErrorText);
+            Assert.Equal(0L, Store.Int64Result("SELECT COUNT(*) FROM Customer", -1));
+            FirstNote["Text"] = "First note";
             JsonDataModule InputPacket = new(Input);
             JsonDataTable InputItem = InputPacket.Tables.Single(Table => Table.Name == "Customer");
             int ExpressionIndex = InputItem.Columns.FindIndex(Column => Column.Name == "NameLength");

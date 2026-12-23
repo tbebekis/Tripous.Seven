@@ -116,7 +116,24 @@ where Id = :Id
     }
 
     /// <summary>
-    /// Sets line order and defaults, then validates the draft before persistence.
+    /// Assigns the generated line order before checking required fields.
+    /// </summary>
+    public override void CheckCanCommit(bool Reselect)
+    {
+        int DisplayOrder = 0;
+        foreach (DataRow Line in ActiveLines())
+        {
+            DisplayOrder++;
+            if (Line.Field<int?>("DisplayOrder") != DisplayOrder)
+            {
+                Line["DisplayOrder"] = DisplayOrder;
+            }
+        }
+        base.CheckCanCommit(Reselect);
+    }
+
+    /// <summary>
+    /// Validates the draft and applies currency defaults before persistence.
     /// </summary>
     protected override void Committing(bool Reselect)
     {
@@ -124,10 +141,8 @@ where Id = :Id
         UpdateDraftTotals();
         ValidateEntry();
         object CurrencyId = Store.SelectResult("select Id from Currency order by case when Code = 'EUR' then 0 else 1 end, Code", DBNull.Value);
-        int DisplayOrder = 0;
         foreach (DataRow Line in ActiveLines())
         {
-            Line["DisplayOrder"] = ++DisplayOrder;
             if (Line.IsNull("CurrencyId"))
             {
                 Line["CurrencyId"] = CurrencyId;

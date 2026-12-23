@@ -39,25 +39,54 @@ static public class ControlBindingHelper
         return Result == DBNull.Value ? null : Result;
     }
     /// <summary>
-    /// Sets a field value to the current row of a row provider.
+    /// Returns whether both the storage column and the business field permit clearing.
     /// </summary>
-    /// <param name="RowProvider">The row provider.</param>
-    /// <param name="FieldName">The field name.</param>
-    /// <param name="Value">The value to set.</param>
-    static void SetValue(IRowProvider RowProvider, string FieldName, object Value)
+    static internal bool CanClear(DataColumn Column, FieldDef Field)
+    {
+        return Column?.AllowDBNull != false && Field?.IsNullable != false && Field?.IsRequired != true;
+    }
+    /// <summary>
+    /// Recognizes an empty editor value without treating zero or false as missing.
+    /// </summary>
+    static internal bool IsEmpty(object Value)
+    {
+        return Value == null || Value == DBNull.Value || Value is string Text && string.IsNullOrWhiteSpace(Text);
+    }
+    /// <summary>
+    /// Writes an accepted value and restores the editor if clearing is forbidden.
+    /// </summary>
+    static bool SetValue(IRowProvider RowProvider, ControlBinding Binding, object Value)
     {
         DataRow Row = GetCurrentRow(RowProvider);
         if (Row == null)
-            return;
+        {
+            return false;
+        }
 
+        string FieldName = Binding.FieldName;
         DataColumn Column = Row.Table.Columns[FieldName];
         Type DataType = Column.DataType;
 
-        if (Value == null || Value == DBNull.Value || string.IsNullOrWhiteSpace(Convert.ToString(Value)))
+        if (IsEmpty(Value))
         {
-            if (Row[FieldName] != DBNull.Value)
-                Row[FieldName] = DBNull.Value;
-            return;
+            if (!CanClear(Column, Binding.FieldDef))
+            {
+                // Avalonia completes the selection change after the event handler returns.
+                if (Binding.Control is SelectingItemsControl)
+                {
+                    Dispatcher.UIThread.Post(() => Refresh(RowProvider, Binding));
+                }
+                else
+                {
+                    Refresh(RowProvider, Binding);
+                }
+                return false;
+            }
+            if (!Row.IsNull(Column))
+            {
+                Row[Column] = DBNull.Value;
+            }
+            return true;
         }
 
         object Result;
@@ -84,8 +113,10 @@ static public class ControlBindingHelper
         object Current = Row[FieldName];
 
         if (!object.Equals(Current, Result))
+        {
             Row[FieldName] = Result;
-  
+        }
+        return true;
     }
     
     /// <summary>
@@ -226,6 +257,11 @@ static public class ControlBindingHelper
         try
         {
             object Value = GetValue(RowProvider, Binding.FieldName);
+            if (Value == null && Box.IsThreeState)
+            {
+                Box.IsChecked = null;
+                return;
+            }
             Box.IsChecked = Value is bool Checked
                 ? Checked
                 : Binding.FieldDef?.IsBoolean == true && Sys.ToBoolean(Value);
@@ -282,8 +318,15 @@ static public class ControlBindingHelper
         else if (Binding.Control is NumericUpDown nu)
         {
             Binding.IsRefreshing = true;
-            try { nu.Value = GetValue(RowProvider, Binding.FieldName) as decimal?; }
-            finally { Binding.IsRefreshing = false; }
+            try
+            {
+                object Value = GetValue(RowProvider, Binding.FieldName);
+                nu.Value = Value == null ? null : Convert.ToDecimal(Value, CultureInfo.CurrentCulture);
+            }
+            finally
+            {
+                Binding.IsRefreshing = false;
+            }
         }
         else if (Binding.Control is Image)
         {
@@ -328,7 +371,7 @@ static public class ControlBindingHelper
             if (Result.IsRefreshing || Box.IsReadOnly)
                 return;
 
-            SetValue(RowProvider, FieldName, Box.Text);
+            SetValue(RowProvider, Result, Box.Text);
         };
 
         Box.TextChanged += TextChangedHandler;
@@ -384,7 +427,7 @@ static public class ControlBindingHelper
             if (Result.IsRefreshing)
                 return;
 
-            SetValue(RowProvider, FieldName, Box.IsChecked == true);
+            SetValue(RowProvider, Result, Box.IsChecked);
         };
 
         Box.IsCheckedChanged += Handler;
@@ -423,7 +466,7 @@ static public class ControlBindingHelper
             if (Result.IsRefreshing)
                 return;
 
-            SetValue(RowProvider, FieldName, Box.SelectedDate);
+            SetValue(RowProvider, Result, Box.SelectedDate);
         };
 
         Box.SelectedDateChanged += Handler;
@@ -465,7 +508,7 @@ static public class ControlBindingHelper
             Text ??= Box.Text;
             if (string.IsNullOrWhiteSpace(Text))
             {
-                SetValue(RowProvider, FieldName, null);
+                SetValue(RowProvider, Result, null);
                 return;
             }
 
@@ -482,7 +525,7 @@ static public class ControlBindingHelper
                     Result.IsRefreshing = false;
                 }
 
-                SetValue(RowProvider, FieldName, Date);
+                SetValue(RowProvider, Result, Date);
             }
             else
             {
@@ -495,7 +538,7 @@ static public class ControlBindingHelper
             if (Result.IsRefreshing)
                 return;
 
-            SetValue(RowProvider, FieldName, Box.SelectedDate);
+            SetValue(RowProvider, Result, Box.SelectedDate);
         };
         EventHandler<RoutedEventArgs> LostFocusHandler = (s, e) => NormalizeOrRefresh();
         EventHandler<CalendarDatePickerDateValidationErrorEventArgs> DateValidationErrorHandler = (s, e) =>
@@ -563,9 +606,9 @@ static public class ControlBindingHelper
                 return;
 
             if (DateTime.TryParseExact(Box.Text, Format, CultureInfo.CurrentCulture, DateTimeStyles.AllowWhiteSpaces, out DateTime Value))
-                SetValue(RowProvider, Field.Name, Value);
-            else if (string.IsNullOrWhiteSpace(Box.Text) && Field.IsNullable)
-                SetValue(RowProvider, Field.Name, null);
+                SetValue(RowProvider, Result, Value);
+            else if (string.IsNullOrWhiteSpace(Box.Text) && CanClear(Column, Field))
+                SetValue(RowProvider, Result, null);
         };
         EventHandler<RoutedEventArgs> LostFocus = (_, _) => Result.RefreshAction();
         Box.PropertyChanged += TextChanged;
@@ -635,8 +678,8 @@ static public class ControlBindingHelper
                 _ when SelectedDate.HasValue && SelectedTime.HasValue => DateTime.SpecifyKind(SelectedDate.Value.Date.Add(SelectedTime.Value), Current?.Kind ?? DateTimeKind.Unspecified),
                 _ => null,
             };
-            if (Value.HasValue || Field.IsNullable)
-                SetValue(RowProvider, Field.Name, Value);
+            if (Value.HasValue || CanClear(Column, Field))
+                SetValue(RowProvider, Result, Value);
             else if (Current.HasValue && TimeChanged)
             {
                 TimeError.Text = Texts.L("Enter a time.");
@@ -720,7 +763,7 @@ static public class ControlBindingHelper
             if (Result.IsRefreshing)
                 return;
 
-            SetValue(RowProvider, FieldName, Box.SelectedItem);
+            SetValue(RowProvider, Result, Box.SelectedItem);
         };
 
         Box.SelectionChanged += Handler;
@@ -760,7 +803,7 @@ static public class ControlBindingHelper
             if (Result.IsRefreshing)
                 return;
 
-            SetValue(RowProvider, FieldName, Box.SelectedItem);
+            SetValue(RowProvider, Result, Box.SelectedItem);
         };
 
         Box.SelectionChanged += Handler;
@@ -798,7 +841,7 @@ static public class ControlBindingHelper
             if (Result.IsRefreshing)
                 return;
 
-            SetValue(RowProvider, FieldName, Box.Value);
+            SetValue(RowProvider, Result, Box.Value);
         };
 
         Box.ValueChanged += Handler;
@@ -892,15 +935,11 @@ static public class ControlBindingHelper
             if (Result.IsRefreshing)
                 return;
 
-            if (Box.SelectedItem is LookupItem Item)
+            LookupItem Item = Box.SelectedItem as LookupItem;
+            object Value = Item?.IsNullItem == true ? null : Item?.Value;
+            if (SetValue(RowProvider, Result, Value))
             {
-                SetValue(RowProvider, FieldName, Item.Value);
-                AssignLookupSnapshots(RowProvider.CurrentRow, FieldDef, Result.LookupSource, Item);
-            }
-            else
-            {
-                SetValue(RowProvider, FieldName, null);
-                AssignLookupSnapshots(RowProvider.CurrentRow, FieldDef, Result.LookupSource, null);
+                AssignLookupSnapshots(RowProvider.CurrentRow, FieldDef, Result.LookupSource, IsEmpty(Value) ? null : Item);
             }
         };
 
@@ -1013,6 +1052,11 @@ static public class ControlBindingHelper
             Binding.IsRefreshing = true;
             try
             {
+                if (Args.Row == null && !CanClear(Row.Table.Columns[FieldDef.Name], FieldDef))
+                {
+                    RefreshLocatorBox(RowProvider, Binding);
+                    return;
+                }
                 new LocatorMapper().Apply(Binding.LocatorMapPlan, Args.Row, Row);
                 RefreshLocatorBox(RowProvider, Binding);
                 if (Args.Row != null)
