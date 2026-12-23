@@ -35,46 +35,62 @@ public static class LogBox
     /// </summary>
     static bool fFlushPosted;
     /// <summary>
+    /// True when the next flush must replace the displayed text with the buffer.
+    /// </summary>
+    static bool fClearPending;
+    /// <summary>
     /// The maximum number of characters kept in the text box.
     /// </summary>
     static int fMaxLength = 200000;
 
     // ● private
     /// <summary>
-    /// Appends buffered text to the text box on the UI thread.
+    /// Applies the pending clear and subsequent writes together on the UI thread.
     /// </summary>
     static void Flush()
     {
         string Text;
+        bool Replace;
         lock (fLock)
         {
+            Replace = fClearPending;
+            fClearPending = false;
             Text = fBuffer.ToString();
             fBuffer.Clear();
             fFlushPosted = false;
         }
 
-        if (fBox == null || string.IsNullOrEmpty(Text))
-            return;
-
-        fBox.Text += Text;
+        fBox.Text = Replace ? Text : fBox.Text + Text;
         if (fBox.Text.Length > fMaxLength)
+        {
             fBox.Text = fBox.Text.Substring(fBox.Text.Length - fMaxLength);
+        }
         fBox.CaretIndex = fBox.Text?.Length ?? 0;
     }
     /// <summary>
     /// The core logging method. Thread-safe implementation for Avalonia.
     /// </summary>
     /// <param name="Text">The text to log.</param>
-    static void Log(string Text)
+    /// <param name="Clear">True to discard all text preceding this request.</param>
+    static void Log(string Text, bool Clear = false)
     {
-        if (fBox == null || string.IsNullOrEmpty(Text))
+        if (fBox == null || (!Clear && string.IsNullOrEmpty(Text)))
+        {
             return;
+        }
 
         lock (fLock)
         {
+            if (Clear)
+            {
+                fBuffer.Clear();
+                fClearPending = true;
+            }
             fBuffer.Append(Text);
             if (fFlushPosted)
+            {
                 return;
+            }
 
             fFlushPosted = true;
         }
@@ -96,15 +112,7 @@ public static class LogBox
     /// </summary>
     static public void Clear()
     {
-        if (IsInitialized)
-        {
-            lock (fLock)
-            {
-                fBuffer.Clear();
-            }
-
-            Dispatcher.UIThread.Post(() => fBox.Text = string.Empty, DispatcherPriority.Background);
-        }
+        Log(string.Empty, Clear: true);
     }
     /// <summary>
     /// Appends text in the box, in the last existing text line, if any.
