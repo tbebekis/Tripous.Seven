@@ -20,6 +20,12 @@
 - While conversion fails, `Tab`, `Shift+Tab` and `Enter` stay in the editor, including at the grid boundaries. The grid does not post the draft.
 - After correction, a successful commit clears the error and follows the usual navigation rules. `Escape` discards the draft, clears the error and displays the original value.
 
+## Rejected cell edits
+- Each attempt to leave an editor runs each applicable validation stage at most once. If `CellValidating` cancels, skip `CellValueCommitting`.
+- If either stage cancels, keep the same cell and editor focused. Preserve the draft and the stored value. Mark the editor and show `ErrorMessage` when supplied.
+- Consume `Tab`, `Shift+Tab` or `Enter` on rejection. A click on another cell or control in the same window must not move selection or activate the target. A focus transfer must also respect rejection.
+- After correction, a successful retry clears the error and proceeds normally. `Escape` discards the draft and clears the error without another validation attempt.
+
 ## Arrow Navigation
 - In edit mode, `Left` and `Right` are handled by the inplace editor.
 - Outside edit mode, `Left` and `Right` move between cells in the current row.

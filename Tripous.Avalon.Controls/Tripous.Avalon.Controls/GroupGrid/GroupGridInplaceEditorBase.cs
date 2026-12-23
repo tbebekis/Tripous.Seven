@@ -8,6 +8,8 @@ namespace Avalonia.Controls;
 /// </summary>
 public abstract class GroupGridInplaceEditorBase: Border
 {
+    bool fHasEditError;
+
     // ● protected fields
     /// <summary>
     /// The hosted editor control.
@@ -49,6 +51,44 @@ public abstract class GroupGridInplaceEditorBase: Border
         BorderThickness = new Thickness(0);
         Padding = new Thickness(0);
         Focusable = false;
+    }
+
+    /// <summary>
+    /// Marks the draft as invalid without replacing the user's input.
+    /// </summary>
+    internal void ShowEditError(string Message)
+    {
+        fHasEditError = true;
+        Control Target = EditorControl ?? this;
+        if (!string.IsNullOrWhiteSpace(Message))
+        {
+            DataValidationErrors.SetErrors(Target, new[] { Message });
+            ToolTip.SetTip(Target, Message);
+        }
+        BorderBrush = Brushes.Red;
+        BorderThickness = new Thickness(0, 0, 0, 2);
+        if (!IsKeyboardFocusWithin)
+        {
+            FocusEditor();
+        }
+    }
+    /// <summary>
+    /// Removes the error before another attempt or when editing ends.
+    /// </summary>
+    internal void ClearEditError()
+    {
+        if (!fHasEditError)
+        {
+            return;
+        }
+        fHasEditError = false;
+        Control Target = EditorControl ?? this;
+        if (DataValidationErrors.GetHasErrors(Target))
+        {
+            DataValidationErrors.ClearErrors(Target);
+            ToolTip.SetTip(Target, null);
+        }
+        BorderThickness = new Thickness(0);
     }
 
     // ● public methods

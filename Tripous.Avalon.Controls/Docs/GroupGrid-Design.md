@@ -366,7 +366,8 @@ Current leaning:
 - Use events for grid-level lifecycle hooks.
 - Use adapter methods only for data access and write permission.
 - Use column parser/converter for text-to-value conversion.
-- A failed validation keeps the editor open.
+- Run each applicable validation stage once per commit attempt. Cancellation in `CellValidating` skips `CellValueCommitting`. Cancellation in either event leaves the stored value untouched and the same editor focused with its draft intact. Indicate the error and display `ErrorMessage` when supplied.
+- On rejection, consume the navigation key or outside click before it activates another cell or control. Cancel pending focus transfers. Allow correction or Escape.
 - If numeric conversion fails, keep the draft visible and focused, indicate the error and leave the stored value unchanged. The user can correct the draft and retry or press Escape to discard it.
 - Escape cancels without setting the value.
 - Commit should go through one path regardless of mouse, keyboard, or focus loss.

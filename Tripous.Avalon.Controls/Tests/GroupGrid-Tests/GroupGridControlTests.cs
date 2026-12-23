@@ -573,6 +573,70 @@ public class GroupGridControlTests
         Assert.Equal(5, Rows[1].Quantity);
     }
     /// <summary>
+    /// Each attempt runs validation once and preserves a rejected draft until correction or cancellation.
+    /// </summary>
+    [Theory]
+    [InlineData(Key.Tab, KeyModifiers.None, false)]
+    [InlineData(Key.Tab, KeyModifiers.Shift, false)]
+    [InlineData(Key.Enter, KeyModifiers.None, false)]
+    [InlineData(Key.Tab, KeyModifiers.None, true)]
+    [InlineData(Key.Tab, KeyModifiers.Shift, true)]
+    [InlineData(Key.Enter, KeyModifiers.None, true)]
+    public void RejectedEdit_KeepsDraftAndConsumesKey(Key KeyCode, KeyModifiers Modifiers, bool RejectOnCommit)
+    {
+        ObservableCollection<GridTestRow> Rows = CreateRows();
+        GroupGrid Grid = CreateGrid(Rows);
+        GroupGridColumn NameColumn = Column(Grid, nameof(GridTestRow.Name));
+        GroupGridTextInplaceEditor Editor = new();
+        Grid.CreateInplaceEditor += (Sender, Args) =>
+        {
+            Args.Editor = Editor;
+            Args.Handled = true;
+        };
+        int Validations = 0;
+        int Commits = 0;
+        Grid.CellValidating += (Sender, Args) =>
+        {
+            Validations++;
+            if (!RejectOnCommit && Validations == 1)
+            {
+                Args.Cancel = true;
+                Args.ErrorMessage = "Invalid name";
+            }
+        };
+        Grid.CellValueCommitting += (Sender, Args) =>
+        {
+            Commits++;
+            if (RejectOnCommit && Commits == 1)
+            {
+                Args.Cancel = true;
+                Args.ErrorMessage = "Invalid name";
+            }
+        };
+        Assert.True(Grid.SetCurrentCell(0, NameColumn));
+        Assert.True(Grid.BeginEdit());
+        Editor.Value = "Draft";
+        KeyEventArgs Press = new() { RoutedEvent = InputElement.KeyDownEvent, Key = KeyCode, KeyModifiers = Modifiers };
+        Editor.EditorControl.RaiseEvent(Press);
+
+        Assert.True(Press.Handled);
+        Assert.Equal(1, Validations);
+        Assert.Equal(RejectOnCommit ? 1 : 0, Commits);
+        Assert.True(Grid.IsEditing);
+        Assert.Equal(new GroupGridCell(0, NameColumn), Grid.CurrentCell);
+        Assert.Equal("Draft", Editor.Value);
+        Assert.Contains("Invalid name", DataValidationErrors.GetErrors(Editor.EditorControl));
+        Assert.Equal("Alpha", Rows[0].Name);
+
+        Editor.Value = "Corrected";
+        Editor.EditorControl.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = KeyCode, KeyModifiers = Modifiers });
+        Assert.False(Grid.IsEditing);
+        Assert.False(DataValidationErrors.GetHasErrors(Editor.EditorControl));
+        Assert.Equal(2, Validations);
+        Assert.Equal(RejectOnCommit ? 2 : 1, Commits);
+        Assert.Equal("Corrected", Rows[0].Name);
+    }
+    /// <summary>
     /// Verifies control-level edit canceled event is raised when editing is canceled.
     /// </summary>
     [Fact]

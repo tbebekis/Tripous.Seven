@@ -22,26 +22,6 @@ public class GroupGridNumberInplaceEditor: GroupGridTextInplaceEditor
     /// </summary>
     internal void ShowConversionError()
     {
-        DataValidationErrors.SetErrors(EditorControl, new[] { "Enter a valid number." });
-        BorderBrush = Brushes.Red;
-        BorderThickness = new Thickness(0, 0, 0, 2);
-        FocusEditor();
-    }
-    /// <summary>
-    /// Removes the conversion error before another attempt or when editing ends.
-    /// </summary>
-    internal void ClearConversionError()
-    {
-        if (DataValidationErrors.GetHasErrors(EditorControl))
-        {
-            DataValidationErrors.ClearErrors(EditorControl);
-            BorderThickness = new Thickness(0);
-        }
-    }
-    /// <inheritdoc />
-    public override void Cleanup()
-    {
-        ClearConversionError();
-        base.Cleanup();
+        ShowEditError("Enter a valid number.");
     }
 }

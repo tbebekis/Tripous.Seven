@@ -192,6 +192,7 @@ public class GroupGrid: Control, IGroupGridDropDownEditorHost
     // ● editing state
     GroupGridColumn fFilterEditColumn;
     GroupGridInplaceEditorBase fActiveEditor;
+    TopLevel fEditorOwner;
     Border fActiveDropDownHost;
     Control fActiveDropDownControl;
     ListBox fActiveDropDownListBox;
@@ -280,10 +281,18 @@ public class GroupGrid: Control, IGroupGridDropDownEditorHost
     void Engine_CellValidating(object Sender, GroupGridCellEditEventArgs Args)
     {
         CellValidating?.Invoke(this, Args);
+        if (Args.Cancel)
+        {
+            fActiveEditor?.ShowEditError(Args.ErrorMessage);
+        }
     }
     void Engine_CellValueCommitting(object Sender, GroupGridCellEditEventArgs Args)
     {
         CellValueCommitting?.Invoke(this, Args);
+        if (Args.Cancel)
+        {
+            fActiveEditor?.ShowEditError(Args.ErrorMessage);
+        }
     }
     void Engine_CellValueCommitted(object Sender, GroupGridCellEditEventArgs Args)
     {
@@ -1375,12 +1384,9 @@ public class GroupGrid: Control, IGroupGridDropDownEditorHost
         }
         Editor.ValueChanged += Editor_ValueChanged;
         Editor.KeyDown += Editor_KeyDown;
-        Editor.LostFocus += Editor_LostFocus;
-        if (Editor.EditorControl != null)
-        {
-            Editor.EditorControl.KeyDown += Editor_KeyDown;
-            Editor.EditorControl.LostFocus += Editor_LostFocus;
-        }
+        Editor.LosingFocus += Editor_LosingFocus;
+        Editor.AttachedToVisualTree += Editor_AttachedToVisualTree;
+        Editor.DetachedFromVisualTree += Editor_DetachedFromVisualTree;
         Editor.DropDownRequested += Editor_DropDownRequested;
         fActiveEditor = Editor;
         VisualChildren.Add(Editor);
@@ -1527,14 +1533,17 @@ public class GroupGrid: Control, IGroupGridDropDownEditorHost
         switch (Args.Key)
         {
             case Key.Enter:
-                Args.Handled = CommitSelectedDropDownItem();
-                break;
             case Key.Tab:
-                if (!CommitSelectedDropDownItem())
+                if (Args.Handled)
+                {
                     return;
-                fEngine.MoveCurrentToNextEditableCell(!Args.KeyModifiers.HasFlag(KeyModifiers.Shift));
-                ScrollCurrentCellIntoViewCore();
+                }
                 Args.Handled = true;
+                if (CommitSelectedDropDownItem() && Args.Key == Key.Tab)
+                {
+                    fEngine.MoveCurrentToNextEditableCell(!Args.KeyModifiers.HasFlag(KeyModifiers.Shift));
+                    ScrollCurrentCellIntoViewCore();
+                }
                 break;
             case Key.Escape:
                 Args.Handled = ((IGroupGridDropDownEditorHost)this).CancelDropDown();
@@ -1559,14 +1568,17 @@ public class GroupGrid: Control, IGroupGridDropDownEditorHost
         switch (Args.Key)
         {
             case Key.Enter:
-                Args.Handled = CommitSelectedCalendarDate();
-                break;
             case Key.Tab:
-                if (!CommitSelectedCalendarDate())
+                if (Args.Handled)
+                {
                     return;
-                fEngine.MoveCurrentToNextEditableCell(!Args.KeyModifiers.HasFlag(KeyModifiers.Shift));
-                ScrollCurrentCellIntoViewCore();
+                }
                 Args.Handled = true;
+                if (CommitSelectedCalendarDate() && Args.Key == Key.Tab)
+                {
+                    fEngine.MoveCurrentToNextEditableCell(!Args.KeyModifiers.HasFlag(KeyModifiers.Shift));
+                    ScrollCurrentCellIntoViewCore();
+                }
                 break;
             case Key.Escape:
                 Args.Handled = ((IGroupGridDropDownEditorHost)this).CancelDropDown();
@@ -1624,13 +1636,9 @@ public class GroupGrid: Control, IGroupGridDropDownEditorHost
             return;
 
         fIsClosingEditor = true;
-        fActiveEditor.LostFocus -= Editor_LostFocus;
+        fActiveEditor.LosingFocus -= Editor_LosingFocus;
         fActiveEditor.KeyDown -= Editor_KeyDown;
-        if (fActiveEditor.EditorControl != null)
-        {
-            fActiveEditor.EditorControl.LostFocus -= Editor_LostFocus;
-            fActiveEditor.EditorControl.KeyDown -= Editor_KeyDown;
-        }
+        fActiveEditor.ClearEditError();
         fActiveEditor.ValueChanged -= Editor_ValueChanged;
         fActiveEditor.DropDownRequested -= Editor_DropDownRequested;
         CloseActiveDropDown();
@@ -1639,6 +1647,8 @@ public class GroupGrid: Control, IGroupGridDropDownEditorHost
             DropDownEditor.DropDownHost = null;
         LogicalChildren.Remove(fActiveEditor);
         VisualChildren.Remove(fActiveEditor);
+        fActiveEditor.AttachedToVisualTree -= Editor_AttachedToVisualTree;
+        fActiveEditor.DetachedFromVisualTree -= Editor_DetachedFromVisualTree;
         fActiveEditor = null;
         fIsClosingEditor = false;
         InvalidateMeasure();
@@ -1659,41 +1669,75 @@ public class GroupGrid: Control, IGroupGridDropDownEditorHost
         switch (Args.Key)
         {
             case Key.Enter:
-                Args.Handled = CommitCellEdit() || HasNumericConversionError();
+                Args.Handled = true;
+                CommitCellEdit();
                 break;
             case Key.Escape:
                 Args.Handled = CancelCellEdit();
                 break;
             case Key.Tab:
-                if (!CommitCellEdit())
-                {
-                    Args.Handled = HasNumericConversionError();
-                    return;
-                }
-                fEngine.MoveCurrentToNextEditableCell(!Args.KeyModifiers.HasFlag(KeyModifiers.Shift));
-                ScrollCurrentCellIntoViewCore();
                 Args.Handled = true;
+                if (CommitCellEdit())
+                {
+                    fEngine.MoveCurrentToNextEditableCell(!Args.KeyModifiers.HasFlag(KeyModifiers.Shift));
+                    ScrollCurrentCellIntoViewCore();
+                }
                 break;
         }
     }
-    void Editor_LostFocus(object Sender, RoutedEventArgs Args)
+    /// <summary>
+    /// Checks clicks before another cell or control can act on them.
+    /// </summary>
+    void Editor_AttachedToVisualTree(object Sender, VisualTreeAttachmentEventArgs Args)
     {
-        if (fIsClosingEditor)
-            return;
-
-        GroupGridInplaceEditorBase Editor = fActiveEditor;
-        Dispatcher.UIThread.Post(() =>
+        fEditorOwner = TopLevel.GetTopLevel(this);
+        fEditorOwner?.AddHandler(PointerPressedEvent, Editor_PointerPressed, RoutingStrategies.Tunnel);
+    }
+    /// <summary>
+    /// Releases the window handler even when the grid leaves the visual tree during editing.
+    /// </summary>
+    void Editor_DetachedFromVisualTree(object Sender, VisualTreeAttachmentEventArgs Args)
+    {
+        fEditorOwner?.RemoveHandler(PointerPressedEvent, Editor_PointerPressed);
+        fEditorOwner = null;
+    }
+    /// <summary>
+    /// Returns whether the target belongs to the active editor or its drop-down.
+    /// </summary>
+    bool IsEditorTarget(Visual Target)
+    {
+        return Target == fActiveEditor || fActiveEditor.IsVisualAncestorOf(Target)
+            || (fActiveDropDownHost != null && (Target == fActiveDropDownHost || fActiveDropDownHost.IsVisualAncestorOf(Target)));
+    }
+    /// <summary>
+    /// Suppresses an outside click if posting the current draft fails.
+    /// </summary>
+    void Editor_PointerPressed(object Sender, PointerPressedEventArgs Args)
+    {
+        if (fActiveEditor == null || fIsClosingEditor || fActiveEditor.IsMenuOpen
+            || Args.Source is not Visual Target || IsEditorTarget(Target))
         {
-            if (fIsClosingEditor || Editor == null || Editor != fActiveEditor || fActiveDropDownHost != null)
-                return;
-            if (Editor.IsKeyboardFocusWithin || Editor.IsMenuOpen)
-                return;
-
-            if (Editor is GroupGridNumberInplaceEditor)
-                CommitCellEdit();
-            else
-                CancelCellEdit();
-        }, DispatcherPriority.Background);
+            return;
+        }
+        if (!CommitCellEdit())
+        {
+            Args.Handled = true;
+        }
+    }
+    /// <summary>
+    /// Cancels focus transfers that would leave a rejected draft behind.
+    /// </summary>
+    void Editor_LosingFocus(object Sender, FocusChangingEventArgs Args)
+    {
+        if (fActiveEditor == null || fIsClosingEditor || fActiveEditor.IsMenuOpen || fActiveDropDownHost != null
+            || Args.NewFocusedElement is not Visual Target || IsEditorTarget(Target))
+        {
+            return;
+        }
+        if (!CommitCellEdit(false))
+        {
+            Args.TryCancel();
+        }
     }
     object NormalizeEditorValue(GroupGridCell Cell, object Value)
     {
@@ -1714,16 +1758,9 @@ public class GroupGrid: Control, IGroupGridDropDownEditorHost
 
     // ● edit commit helpers
     /// <summary>
-    /// Keeps the navigation key in the numeric editor when parsing fails.
-    /// </summary>
-    bool HasNumericConversionError()
-    {
-        return fActiveEditor is GroupGridNumberInplaceEditor Editor && DataValidationErrors.GetHasErrors(Editor.EditorControl);
-    }
-    /// <summary>
     /// Commits the current editor through the same path as an explicit grid commit.
     /// </summary>
-    bool CommitCellEdit()
+    bool CommitCellEdit(bool RestoreFocus = true)
     {
         if (!fEngine.IsEditing)
             return false;
@@ -1737,7 +1774,7 @@ public class GroupGrid: Control, IGroupGridDropDownEditorHost
                 if (fActiveEditor is GroupGridTextInplaceEditor)
                     fCellEditText = Convert.ToString(EditorValue, CultureInfo.CurrentCulture) ?? string.Empty;
             }
-            return CommitEdit(EditorValue);
+            return CommitEdit(EditorValue, RestoreFocus);
         }
         catch
         {
@@ -4222,17 +4259,24 @@ public class GroupGrid: Control, IGroupGridDropDownEditorHost
     /// <returns>True if the edit was committed; otherwise, false.</returns>
     public bool CommitEdit(object Value)
     {
+        return CommitEdit(Value, true);
+    }
+    /// <summary>
+    /// Leaves focus transfer to the caller when a new control is already taking focus.
+    /// </summary>
+    bool CommitEdit(object Value, bool RestoreFocus)
+    {
+        fActiveEditor?.ClearEditError();
         Action OnConversionError = null;
         if (fActiveEditor is GroupGridNumberInplaceEditor Editor)
         {
-            Editor.ClearConversionError();
             OnConversionError = Editor.ShowConversionError;
         }
         bool Result = fEngine.CommitEdit(NormalizeEditorValue(fEngine.EditingCell, Value), OnConversionError);
         if (Result)
         {
             fCellEditText = string.Empty;
-            CloseActiveEditor();
+            CloseActiveEditor(RestoreFocus);
         }
         return Result;
     }
