@@ -75,7 +75,14 @@ static public class ControlBindingHelper
                 // Avalonia completes the selection change after the event handler returns.
                 if (Binding.Control is SelectingItemsControl)
                 {
-                    Dispatcher.UIThread.Post(() => Refresh(RowProvider, Binding));
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        // Clear may have detached this selection handler before the callback runs.
+                        if (Binding.DisposeAction != null)
+                        {
+                            Refresh(RowProvider, Binding);
+                        }
+                    });
                 }
                 else
                 {
@@ -772,6 +779,7 @@ static public class ControlBindingHelper
         Result.DisposeAction = () =>
         {
             Box.SelectionChanged -= Handler;
+            Result.DisposeAction = null;
         };
 
         Refresh(RowProvider, Result);
@@ -812,6 +820,7 @@ static public class ControlBindingHelper
         Result.DisposeAction = () =>
         {
             Box.SelectionChanged -= Handler;
+            Result.DisposeAction = null;
         };
 
         Refresh(RowProvider, Result);
@@ -951,6 +960,7 @@ static public class ControlBindingHelper
         Result.DisposeAction = () =>
         {
             Box.SelectionChanged -= SelectionChangedHandler;
+            Result.DisposeAction = null;
         };
 
         Refresh(RowProvider, Result);
@@ -1043,7 +1053,7 @@ static public class ControlBindingHelper
             LocatorMapPlan = new LocatorMapper().CreatePlan(LocatorDef, FieldDef.TableDef, FieldDef)
         };
 
-        Box.RowSelected += (Sender, Args) =>
+        EventHandler<LocatorBoxRowEventArgs> Handler = (Sender, Args) =>
         {
             if (Binding.IsRefreshing)
                 return;
@@ -1068,6 +1078,17 @@ static public class ControlBindingHelper
             finally
             {
                 Binding.IsRefreshing = false;
+            }
+        };
+
+        Box.RowSelected += Handler;
+        Binding.DisposeAction = () =>
+        {
+            Box.RowSelected -= Handler;
+            Binding.DisposeAction = null;
+            if (ReferenceEquals(Box.ContextRowProvider, RowProvider))
+            {
+                Box.ContextRowProvider = null;
             }
         };
 

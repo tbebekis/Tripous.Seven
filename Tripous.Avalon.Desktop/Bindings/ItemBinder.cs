@@ -46,10 +46,16 @@ public class ItemBinder
 
     // ● public
     /// <summary>
-    /// Clears all bindings.
-    /// <para>NOTE: Dangerous.</para>
+    /// Detaches all controls and keeps the row provider available for new bindings.
     /// </summary>
-    public void Clear() => Bindings.Clear();
+    public void Clear()
+    {
+        foreach (ControlBinding Binding in Bindings)
+        {
+            Binding.Dispose();
+        }
+        Bindings.Clear();
+    }
     /// <summary>
     /// Sends a notification to its controls that the <see cref="CurrentRow"/> has changed.
     /// </summary>
