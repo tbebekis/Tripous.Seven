@@ -14,6 +14,27 @@ namespace Tripous.Tests;
 public class SecurityTests
 {
     /// <summary>
+    /// Default generation satisfies default validation.
+    /// </summary>
+    [Fact]
+    public void DefaultPasswordPassesValidation()
+    {
+        string Password = Passwords.GeneratePassword();
+        Assert.Equal(12, Password.Length);
+        Assert.True(Passwords.IsValid(Password));
+    }
+    /// <summary>
+    /// Callers can still exclude special characters explicitly.
+    /// </summary>
+    [Fact]
+    public void GeneratedPasswordCanExcludeSpecialCharacters()
+    {
+        string Password = Passwords.GeneratePassword(UseSpecialChars: false);
+        Assert.DoesNotContain<char>(Password, Passwords.SpecialChars.Contains);
+        Assert.False(Passwords.IsValid(Password));
+        Assert.True(Passwords.IsValid(Password, UseSpecialChars: false));
+    }
+    /// <summary>
     /// A generated password satisfies the selected character requirements.
     /// </summary>
     [Fact]

@@ -55,7 +55,7 @@ static public class Passwords
         bool UseUpperCase = true,
         bool UseLowerCase = true,
         bool UseNumbers = true,
-        bool UseSpecialChars = false)
+        bool UseSpecialChars = true)
     {
         List<string> EnabledSets = new List<string>();
         StringBuilder AllChars = new StringBuilder();
