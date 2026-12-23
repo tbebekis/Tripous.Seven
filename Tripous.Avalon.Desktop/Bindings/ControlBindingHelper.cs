@@ -119,7 +119,24 @@ static public class ControlBindingHelper
         }
     }
     /// <summary>
-    /// Refreshes a combo box from a bound row field.
+    /// Selects the stored value in a plain combo box or list box.
+    /// An absent value clears the selection without changing the row.
+    /// </summary>
+    static void RefreshSelection(IRowProvider RowProvider, ControlBinding Binding, SelectingItemsControl Box)
+    {
+        object Value = GetValue(RowProvider, Binding.FieldName);
+        Binding.IsRefreshing = true;
+        try
+        {
+            Box.SelectedIndex = Value == null ? -1 : Box.Items.IndexOf(Value);
+        }
+        finally
+        {
+            Binding.IsRefreshing = false;
+        }
+    }
+    /// <summary>
+    /// Refreshes a lookup combo box from a bound row field.
     /// </summary>
     /// <param name="RowProvider">The row provider.</param>
     /// <param name="Binding">The control binding.</param>
@@ -238,9 +255,13 @@ static public class ControlBindingHelper
         {
             RefreshTextBox(RowProvider, Binding);
         }
-        else if (Binding.Control is ComboBox)
+        else if (Binding.Control is ComboBox && Binding.LookupSource != null)
         {
             RefreshComboBox(RowProvider, Binding);
+        }
+        else if (Binding.Control is ComboBox or ListBox)
+        {
+            RefreshSelection(RowProvider, Binding, (SelectingItemsControl)Binding.Control);
         }
         else if (Binding.Control is CheckBox)
         {
