@@ -13,6 +13,9 @@ namespace Tripous.Avalon.Desktop;
 /// </summary>
 static public class UiItemDetails
 {
+    // A canceled edit has no committed event. Let its event arguments release the row.
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GroupGridCellEditEventArgs, DataRow> fLookupTargets = new();
+
     // ● details
     /// <summary>
     /// Creates the first-level details under the top table tab.
@@ -457,15 +460,25 @@ static public class UiItemDetails
     /// </summary>
     static public void DetailGrid_CellValueCommitted(object Sender, GroupGridCellEditEventArgs Args)
     {
-        if (Sender is not GroupGrid Grid || Args.Cell.Column?.Tag is not GroupGridColumnBinding Binding)
+        if (!fLookupTargets.Remove(Args, out DataRow Target))
+        {
             return;
-        if (Binding.FieldDef == null || !Binding.FieldDef.IsLookup || Binding.LookupSource == null)
+        }
+        if (Args.Cancel || Args.Cell.Column?.Tag is not GroupGridColumnBinding Binding || Binding.LookupSource == null
+            || Target.RowState is DataRowState.Deleted or DataRowState.Detached)
+        {
             return;
-        if (Grid.CurrentRow is not DataRowView RowView || RowView.Row == null)
-            return;
+        }
 
-        LookupItem LookupItem = Binding.LookupSource.FindItem(Args.Value);
-        ControlBindingHelper.AssignLookupSnapshots(RowView.Row, Binding.FieldDef, Binding.LookupSource, LookupItem);
+        // A rejected adapter write can still raise CellValueCommitted.
+        object Stored = Target[Binding.FieldName];
+        object Requested = Args.Value ?? DBNull.Value;
+        LookupItem Item = Binding.LookupSource.FindItem(Stored);
+        if (!Equals(Stored, Requested) && (Item == null || Item != Binding.LookupSource.FindItem(Requested)))
+        {
+            return;
+        }
+        ControlBindingHelper.AssignLookupSnapshots(Target, Binding.FieldDef, Binding.LookupSource, Item);
     }
     /// <summary>
     /// Handles committing detail grid cell values before they are written to the adapter.
@@ -477,6 +490,15 @@ static public class UiItemDetails
         GroupGridBinder.CheckEmptyValue(Sender, Args);
         if (Args.Cancel)
         {
+            return;
+        }
+        if (Binding.FieldDef?.IsLookup == true && Binding.LookupSource != null)
+        {
+            // Use the same adapter index as the key write, before sorting or filtering changes it.
+            if (Grid.DataAdapter?.GetRow(Args.Cell.RowIndex) is DataRowView Target)
+            {
+                fLookupTargets.Add(Args, Target.Row);
+            }
             return;
         }
         if (Binding.LocatorDef == null || Binding.LocatorMapPlan == null || Args.Value is not DataRow SourceRow)

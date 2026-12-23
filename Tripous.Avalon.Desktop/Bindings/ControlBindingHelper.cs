@@ -55,12 +55,13 @@ static public class ControlBindingHelper
     /// <summary>
     /// Writes an accepted value and restores the editor if clearing is forbidden.
     /// </summary>
-    static bool SetValue(IRowProvider RowProvider, ControlBinding Binding, object Value)
+    /// <returns>The row that received the edit, or null if the edit was rejected.</returns>
+    static DataRow SetValue(IRowProvider RowProvider, ControlBinding Binding, object Value)
     {
         DataRow Row = GetCurrentRow(RowProvider);
         if (Row == null)
         {
-            return false;
+            return null;
         }
 
         string FieldName = Binding.FieldName;
@@ -80,13 +81,13 @@ static public class ControlBindingHelper
                 {
                     Refresh(RowProvider, Binding);
                 }
-                return false;
+                return null;
             }
             if (!Row.IsNull(Column))
             {
                 Row[Column] = DBNull.Value;
             }
-            return true;
+            return Row.IsNull(Column) ? Row : null;
         }
 
         object Result;
@@ -116,7 +117,7 @@ static public class ControlBindingHelper
         {
             Row[FieldName] = Result;
         }
-        return true;
+        return Equals(Row[Column], Result) ? Row : null;
     }
     
     /// <summary>
@@ -937,9 +938,11 @@ static public class ControlBindingHelper
 
             LookupItem Item = Box.SelectedItem as LookupItem;
             object Value = Item?.IsNullItem == true ? null : Item?.Value;
-            if (SetValue(RowProvider, Result, Value))
+            // The key write can remove the edited row from the filtered view.
+            DataRow Target = SetValue(RowProvider, Result, Value);
+            if (Target != null)
             {
-                AssignLookupSnapshots(RowProvider.CurrentRow, FieldDef, Result.LookupSource, IsEmpty(Value) ? null : Item);
+                AssignLookupSnapshots(Target, FieldDef, Result.LookupSource, IsEmpty(Value) ? null : Item);
             }
         };
 
