@@ -35,8 +35,8 @@ public class LocatorExecute : LocatorRemoteOperation
         var Culture = System.Globalization.CultureInfo.InvariantCulture;
         return Definition.Fields.Get(Definition.KeyField).DataType switch
         {
-            DataFieldType.Integer => Convert.ToInt32(Value, Culture),
-            DataFieldType.Int64 => Convert.ToInt64(Value, Culture),
+            DataFieldType.Integer => IntegerKey(Value, typeof(int)),
+            DataFieldType.Int64 => IntegerKey(Value, typeof(long)),
             DataFieldType.String => Convert.ToString(Value, Culture),
             _ => Value,
         };

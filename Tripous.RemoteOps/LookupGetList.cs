@@ -31,16 +31,27 @@ public class LookupGetList : ReferenceRemoteOperation
             _ => Items.FirstOrDefault(Item => Item.Value != null && Item.Value != DBNull.Value)?.Value.GetType() ?? typeof(string),
         };
 
-        using (System.Data.DataTable Table = new(Definition.Name))
+        using (System.Data.DataTable tblLookup = new(Definition.Name))
         {
-            Table.Columns.Add("Id", KeyType);
-            Table.Columns.Add("Name", typeof(string));
+            tblLookup.Columns.Add("Id", KeyType);
+            tblLookup.Columns.Add("Name", typeof(string));
             foreach (LookupItem Item in Items)
-                Table.Rows.Add(Item.Value ?? DBNull.Value, Item.DisplayText ?? string.Empty);
-            Table.AcceptChanges();
+            {
+                object Value = Item.Value ?? DBNull.Value;
+                if (Value != DBNull.Value && (KeyType == typeof(int) || KeyType == typeof(long)))
+                {
+                    if (Value is bool Choice)
+                    {
+                        Value = Choice ? 1 : 0;
+                    }
+                    Value = IntegerKey(Value, KeyType);
+                }
+                tblLookup.Rows.Add(Value, Item.DisplayText ?? string.Empty);
+            }
+            tblLookup.AcceptChanges();
 
             RemoteResponse Response = new();
-            Response["Table"] = new JsonDataTable(Table);
+            Response["Table"] = new JsonDataTable(tblLookup);
             return Response;
         }
     }

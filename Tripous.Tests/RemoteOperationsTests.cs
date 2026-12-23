@@ -16,6 +16,20 @@ public class RemoteOperationsTests
 {
     // ● public types
     /// <summary>
+    /// Supplies actual Boolean choices independently of database storage.
+    /// </summary>
+    public sealed class BooleanChoices : LookupSource
+    {
+        /// <summary>
+        /// Returns both choices in numeric order.
+        /// </summary>
+        public override List<LookupItem> GetList()
+        {
+            return [new LookupItem(false, "No"), new LookupItem(true, "Yes")];
+        }
+    }
+
+    /// <summary>
     /// Returns its instance identifier to demonstrate request isolation.
     /// </summary>
     [RemoteOperation("Tests.RemoteOperations.Echo")]
@@ -180,6 +194,84 @@ public class RemoteOperationsTests
         Assert.False(Failed.IsSuccess);
         Assert.Equal("operation failed", Failed.ErrorText);
         Assert.False(RemoteOperations.Execute(new RemoteRequest { Id = Guid.NewGuid().ToString(), OperationName = "Tests.RemoteOperations.Missing" }).IsSuccess);
+    }
+    /// <summary>
+    /// Integer references must never round a key to another record.
+    /// </summary>
+    [Theory]
+    [InlineData(DataFieldType.Integer, 2L)]
+    [InlineData(DataFieldType.Int64, 5000000000L)]
+    public void IntegerReferencesRequireExactKeys(DataFieldType KeyType, long Key)
+    {
+        RemOp.Initialize();
+        string Name = $"Keys-{Guid.NewGuid():N}";
+        string FilePath = Path.Combine(Path.GetTempPath(), $"{Name}.db");
+        DbConnectionInfo Info = new() { Name = Name, ConnectionString = $"Data Source={FilePath};Pooling=False" };
+        ModuleDef Module = new() { Name = Name, ConnectionName = Name };
+        Module.Table.Name = "Orders";
+        FieldDef Field = KeyType == DataFieldType.Integer ? Module.Table.AddInteger("ContactId") : Module.Table.AddInt64("ContactId");
+        Field.Locator = Name;
+        Field.LookupSource = Name;
+        Db.Connections.Add(Info);
+        DataRegistry.Modules.Add(Module);
+        LookupDef Lookup = DataRegistry.AddLookup(Name);
+        LocatorDef Locator = DataRegistry.AddLocator(Name);
+        try
+        {
+            SqlStore Store = new(Info);
+            Store.ExecSql(@"
+create table Contacts (Id integer primary key, Name text);
+insert into Contacts values (1, 'First'), (2, 'Second'), (5000000000, 'Large')");
+            Locator.Source = "Contacts";
+            Locator.Add("Id", KeyType);
+            Locator.Add("Name");
+            Locator.AddSearchFields("Name");
+            Locator.AddResultFields("Id", "Name");
+            RemoteRequest Request = new() { Id = Guid.NewGuid().ToString(), OperationName = "Locator.Execute" };
+            Request.Params["ModuleName"] = Name;
+            Request.Params["ReferenceField"] = Field.Name;
+            UserContext Context = new(new AppUser { UserLevel = UserLevel.Admin });
+            Request.Params["KeyValue"] = Key;
+            Assert.Equal("SingleResult", RemoteOperations.Execute(Request, Context)["Status"]);
+            Assert.Equal("SingleResult", RemoteOperations.Execute(Json.Deserialize<RemoteRequest>(Json.Serialize(Request)), Context)["Status"]);
+            decimal Overflow = KeyType == DataFieldType.Integer ? 2147483648m : 9223372036854775808m;
+            foreach (object Invalid in new object[] { true, false, 1.5f, Key + 0.1, Key + 0.1m, -1.5, Overflow, "1.5" })
+            {
+                Request.Params["KeyValue"] = Invalid;
+                Assert.False(RemoteOperations.Execute(Request, Context).IsSuccess);
+                Assert.False(RemoteOperations.Execute(Json.Deserialize<RemoteRequest>(Json.Serialize(Request)), Context).IsSuccess);
+            }
+
+            Request.OperationName = "Lookup.GetList";
+            Request.Params.Remove("KeyValue");
+            Lookup.ConnectionName = Name;
+            Lookup.SqlText = "select 1.5 as Id, 'Fraction' as Name";
+            Assert.False(RemoteOperations.Execute(Request, Context).IsSuccess);
+            Assert.False(RemoteOperations.Execute(Json.Deserialize<RemoteRequest>(Json.Serialize(Request)), Context).IsSuccess);
+            Lookup.SqlText = "select 2.0 as Id, 'Whole' as Name";
+            RemoteResponse Whole = RemoteOperations.Execute(Request, Context);
+            Assert.True(Whole.IsSuccess, Whole.ErrorText);
+            object Expected = KeyType == DataFieldType.Integer ? (object)2 : 2L;
+            Assert.Equal(Expected, Assert.IsType<JsonDataTable>(Whole["Table"]).Rows[0].Data[0]);
+
+            TypeStore.Register(typeof(BooleanChoices));
+            Lookup.ClassName = typeof(BooleanChoices).FullName;
+            Module.Table.AddBoolean("Active").LookupSource = Name;
+            Request.Params["ReferenceField"] = "Active";
+            RemoteResponse Choices = RemoteOperations.Execute(Request, Context);
+            Assert.True(Choices.IsSuccess, Choices.ErrorText);
+            JsonDataTable Table = Assert.IsType<JsonDataTable>(Choices["Table"]);
+            Assert.Equal(0, Table.Rows[0].Data[0]);
+            Assert.Equal(1, Table.Rows[1].Data[0]);
+        }
+        finally
+        {
+            DataRegistry.Modules.Remove(Module);
+            DataRegistry.Lookups.Remove(Lookup);
+            DataRegistry.Locators.Remove(Locator);
+            Db.Connections.Remove(Name);
+            File.Delete(FilePath);
+        }
     }
     /// <summary>
     /// Lookup and locator operations require access to the field's module and preserve Int64 keys.

@@ -14,6 +14,27 @@ namespace Tripous.RemoteOps;
 public abstract class ReferenceRemoteOperation : RemoteOperation
 {
     /// <summary>
+    /// Checks the original numeric value before conversion can round it to a different key.
+    /// </summary>
+    static internal object IntegerKey(object Value, Type KeyType)
+    {
+        if (Value is bool or char
+            || Value is double DoubleValue && !double.IsInteger(DoubleValue)
+            || Value is float SingleValue && !float.IsInteger(SingleValue)
+            || Value is decimal DecimalValue && !decimal.IsInteger(DecimalValue))
+        {
+            throw new ArgumentException("An integer key requires a whole number.");
+        }
+
+        var Culture = System.Globalization.CultureInfo.InvariantCulture;
+        if (KeyType == typeof(int))
+        {
+            return Convert.ToInt32(Value, Culture);
+        }
+        return Convert.ToInt64(Value, Culture);
+    }
+
+    /// <summary>
     /// Resolves a field from the request's module, optional table and reference field names.
     /// </summary>
     protected (ModuleDef Module, TableDef Table, FieldDef Field) GetReference(RemoteRequest Request)
