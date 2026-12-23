@@ -232,7 +232,15 @@ public class MemTable : DataTable, IRowProvider, IRowProviderHost
     /// <summary>
     /// Checks the field mappings used by a master-detail relationship.
     /// </summary>
-    internal void CheckRelation(MemTable Master)
+    void CheckRelation(MemTable Master)
+    {
+        CheckRelation(Master, Master);
+    }
+    /// <summary>
+    /// Checks resolved columns and the effective master comparison settings.
+    /// A null comparison source means activation will synchronize this detail.
+    /// </summary>
+    internal void CheckRelation(MemTable Master, MemTable ComparisonMaster)
     {
         if (MasterFields == null || DetailFields == null || MasterFields.Length == 0 || MasterFields.Length != DetailFields.Length)
             throw new InvalidOperationException($"Invalid master-detail field mapping for '{TableName}'.");
@@ -246,7 +254,20 @@ public class MemTable : DataTable, IRowProvider, IRowProviderHost
             DataColumn Child = Columns[DetailFields[Index]];
             if (Parent == null || Child == null || Parent.DataType != Child.DataType)
                 throw new InvalidOperationException($"Invalid master-detail fields for '{TableName}'.");
+            for (int Previous = 0; Previous < Index; Previous++)
+            {
+                if (ReferenceEquals(Parent, Master.Columns[MasterFields[Previous]])
+                    || ReferenceEquals(Child, Columns[DetailFields[Previous]]))
+                {
+                    throw new InvalidOperationException($"Repeated master or detail column in the relation for '{TableName}'.");
+                }
+            }
             Type Type = Parent.DataType;
+            if (Type == typeof(string) && ComparisonMaster != null
+                && (CaseSensitive != ComparisonMaster.CaseSensitive || !Locale.Equals(ComparisonMaster.Locale)))
+            {
+                throw new InvalidOperationException($"String relation '{Master.TableName}' to '{TableName}' requires matching Locale and CaseSensitive. Deactivate and reactivate the affected levels.");
+            }
             if (!IsSupportedRelationFieldType(Type))
                 throw new NotSupportedException($"Unsupported master-detail field type '{Type.Name}'.");
         }
@@ -489,12 +510,20 @@ public class MemTable : DataTable, IRowProvider, IRowProviderHost
         }
         return Result;
     }
+    /// <summary>
+    /// Restores only activations not already supplied by the copied parent.
+    /// </summary>
     static void RestoreCopyActivation(MemTable Source, MemTable Target)
     {
-        if (Source.DetailsActive && !Target.DetailsActive)
-            Target.DetailsActive = true;
-        for (int Index = 0; Index < Source.Details.Count; Index++)
+        int Difference = Source.Details.ActiveCount - Target.Details.ActiveCount;
+        for (int Count = 0; Count < Math.Abs(Difference); Count++)
+        {
+            Target.DetailsActive = Difference > 0;
+        }
+        for (int Index = 0; Index < Target.Details.Count; Index++)
+        {
             RestoreCopyActivation(Source.Details[Index], Target.Details[Index]);
+        }
     }
     static void CopyPreparedDetails(MemTable Source, MemTable Target)
     {
@@ -687,15 +716,13 @@ public class MemTable : DataTable, IRowProvider, IRowProviderHost
         if (OldDetails.Length == 0 && (!IncludeDetails || Source.Details.Count == 0))
         {
             CopySingleTableFrom(Source);
+            RestoreCopyActivation(Source, this);
             return;
         }
 
         using (MemTable Prepared = PrepareCopyTree(Source, IncludeDetails))
         {
-            if (IncludeDetails)
-                RestoreCopyActivation(Source, Prepared);
-            else if (Source.DetailsActive)
-                Prepared.DetailsActive = true;
+            RestoreCopyActivation(Source, Prepared);
             EventsDisabled = true;
             try
             {

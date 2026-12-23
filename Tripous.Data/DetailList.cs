@@ -25,12 +25,16 @@ public class DetailList : System.Collections.ObjectModel.Collection<MemTable>
     /// <summary>
     /// Validates every descendant relation before activation or recursive deletion.
     /// </summary>
-    internal void CheckSubtree()
+    internal void CheckSubtree(MemTable ActivationSource = null)
     {
+        // A newly activated list propagates the inherited settings. An already
+        // active list keeps its children's settings, even if its own master changes.
+        bool Inherit = ActivationSource != null && !Active;
+        MemTable ComparisonMaster = Inherit ? null : ActivationSource ?? fMaster;
         foreach (MemTable Detail in this)
         {
-            Detail.CheckRelation(fMaster);
-            Detail.Details.CheckSubtree();
+            Detail.CheckRelation(fMaster, ComparisonMaster);
+            Detail.Details.CheckSubtree(Inherit ? ActivationSource : null);
         }
     }
     /// <summary>
@@ -75,8 +79,8 @@ public class DetailList : System.Collections.ObjectModel.Collection<MemTable>
         }
         if (Active)
         {
-            Detail.CheckRelation(fMaster);
-            Detail.Details.CheckSubtree();
+            Detail.CheckRelation(fMaster, null);
+            Detail.Details.CheckSubtree(fMaster);
         }
     }
     /// <summary>
@@ -173,6 +177,17 @@ public class DetailList : System.Collections.ObjectModel.Collection<MemTable>
 
     // ● properties
     /// <summary>
+    /// Includes the single activation contributed by an active parent.
+    /// </summary>
+    internal int ActiveCount
+    {
+        get
+        {
+            return fActiveCount;
+        }
+    }
+
+    /// <summary>
     /// Activates or deactivates the relationships using a nested counter.
     /// Create the master and detail columns before the first activation.
     /// The first activation synchronizes the detail views. The final deactivation
@@ -187,7 +202,7 @@ public class DetailList : System.Collections.ObjectModel.Collection<MemTable>
             {
                 if (fActiveCount == 0)
                 {
-                    CheckSubtree();
+                    CheckSubtree(fMaster);
                     fActiveCount++;
                     foreach (MemTable Detail in this)
                         ActivateDetail(Detail);

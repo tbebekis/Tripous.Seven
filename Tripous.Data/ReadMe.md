@@ -54,6 +54,10 @@ Account creation, password changes and resets write `PasswordChangedAt` in UTC i
 
 An inactive tree can be assembled in stages. Activation and `GetChildRows` require complete mappings. Before deleting descendants, `DeleteDetailRows` checks the entire subtree, including empty branches. An invalid mapping leaves every row untouched.
 
+Each column may appear only once on its side of a composite relation. If any component is a string, both tables must agree on `Locale` and `CaseSensitive`. Activation copies these settings from the master. Reads and recursive deletes reject a mismatch without changing user filters. Set comparison options before activation. After a change, fully deactivate and reactivate the affected levels. Cycling the root alone can leave an independently active branch unchanged.
+
+`CopyFrom` preserves nested activation counts. An active parent contributes one activation to each direct child, regardless of how many times the parent was activated.
+
 Every detail descriptor needs a `DetailField`, for example `Orders.AddDetail("Lines", "Id", "OrderId")`. The JSON field keeps its name and defaults to an empty string. Update any hand-built descriptors or packets that relied on an inferred key.
 
 ## Detail ownership during commit
