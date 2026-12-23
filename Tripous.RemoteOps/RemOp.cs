@@ -26,19 +26,23 @@ static public class RemOp
         lock (fLock)
         {
             if (fInitialized)
+            {
                 return;
-            RemoteOperations.Register(typeof(Ping));
-            RemoteOperations.Register(typeof(DataModuleInitialize));
-            RemoteOperations.Register(typeof(DataModuleInsert));
-            RemoteOperations.Register(typeof(DataModuleGetRowDefaults));
-            RemoteOperations.Register(typeof(DataModuleEdit));
-            RemoteOperations.Register(typeof(DataModuleGetFactBoxes));
-            RemoteOperations.Register(typeof(DataModuleDelete));
-            RemoteOperations.Register(typeof(DataModuleSelectList));
-            RemoteOperations.Register(typeof(DataModuleCommit));
-            RemoteOperations.Register(typeof(LookupGetList));
-            RemoteOperations.Register(typeof(LocatorGetInfo));
-            RemoteOperations.Register(typeof(LocatorExecute));
+            }
+
+            RemoteOperations.RegisterBuiltIns(
+                typeof(Ping),
+                typeof(DataModuleInitialize),
+                typeof(DataModuleInsert),
+                typeof(DataModuleGetRowDefaults),
+                typeof(DataModuleEdit),
+                typeof(DataModuleGetFactBoxes),
+                typeof(DataModuleDelete),
+                typeof(DataModuleSelectList),
+                typeof(DataModuleCommit),
+                typeof(LookupGetList),
+                typeof(LocatorGetInfo),
+                typeof(LocatorExecute));
             fInitialized = true;
         }
     }

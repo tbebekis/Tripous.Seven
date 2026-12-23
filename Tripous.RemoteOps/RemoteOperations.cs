@@ -14,8 +14,60 @@ namespace Tripous.RemoteOps;
 static public class RemoteOperations
 {
     // ● private fields
-    static readonly Dictionary<string, Type> fItems = new(StringComparer.OrdinalIgnoreCase);
+    static Dictionary<string, Type> fItems = new(StringComparer.OrdinalIgnoreCase);
     static readonly object fLock = new();
+
+    // ● private
+    /// <summary>
+    /// Reads the name declared directly on an operation type.
+    /// </summary>
+    static string GetOperationName(Type OperationType)
+    {
+        ArgumentNullException.ThrowIfNull(OperationType);
+        RemoteOperationAttribute Attribute = OperationType.GetCustomAttribute<RemoteOperationAttribute>(inherit: false);
+        if (Attribute == null)
+        {
+            throw new ArgumentException("The operation type must declare a RemoteOperationAttribute.", nameof(OperationType));
+        }
+        return Attribute.Name;
+    }
+    /// <summary>
+    /// Validates and adds one operation using the target registry's name comparer.
+    /// </summary>
+    static void AddOperation(Dictionary<string, Type> Items, string Name, Type OperationType)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(Name);
+        ArgumentNullException.ThrowIfNull(OperationType);
+        if (!OperationType.IsClass || OperationType.IsAbstract || OperationType.ContainsGenericParameters || !typeof(RemoteOperation).IsAssignableFrom(OperationType))
+        {
+            throw new ArgumentException("The type must be a concrete remote operation.", nameof(OperationType));
+        }
+        if (OperationType.GetConstructor(Type.EmptyTypes) == null)
+        {
+            throw new ArgumentException("The operation type must have a public parameterless constructor.", nameof(OperationType));
+        }
+        if (!Items.TryAdd(Name, OperationType))
+        {
+            throw new InvalidOperationException($"Remote operation '{Name}' is already registered.");
+        }
+    }
+
+    // ● static internal
+    /// <summary>
+    /// Publishes all built-ins together. A failed registration leaves the live registry unchanged.
+    /// </summary>
+    static internal void RegisterBuiltIns(params Type[] OperationTypes)
+    {
+        lock (fLock)
+        {
+            Dictionary<string, Type> Items = new(fItems, fItems.Comparer);
+            foreach (Type OperationType in OperationTypes)
+            {
+                AddOperation(Items, GetOperationName(OperationType), OperationType);
+            }
+            fItems = Items;
+        }
+    }
 
     // ● static public
     /// <summary>
@@ -24,11 +76,7 @@ static public class RemoteOperations
     /// </summary>
     static public void Register(Type OperationType)
     {
-        ArgumentNullException.ThrowIfNull(OperationType);
-        RemoteOperationAttribute Attribute = OperationType.GetCustomAttribute<RemoteOperationAttribute>(inherit: false);
-        if (Attribute == null)
-            throw new ArgumentException("The operation type must declare a RemoteOperationAttribute.", nameof(OperationType));
-        Register(Attribute.Name, OperationType);
+        Register(GetOperationName(OperationType), OperationType);
     }
     /// <summary>
     /// Registers a concrete operation type under an explicit name.
@@ -36,17 +84,9 @@ static public class RemoteOperations
     /// </summary>
     static public void Register(string Name, Type OperationType)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(Name);
-        ArgumentNullException.ThrowIfNull(OperationType);
-        if (!OperationType.IsClass || OperationType.IsAbstract || OperationType.ContainsGenericParameters || !typeof(RemoteOperation).IsAssignableFrom(OperationType))
-            throw new ArgumentException("The type must be a concrete remote operation.", nameof(OperationType));
-        if (OperationType.GetConstructor(Type.EmptyTypes) == null)
-            throw new ArgumentException("The operation type must have a public parameterless constructor.", nameof(OperationType));
         lock (fLock)
         {
-            if (fItems.ContainsKey(Name))
-                throw new InvalidOperationException($"Remote operation '{Name}' is already registered.");
-            fItems.Add(Name, OperationType);
+            AddOperation(fItems, Name, OperationType);
         }
     }
     /// <summary>

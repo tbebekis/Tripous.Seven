@@ -69,6 +69,57 @@ public class RemoteOperationsTests
 
     // ● public
     /// <summary>
+    /// Uses an isolated registry so other tests can initialize the shared library independently.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void BuiltInsAreRegisteredAtomically(bool LateConflict)
+    {
+        System.Runtime.Loader.AssemblyLoadContext Context = new(null, isCollectible: true);
+        try
+        {
+            var Library = Context.LoadFromAssemblyPath(typeof(RemOp).Assembly.Location);
+            Type Registry = Library.GetType(typeof(RemoteOperations).FullName, true);
+            Type Initializer = Library.GetType(typeof(RemOp).FullName, true);
+            Type PingType = Library.GetType(typeof(Ping).FullName, true);
+            Action Initialize = Initializer.GetMethod(nameof(RemOp.Initialize)).CreateDelegate<Action>();
+            var Find = Registry.GetMethod(nameof(RemoteOperations.Find)).CreateDelegate<Func<string, Type>>();
+            var Register = Registry.GetMethod(nameof(RemoteOperations.Register), [typeof(string), typeof(Type)])
+                .CreateDelegate<Action<string, Type>>();
+            var RegisterBatch = Registry.GetMethod("RegisterBuiltIns",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
+                .CreateDelegate<Action<Type[]>>();
+            Register("Existing", PingType);
+            Assert.Throws<InvalidOperationException>(() => RegisterBatch([PingType, PingType]));
+            Assert.Null(Find("Ping"));
+            if (LateConflict)
+            {
+                Register("LOCATOR.EXECUTE", PingType);
+                Assert.Throws<InvalidOperationException>(Initialize);
+                Assert.Throws<InvalidOperationException>(Initialize);
+                Assert.Same(PingType, Find("Locator.Execute"));
+                Assert.Null(Find("Ping"));
+                Assert.Null(Find("Locator.GetInfo"));
+            }
+            else
+            {
+                Parallel.For(0, 32, Index =>
+                {
+                    Initialize();
+                    Assert.Same(PingType, Find("Ping"));
+                    Assert.NotNull(Find("Locator.Execute"));
+                });
+                Initialize();
+            }
+            Assert.Same(PingType, Find("Existing"));
+        }
+        finally
+        {
+            Context.Unload();
+        }
+    }
+    /// <summary>
     /// Initialization registers the built-in operations once and enables Ping.
     /// </summary>
     [Fact]
