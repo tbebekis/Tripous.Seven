@@ -9,6 +9,7 @@
 ## Tab Navigation
 - Standalone `GroupGrid` controls and bound detail grids follow the same rules.
 - `Tab` moves to the next editable cell in display order. `Shift+Tab` moves to the previous editable cell. Both skip hidden and read-only columns.
+- If the current cell is read-only, start the search at its actual position and move in the requested direction.
 - From the last editable cell in a row, `Tab` continues at the first editable cell in the next visible data row.
 - From the first editable cell in a row, `Shift+Tab` continues at the last editable cell in the previous visible data row.
 - If an editor is open, either key first attempts to commit the cell value. After a successful commit, the same navigation rules apply.

@@ -1346,11 +1346,12 @@ public class GroupGridEngine
     public bool MoveCurrentToNextEditableCell(bool Forward)
     {
         List<GroupGridNode> Rows = GetVisibleDataRowNodes();
-        List<GroupGridColumn> Columns = GetVisibleValueColumnList()
-            .Where(Column => !Column.IsReadOnly)
-            .ToList();
-        if (Rows.Count == 0 || Columns.Count == 0)
+        // A read-only column can be the starting point. IsValidEditableCell checks each destination.
+        List<GroupGridColumn> Columns = GetVisibleValueColumnList();
+        if (Rows.Count == 0 || Columns.All(Column => Column.IsReadOnly))
+        {
             return false;
+        }
 
         int RowIndex = fCurrentCell.IsEmpty ? -1 : IndexOfVisibleDataRow(Rows, fCurrentCell.RowIndex);
         int ColumnIndex = fCurrentCell.IsEmpty ? -1 : Columns.IndexOf(fCurrentCell.Column);

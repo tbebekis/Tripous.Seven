@@ -579,6 +579,46 @@ public class GroupGridEngineTests
         Assert.Same(Column(Engine, nameof(GridTestRow.Quantity)), Engine.CurrentColumn);
     }
     /// <summary>
+    /// Starts at the actual read-only cell, skipping hidden columns in both directions.
+    /// </summary>
+    [Theory]
+    [InlineData(nameof(GridTestRow.Name), true, 1, nameof(GridTestRow.Amount))]
+    [InlineData(nameof(GridTestRow.Name), false, 1, nameof(GridTestRow.Category))]
+    [InlineData(nameof(GridTestRow.Amount), true, 2, nameof(GridTestRow.Category))]
+    [InlineData(nameof(GridTestRow.Category), false, 0, nameof(GridTestRow.Amount))]
+    public void MoveCurrentToNextEditableCell_FromReadOnlyCell_UsesCurrentPosition(
+        string Start, bool Forward, int ExpectedRow, string ExpectedColumn)
+    {
+        GroupGridEngine Engine = CreateEngine(CreateRows());
+        Column(Engine, nameof(GridTestRow.Quantity)).IsVisible = false;
+        GroupGridColumn Origin = Column(Engine, Start);
+        Origin.IsReadOnly = true;
+        Assert.True(Engine.SetCurrentCell(1, Origin));
+
+        Assert.True(Engine.MoveCurrentToNextEditableCell(Forward));
+
+        Assert.Equal(ExpectedRow, Engine.CurrentRowIndex);
+        Assert.Same(Column(Engine, ExpectedColumn), Engine.CurrentColumn);
+    }
+    /// <summary>
+    /// Keeps the current cell when there is no editable destination in the requested direction.
+    /// </summary>
+    [Theory]
+    [InlineData(0, nameof(GridTestRow.Category), false)]
+    [InlineData(3, nameof(GridTestRow.Amount), true)]
+    public void MoveCurrentToNextEditableCell_FromReadOnlyGridEnd_DoesNotWrap(int Row, string Start, bool Forward)
+    {
+        GroupGridEngine Engine = CreateEngine(CreateRows());
+        GroupGridColumn Origin = Column(Engine, Start);
+        Origin.IsReadOnly = true;
+        Assert.True(Engine.SetCurrentCell(Row, Origin));
+
+        Assert.False(Engine.MoveCurrentToNextEditableCell(Forward));
+
+        Assert.Equal(Row, Engine.CurrentRowIndex);
+        Assert.Same(Origin, Engine.CurrentColumn);
+    }
+    /// <summary>
     /// Verifies next editable navigation can move backward.
     /// </summary>
     [Fact]
