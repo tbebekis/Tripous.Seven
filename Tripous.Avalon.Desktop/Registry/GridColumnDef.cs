@@ -65,7 +65,8 @@ public class GridColumnDef: BaseDef
     /// </summary>
     void DataTypeChanged()
     {
-        UnderlyingType = fDataType != null ? Nullable.GetUnderlyingType(fDataType) ?? fDataType : null;
+        Type NullableType = fDataType == null ? null : Nullable.GetUnderlyingType(fDataType);
+        UnderlyingType = NullableType ?? fDataType;
         IsString = UnderlyingType == typeof(string);
         IsDateTime = UnderlyingType == typeof(DateTime);
         IsBool = UnderlyingType == typeof(bool);
@@ -77,7 +78,7 @@ public class GridColumnDef: BaseDef
             UnderlyingType == typeof(float) ||
             UnderlyingType == typeof(double) ||
             UnderlyingType == typeof(decimal));
-        IsNullable = (Nullable.GetUnderlyingType(fDataType) != null) || fSourceAllowsNull;
+        IsNullable = NullableType != null || fSourceAllowsNull;
     }
 
     // ● construction
@@ -102,13 +103,14 @@ public class GridColumnDef: BaseDef
         Result.Name = Column.ColumnName;
         Result.DataType = Column.DataType;
         Result.SourceAllowsNull = Column.AllowDBNull;
+        Result.IsReadOnly = Column.ReadOnly || Field?.IsReadOnly == true;
 
         if (Field != null)
         {
             Result.TitleKey = Field.TitleKey;
             Result.DisplayFormat = Field.DisplayFormat;
             Result.EditFormat = Field.EditFormat;
-            Result.IsReadOnly = Field.Flags.HasFlag(FieldFlags.ReadOnly);
+            Result.LookupSource = Field.LookupSource;
         }
 
         return Result;
@@ -191,15 +193,11 @@ public class GridColumnDef: BaseDef
         get
         {
             if (!string.IsNullOrWhiteSpace(fDisplayFormat))
+            {
                 return fDisplayFormat;
+            }
 
-            if (IsNumeric)
-                return Sys.Settings.NumericFormat;
-
-            if (IsDateTime)
-                return Sys.Settings.DateTimeFormat;
-
-            return string.Empty;
+            return DataType.GetDefaultFormat();
         }
         set
         {
