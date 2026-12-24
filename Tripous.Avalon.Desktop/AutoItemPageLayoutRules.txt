@@ -58,29 +58,28 @@ General Rules
 
 Top Table Layout Rules
 ----------------------
-12. If TopTable has no Details:
-    The ItemPage contains only TopFields groups.
+12. Include only Details and SubDetails with TableDef.IsUiVisible set to true.
+    Skip the entire branch of a hidden Detail or SubDetail.
 
-13. If TopTable has Details:
-    Create a root TabControl.
+13. Show the TopTable content directly unless the caller supplies additional tabs.
 
-14. First TabItem of the root TabControl = TopTable page.
+14. When additional tabs are supplied, create a root TabControl with the TopTable
+    page first, followed by the supplied tabs.
 
-15. The TopTable page contains:
-    - TopFields groups
-    - optional Level 1 Detail TabControl under the TopFields
+15. Show TopFields groups first. Below them, add grouped editors for each visible
+    one-to-one Detail directly under TopTable.
 
-16. All first-level Details of TopTable appear inside the Level 1 Detail TabControl.
+16. Place visible one-to-many Details directly under TopTable in a separate area
+    below the grouped editors. Omit this area when there are no such Details.
 
-17. Each first-level Detail appears in its own TabItem.
+17. For a single first-level grid, show its title and grid directly.
 
-18. First-level Detail tabs contain:
-    - optional toolbar panel
-    - DataGrid or one-to-one controls
+18. For multiple first-level grids, create a TabControl with one TabItem per branch.
 
 SubDetail Rules
 ---------------
-19. Level 2+ Details/SubDetails are nested under their parent Detail/SubDetail.
+19. Build grid branches recursively through visible one-to-many children only.
+    Count only these children when applying rules 20 and 21.
 
 20. If a Detail/SubDetail has exactly one child Detail/SubDetail:
     - the parent Detail/SubDetail appears first
@@ -93,19 +92,18 @@ SubDetail Rules
     - the child Details/SubDetails appear under the splitter inside a TabControl
     - each child Detail/SubDetail appears in its own TabItem
 
-22. One-to-many Detail/SubDetail is displayed using a DataGrid.
+22. Display each table in a grid branch using a DataGrid.
 
-23. One-to-one Detail/SubDetail (TableDef.IsOneToOne = true)
-    is displayed using grouped controls instead of a DataGrid.
+23. The automatic layout generates grouped editors for a one-to-one table
+    (TableDef.IsOneToOne = true) only when it is a visible direct child of TopTable.
+    It skips nested one-to-one sections and does not recurse through one-to-one
+    tables to generate grids for their descendants.
 
-24. Detail/SubDetail sections may contain:
-    - optional toolbar panel
-    - DataGrid or controls
+24. A grid branch with no visible one-to-many children ends at its own grid.
 
 Toolbar Rules
 -------------
-25. Each Detail/SubDetail may optionally contain a toolbar area
-    above the DataGrid.
+25. Each generated detail grid may have a toolbar area above it.
 
 26. Toolbar structure:
 
@@ -123,6 +121,7 @@ Overridables
 Core Principle
 --------------
 TopFields = controls.
-One-to-many Detail/SubDetail = DataGrid.
-One-to-one Detail/SubDetail = controls.
+Visible one-to-one children of TopTable = grouped editors below TopFields.
+Nested one-to-one sections are omitted.
+Visible one-to-many branches from TopTable = recursive grids.
 Detail grids never inside Expanders.
