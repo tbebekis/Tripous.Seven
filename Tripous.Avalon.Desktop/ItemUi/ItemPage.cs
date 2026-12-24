@@ -400,14 +400,39 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
         if (fStandardInfoFactBoxControl == null)
             return;
 
+        RefreshLocalFactBox(fStandardInfoFactBoxControl, null);
+    }
+    /// <summary>
+    /// Refreshes one FactBox and restores its control after a successful retry.
+    /// </summary>
+    void RefreshLocalFactBox(ItemFactBoxControl FactBox, ItemFactBoxDef Def)
+    {
+        TabItem Tab = fFactBoxTabs?.Items.OfType<TabItem>().FirstOrDefault(Item =>
+            Item.Content == FactBox || Item.Content is Control Message && Message.Tag == FactBox);
+
         try
         {
-            ItemFactBoxContext FactBoxContext = CreateFactBoxContext(null);
-            fStandardInfoFactBoxControl.BindFactBox(FactBoxContext, CreateStandardInfoFactBoxData(FactBoxContext));
+            ItemFactBoxContext FactBoxContext = CreateFactBoxContext(Def);
+            object Data = Def == null
+                ? CreateStandardInfoFactBoxData(FactBoxContext)
+                : GetFactBoxData(Def, FactBoxContext);
+            FactBox.BindFactBox(FactBoxContext, Data);
         }
-        catch
+        catch (Exception Ex)
         {
-            // Ignore a FactBox refresh failure. The initial creation path shows errors in the tab content.
+            if (Tab != null)
+            {
+                // Keep the original control available for retry without exposing it to Copy FactBox.
+                Control Message = CreateFactBoxMessage(Ex.Message);
+                Message.Tag = FactBox;
+                Tab.Content = Message;
+            }
+            return;
+        }
+
+        if (Tab != null && Tab.Content != FactBox)
+        {
+            Tab.Content = FactBox;
         }
     }
     /// <summary>
@@ -425,16 +450,7 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
 
         foreach (Tuple<ItemFactBoxDef, ItemFactBoxControl> Pair in fFactBoxControls)
         {
-            try
-            {
-                ItemFactBoxContext FactBoxContext = CreateFactBoxContext(Pair.Item1);
-                object Data = GetFactBoxData(Pair.Item1, FactBoxContext);
-                Pair.Item2.BindFactBox(FactBoxContext, Data);
-            }
-            catch
-            {
-                // Ignore a FactBox refresh failure. The initial creation path shows errors in the tab content.
-            }
+            RefreshLocalFactBox(Pair.Item2, Pair.Item1);
         }
     }
     /// <summary>
@@ -921,7 +937,7 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
             if (Content is ItemFactBoxControl FactBox)
             {
                 // CurrentRowChanged handlers can copy before RefreshFactBoxes runs.
-                if (DataFormContext.DataSource is IFactBoxDataSource && !ReferenceEquals(FactBox.Context?.Row, CurrentRow))
+                if (!ReferenceEquals(FactBox.Context?.Row, CurrentRow))
                 {
                     continue;
                 }
