@@ -25,16 +25,16 @@ static public class TripousAvalonExtensions
     /// Returns the text box value as an integer.
     /// </summary>
     /// <param name="Box">The text box.</param>
-    /// <param name="Default">The default value.</param>
-    /// <returns>The integer value.</returns>
+    /// <param name="Default">The fallback for missing or invalid input. Defaults to zero.</param>
+    /// <returns>The parsed integer or the fallback value.</returns>
     static public int AsInt(this TextBox Box, int? Default = null)
     {
-        string Text = GetText(Box);
-        int value = Default.HasValue? Default.Value: 0;
-        if (!int.TryParse(Box.Text, out value))
-            value = 0;   // default
+        if (int.TryParse(GetText(Box), out int Value))
+        {
+            return Value;
+        }
 
-        return value;
+        return Default ?? 0;
     }
     /// <summary>
     /// Returns trimmed text from a text editor.
