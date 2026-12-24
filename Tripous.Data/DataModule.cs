@@ -1031,8 +1031,12 @@ public class DataModule : IDataModule
         ConditionOp ConditionOp = Source.ConditionOp;
         if (!string.IsNullOrWhiteSpace(Filter.ConditionOp) && !Enum.TryParse(Filter.ConditionOp, true, out ConditionOp))
             throw new InvalidOperationException($"Invalid filter condition operator: {Filter.ConditionOp}");
-        if (!GetFilterConditionOps(Source.FilterDataType).Contains(ConditionOp))
+        bool IsDeclaredStringRange = Source.FilterDataType == DataFieldType.String
+            && Source.ConditionOp == ConditionOp.Between && ConditionOp == ConditionOp.Between;
+        if (!IsDeclaredStringRange && !GetFilterConditionOps(Source.FilterDataType).Contains(ConditionOp))
+        {
             throw new InvalidOperationException($"Unsupported condition operator {ConditionOp} for filter '{Source.Name}'.");
+        }
         object Value = ConvertSelectFilterValue(Filter.Value, Source.FilterDataType);
         object Value2 = ConditionOp == ConditionOp.Between ? ConvertSelectFilterValue(Filter.Value2, Source.FilterDataType) : null;
         if (Value == null || (ConditionOp == ConditionOp.Between && Value2 == null))

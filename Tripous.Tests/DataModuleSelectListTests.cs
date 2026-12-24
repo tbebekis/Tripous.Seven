@@ -59,6 +59,7 @@ public class DataModuleSelectListTests
         Definition.SelectList.Get("First").FilterDefs.Add("Name");
         Definition.SelectList.Get("First").AddFilter("IsActive", FilterDataType: DataFieldType.Boolean);
         Definition.SelectList.Get("First").AddFilter("Amount", FilterDataType: DataFieldType.Integer);
+        Definition.SelectList.Get("Second").AddFilter("Name", ConditionOp: ConditionOp.Between);
         Definition.SelectList.Get("Terminated").FilterDefs.Add("Name");
         Definition.SelectList.Get("Limited").FilterDefs.Add("Name");
         try
@@ -172,6 +173,22 @@ public class DataModuleSelectListTests
             Assert.False(RemoteOperations.Execute(Request).IsSuccess);
             Request.Params["Filters"] = new[] { new JsonSelectFilter { Name = "Name", ConditionOp = "Greater", Value = "Zoe" } };
             Assert.False(RemoteOperations.Execute(Request).IsSuccess);
+
+            JsonSelectFilter Range = new() { Name = "Name", ConditionOp = "Between", Value = "B", Value2 = "Bob" };
+            Request.Params["Filters"] = new[] { Range };
+            RemoteResponse Rejected = RemoteOperations.Execute(Request);
+            Assert.False(Rejected.IsSuccess);
+            Assert.Contains("Between", Rejected.ErrorText);
+
+            Request.Params["SelectName"] = "Second";
+            RemoteResponse ExplicitRange = RemoteOperations.Execute(Json.Deserialize<RemoteRequest>(Json.Serialize(Request)));
+            Assert.True(ExplicitRange.IsSuccess, ExplicitRange.ErrorText);
+            Assert.Equal("Bob", Assert.Single(Assert.IsType<JsonDataTable>(ExplicitRange["Table"]).Rows).Data[1]);
+
+            Range.ConditionOp = null;
+            RemoteResponse DefaultRange = RemoteOperations.Execute(Json.Deserialize<RemoteRequest>(Json.Serialize(Request)));
+            Assert.True(DefaultRange.IsSuccess, DefaultRange.ErrorText);
+            Assert.Equal("Bob", Assert.Single(Assert.IsType<JsonDataTable>(DefaultRange["Table"]).Rows).Data[1]);
         }
         finally
         {

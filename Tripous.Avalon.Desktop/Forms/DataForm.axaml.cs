@@ -70,7 +70,7 @@ public partial class DataForm : AppForm
     /// </summary>
     protected bool fFiltersSideBarVisible = true;
     /// <summary>
-    /// The list row identifier to select after a list refresh.
+    /// The list row identifier to select on the next successful list load.
     /// </summary>
     protected object fListTargetId;
     /// <summary>
@@ -1016,13 +1016,14 @@ public partial class DataForm : AppForm
                     throw;
                 }
 
-                ListIsDirty = false;
+                ListIsDirty = cboSelectList.SelectedItem != SelectDef;
                 BindListGrid(SelectDef);
                 ApplyIdColumnsVisible();
 
                 UiLogStatement($"List SELECT - Rows: {RowCount}", Module != null ? SelectDef.SqlText : null);
                 
                 GoToListOID(LastOID);
+                fListTargetId = null;
             });
         }
     }
@@ -1498,6 +1499,7 @@ public partial class DataForm : AppForm
     /// </summary>
     protected virtual void SelectedSelectChanged()
     {
+        ListIsDirty = true;
         SelectDef SelectDef = cboSelectList.SelectedItem as SelectDef;
         if (SelectDef != null && (SelectDef.UseFilters || ModuleDef.UseFilters))
         {
