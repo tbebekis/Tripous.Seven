@@ -4,8 +4,46 @@ static public partial class Ui
 {
     // ● private fields
     static ResourceDictionary fThemePalette;
+    /// <summary>
+    /// Stores the current session on each theme selector. A null session selects application settings.
+    /// </summary>
+    static readonly AttachedProperty<UserContext> ThemeContextProperty =
+        AvaloniaProperty.RegisterAttached<ComboBox, UserContext>("ThemeContext", typeof(Ui));
 
     // ● private
+    /// <summary>
+    /// Saves a user selection and restores the previous choice if saving fails.
+    /// </summary>
+    static void ThemeSelector_SelectionChanged(object Sender, SelectionChangedEventArgs Args)
+    {
+        if (Sender is not ComboBox Selector || Selector.SelectedItem is not string SelectedTheme)
+        {
+            return;
+        }
+
+        UserContext Context = Selector.GetValue(ThemeContextProperty);
+        try
+        {
+            if (SelectedTheme != GetConfiguredTheme(Context))
+            {
+                SaveConfiguredTheme(SelectedTheme, Context);
+            }
+        }
+        catch
+        {
+            Selector.SelectionChanged -= ThemeSelector_SelectionChanged;
+            try
+            {
+                Selector.SelectedItem = Args.RemovedItems.Count > 0 ? Args.RemovedItems[0] : null;
+            }
+            finally
+            {
+                Selector.SelectionChanged += ThemeSelector_SelectionChanged;
+            }
+            throw;
+        }
+    }
+
     /// <summary>
     /// Creates the resource overrides for a colored dark palette.
     /// </summary>
@@ -115,17 +153,15 @@ static public partial class Ui
     /// </summary>
     static public void InitializeConfiguredThemeSelector(ComboBox Selector, UserContext Context = null)
     {
+        Selector.SelectionChanged -= ThemeSelector_SelectionChanged;
+        Selector.SetValue(ThemeContextProperty, Context);
         SupportedThemes = StandardThemes;
         Selector.ItemsSource = SupportedThemes;
         string Theme = GetConfiguredTheme(Context);
         Selector.SelectedItem = Theme;
         ApplyTheme(Theme);
 
-        Selector.SelectionChanged += (_, _) =>
-        {
-            if (Selector.SelectedItem is string SelectedTheme && SelectedTheme != GetConfiguredTheme(Context))
-                SaveConfiguredTheme(SelectedTheme, Context);
-        };
+        Selector.SelectionChanged += ThemeSelector_SelectionChanged;
     }
 
     // ● properties
