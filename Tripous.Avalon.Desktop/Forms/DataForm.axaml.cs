@@ -264,6 +264,11 @@ public partial class DataForm : AppForm
             return;
         }
 
+        if (Context != null && IsModal && ParentWindow != null)
+        {
+            ParentWindow.Closing += ModalWindowClosing;
+        }
+
         bool Initialize = !IsFormInitialized;
         if (Initialize)
         {
@@ -287,10 +292,38 @@ public partial class DataForm : AppForm
     }
 
     /// <summary>
+    /// Routes a window close through Cancel after Avalonia finishes the original close request.
+    /// A close initiated by the form has already passed its checks.
+    /// </summary>
+    void ModalWindowClosing(object Sender, WindowClosingEventArgs Args)
+    {
+        if (IsClosing || Args.Cancel)
+        {
+            return;
+        }
+
+        Args.Cancel = true;
+        if (!fActionInProgress)
+        {
+            Dispatcher.UIThread.Post(async () =>
+            {
+                if (ParentWindow?.IsVisible == true && ParentWindow == Sender)
+                {
+                    await Execute(DataFormAction.Cancel);
+                }
+            });
+        }
+    }
+
+    /// <summary>
     /// Stops observing item changes when the form leaves the visual tree.
     /// </summary>
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        if (Context != null && IsModal && ParentWindow != null)
+        {
+            ParentWindow.Closing -= ModalWindowClosing;
+        }
         if (!Design.IsDesignMode && DataFormContext?.DataSource?.ItemTable is MemTable ItemTable)
         {
             foreach (MemTable Table in ItemTable.GetTreeAsFlatList())
@@ -459,7 +492,8 @@ public partial class DataForm : AppForm
 
         fActionInProgress = true;
         btnInsert.IsEnabled = false;
-        bool IsRemote = Module == null;
+        // Keep the focused draft intact while the modal discard question is open.
+        bool DisableForm = Module == null && !(IsModal && Value == DataFormAction.Cancel);
         try
         {
             // Disabling a remote form can move focus and discard an invalid draft.
@@ -467,7 +501,7 @@ public partial class DataForm : AppForm
             {
                 return;
             }
-            if (IsRemote)
+            if (DisableForm)
             {
                 IsEnabled = false;
             }
@@ -476,7 +510,7 @@ public partial class DataForm : AppForm
         finally
         {
             fActionInProgress = false;
-            if (IsRemote)
+            if (DisableForm)
             {
                 IsEnabled = true;
             }
@@ -996,19 +1030,62 @@ public partial class DataForm : AppForm
         } 
     }
     /// <summary>
+    /// Checks editors that can hold unposted input without changing the current row.
+    /// </summary>
+    bool HasModalDraft()
+    {
+        if (!IsModal || ItemPage == null)
+        {
+            return false;
+        }
+        if (ItemPage.GetVisualDescendants().OfType<GroupGrid>().Any(Grid => Grid.IsEditing))
+        {
+            return true;
+        }
+        foreach (ItemBinder Binder in ItemPage.Binders)
+        {
+            foreach (ControlBinding Binding in Binder.Bindings)
+            {
+                if (ControlBindingHelper.HasDraft(Binder.RowProvider, Binding))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+    /// <summary>
     /// Cancels item editing after optional confirmation.
     /// </summary>
     /// <returns>True if editing was cancelled or there were no changes; otherwise, false.</returns>
     protected virtual async Task<bool> ExecuteCancelEdit()
     {
-        if (HasChanges())
+        if (HasChanges() || HasModalDraft())
         {
             if (IsEditableForm) // edit button is visible even when the form is read-only.
             {
+                // Opening the question can reset an incomplete date when its editor loses focus.
+                TextBox Input = IsModal ? ItemPage?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(Item => Item.IsFocused) : null;
+                string Draft = Input?.Text;
                 if (!await MessageBox.YesNo("Cancel changes?", this))
+                {
+                    if (Input != null && Input.Text != Draft)
+                    {
+                        Input.Focus();
+                        Input.Text = Draft;
+                        Input.CaretIndex = Draft?.Length ?? 0;
+                    }
                     return false;
+                }
             }
 
+            if (IsModal && ItemPage != null)
+            {
+                foreach (GroupGrid Grid in ItemPage.GetVisualDescendants().OfType<GroupGrid>().Where(Item => Item.IsEditing).ToList())
+                {
+                    Grid.CancelEdit();
+                }
+            }
             CancelChanges();
             ItemPage?.Refresh();
         }
@@ -1124,9 +1201,11 @@ public partial class DataForm : AppForm
         if (!IsModal || DataFormContext == null || ModalResult != ModalResult.Ok)
             return;
 
-        object ResultData = DataFormContext.DataSource.LastCommittedId;
+        object ResultData = GetCurrentListId();
         if (Sys.IsNull(ResultData))
-            ResultData = GetCurrentListId();
+        {
+            ResultData = DataFormContext.DataSource.LastCommittedId;
+        }
 
         DataFormContext.ResultData = ResultData;
     }

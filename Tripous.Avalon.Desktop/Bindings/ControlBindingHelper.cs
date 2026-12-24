@@ -148,6 +148,52 @@ static public class ControlBindingHelper
         }
     }
     /// <summary>
+    /// Compares the visible draft with the bound value without forcing validation or losing focus.
+    /// </summary>
+    static internal bool HasDraft(IRowProvider RowProvider, ControlBinding Binding)
+    {
+        Control Control = Binding.Control;
+        if (Control is TextBox Box && DataValidationErrors.GetHasErrors(Box))
+        {
+            return true;
+        }
+        if (!Control.IsKeyboardFocusWithin || RowProvider.CurrentRow == null)
+        {
+            return false;
+        }
+
+        TextBox Input = Control as TextBox;
+        if (Control is CalendarDatePicker || Control is StackPanel && Binding.FieldDef?.IsDateTime == true)
+        {
+            Input = Control.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(Item => Item.IsFocused);
+        }
+        if (Input == null || Input.IsReadOnly)
+        {
+            return false;
+        }
+
+        object Value = GetValue(RowProvider, Binding.FieldName);
+        string Expected = Convert.ToString(Value, CultureInfo.CurrentCulture);
+        if (Value is DateTime Date)
+        {
+            CalendarDatePicker Picker = Input.FindAncestorOfType<CalendarDatePicker>();
+            if (Picker != null)
+            {
+                Expected = Date.ToString(Picker.CustomDateFormatString, CultureInfo.CurrentCulture);
+            }
+            else if (Control is StackPanel)
+            {
+                Expected = Date.ToString("HH:mm", CultureInfo.InvariantCulture);
+            }
+            else
+            {
+                string Format = Binding.FieldDef?.EditFormat;
+                Expected = Date.ToString(string.IsNullOrWhiteSpace(Format) ? Sys.Settings.DateTimeFormat : Format, CultureInfo.CurrentCulture);
+            }
+        }
+        return (Input.Text ?? string.Empty) != Expected;
+    }
+    /// <summary>
     /// Posts a focused editor without relying on focus loss or a queued TextChanged event.
     /// </summary>
     static internal bool TryPostEdit(IRowProvider RowProvider, ControlBinding Binding)
