@@ -87,7 +87,7 @@ static public partial class Ui
     /// Shows a save file dialog.
     /// </summary>
     /// <param name="Caller">The caller control.</param>
-    /// <param name="Extensions">The allowed file extensions.</param>
+    /// <param name="Extensions">The allowed file extensions. The first usable extension supplies the default.</param>
     /// <returns>The selected file path, if any; otherwise, null.</returns>
     static public async Task<string> SaveFileDialog(Control Caller, params string[] Extensions)
     {
@@ -103,22 +103,25 @@ static public partial class Ui
         if (topLevel?.StorageProvider == null)
             return null;
 
-        Extensions ??= Array.Empty<string>();
-
-        var fileTypes = new List<FilePickerFileType>();
-
-        foreach (string ext in Extensions.Where(x => !string.IsNullOrWhiteSpace(x)))
+        string DefaultExtension = null;
+        List<FilePickerFileType> FileTypes = new();
+        foreach (string Extension in Extensions ?? Array.Empty<string>())
         {
-            string cleanExt = ext.Trim().TrimStart('.').ToLowerInvariant();
-
-            fileTypes.Add(new FilePickerFileType($"{cleanExt.ToUpper()} files")
+            string CleanExtension = Extension?.Trim().TrimStart('.').Trim().ToLowerInvariant();
+            if (string.IsNullOrEmpty(CleanExtension))
             {
-                Patterns = new[] { $"*.{cleanExt}" }
+                continue;
+            }
+
+            DefaultExtension ??= CleanExtension;
+            FileTypes.Add(new FilePickerFileType($"{CleanExtension.ToUpperInvariant()} files")
+            {
+                Patterns = new[] { $"*.{CleanExtension}" }
             });
         }
 
         // All files *.*
-        fileTypes.Add(new FilePickerFileType("All files")
+        FileTypes.Add(new FilePickerFileType("All files")
         {
             Patterns = new[] { "*.*" }
         });
@@ -126,9 +129,9 @@ static public partial class Ui
         var options = new FilePickerSaveOptions
         {
             Title = "Save file",
-            SuggestedFileName = Extensions.Length > 0 ? $"file.{Extensions[0].TrimStart('.')}" : "file",
-            DefaultExtension = Extensions.Length > 0 ? Extensions[0].TrimStart('.') : null,
-            FileTypeChoices = fileTypes
+            SuggestedFileName = DefaultExtension == null ? "file" : $"file.{DefaultExtension}",
+            DefaultExtension = DefaultExtension,
+            FileTypeChoices = FileTypes
         };
 
         var file = await topLevel.StorageProvider.SaveFilePickerAsync(options);
