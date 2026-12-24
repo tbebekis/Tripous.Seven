@@ -80,7 +80,14 @@ public class AppFormDialog : Window
         AppForm Form = Dialog.Context.CreateForm();
         Form.Setup(Context);
         
-        await Dialog.ShowDialog(Dialog.OwnerWindow);
+        try
+        {
+            await Dialog.ShowDialog(Dialog.OwnerWindow);
+        }
+        finally
+        {
+            Form.ReleaseBroadcaster();
+        }
         return Dialog.Context;
     }
     /// <summary>

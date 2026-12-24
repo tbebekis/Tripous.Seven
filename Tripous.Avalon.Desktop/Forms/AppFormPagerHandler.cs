@@ -480,7 +480,18 @@ public class AppFormPagerHandler
             Pager.Items.Add(TabPage);
             
             Context.ParentControl = TabPage;
-            Form.Setup(Context);
+            try
+            {
+                Form.Setup(Context);
+                Pager.SelectedItem = TabPage;
+                return Form;
+            }
+            catch
+            {
+                Form.ReleaseBroadcaster();
+                Pager.Items.Remove(TabPage);
+                throw;
+            }
         }
 
         Form.ParentTabControl.SelectedItem = Form.ParentTabPage;

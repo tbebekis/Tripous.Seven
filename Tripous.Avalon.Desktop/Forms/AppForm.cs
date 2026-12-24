@@ -16,9 +16,13 @@ public class AppForm: UserControl, IBroadcasterListener
 {
     // ● private fields
     /// <summary>
-    /// True when this form is registered as a broadcaster listener.
+    /// True from successful setup until closure or an opening failure.
     /// </summary>
-    bool fBroadcasterRegistered;
+    bool fFormOpen;
+    /// <summary>
+    /// Tracks the host even when the form is temporarily outside the visual tree.
+    /// </summary>
+    private Window BroadcasterHost { get; set; }
     /// <summary>
     /// The modal result of the modal dialog displaying this form.
     /// </summary>
@@ -100,7 +104,7 @@ public class AppForm: UserControl, IBroadcasterListener
     /// </summary>
     protected virtual void Closed()
     {
-        UnregisterBroadcaster();
+        ReleaseBroadcaster();
     }
     /// <summary>
     /// Called when the <see cref="TitleText"/> property changes.
@@ -180,21 +184,84 @@ public class AppForm: UserControl, IBroadcasterListener
     /// </summary>
     protected virtual void RegisterBroadcaster()
     {
-        if (!fBroadcasterRegistered)
-        {
-            Broadcaster.Add(this);
-            fBroadcasterRegistered = true;
-        }
+        Broadcaster.Add(this);
     }
     /// <summary>
     /// Unregisters this form from the broadcaster.
     /// </summary>
     protected virtual void UnregisterBroadcaster()
     {
-        if (fBroadcasterRegistered)
+        Broadcaster.Remove(this);
+    }
+
+    // ● form lifetime
+    /// <summary>
+    /// Stops delivery and host observation once on closure or failed opening.
+    /// </summary>
+    internal void ReleaseBroadcaster()
+    {
+        if (!fFormOpen)
         {
-            Broadcaster.Remove(this);
-            fBroadcasterRegistered = false;
+            return;
+        }
+        fFormOpen = false;
+        ParentControl.AttachedToVisualTree -= HostAttached;
+        if (ParentTabPage != null)
+        {
+            ParentTabPage.PropertyChanged -= TabPropertyChanged;
+        }
+        if (BroadcasterHost != null)
+        {
+            BroadcasterHost.Closed -= HostClosed;
+            BroadcasterHost = null;
+        }
+        UnregisterBroadcaster();
+    }
+    /// <summary>
+    /// Observes the actual window close rather than temporary visual detachment.
+    /// </summary>
+    void ObserveHost()
+    {
+        Window Host = ParentWindow ?? TopLevel.GetTopLevel(ParentControl) as Window;
+        if (Host == null || Host == BroadcasterHost)
+        {
+            return;
+        }
+        if (BroadcasterHost != null)
+        {
+            BroadcasterHost.Closed -= HostClosed;
+        }
+        BroadcasterHost = Host;
+        Host.Closed += HostClosed;
+    }
+    /// <summary>
+    /// Accounts for tabs added before their window is shown.
+    /// </summary>
+    void HostAttached(object Sender, VisualTreeAttachmentEventArgs Args)
+    {
+        ObserveHost();
+    }
+    /// <summary>
+    /// Releases the listener when the user closes the containing window directly.
+    /// </summary>
+    void HostClosed(object Sender, EventArgs Args)
+    {
+        ReleaseBroadcaster();
+    }
+    /// <summary>
+    /// Waits for a synchronous tab reorder to finish before treating removal as final.
+    /// </summary>
+    void TabPropertyChanged(object Sender, AvaloniaPropertyChangedEventArgs Args)
+    {
+        if (Args.Property == ParentProperty && ParentTabPage.Parent == null && !IsClosing)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (ParentTabPage.Parent == null)
+                {
+                    ReleaseBroadcaster();
+                }
+            });
         }
     }
     
@@ -207,27 +274,23 @@ public class AppForm: UserControl, IBroadcasterListener
     {
         base.OnAttachedToVisualTree(e);
 
-        if (!Design.IsDesignMode && IsSetupDone)
-            RegisterBroadcaster();
-
         if (!Design.IsDesignMode && !IsFormInitialized)
         {
-            FormInitializing();
-            FormInitialize();
-            this.IsFormInitialized = true;
-            FormInitialized();
-            await Start();
-            this.IsFormInitialized = true;
+            try
+            {
+                FormInitializing();
+                FormInitialize();
+                this.IsFormInitialized = true;
+                FormInitialized();
+                await Start();
+                this.IsFormInitialized = true;
+            }
+            catch
+            {
+                ReleaseBroadcaster();
+                throw;
+            }
         }
-    }
-    /// <summary>
-    /// Called when the control is removed from a rooted visual tree.
-    /// </summary>
-    /// <param name="e">The visual tree attachment event arguments.</param>
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        UnregisterBroadcaster();
-        base.OnDetachedFromVisualTree(e);
     }
     
     // ● construction
@@ -263,13 +326,44 @@ public class AppForm: UserControl, IBroadcasterListener
             this.Context = Context;
             this.TitleText = Context.Title;
             Setup();
+            ArgumentNullException.ThrowIfNull(Context.ParentControl);
             IsSetupDone = true;
-            RegisterBroadcaster();
-            
-            Dispatcher.UIThread.Post(() => 
-            {  
-                Context.ParentControl.Content = this; // this triggers the OnAttachedToVisualTree
-            }, DispatcherPriority.Background);   
+            fFormOpen = true;
+            try
+            {
+                ParentControl.AttachedToVisualTree += HostAttached;
+                if (ParentTabPage != null)
+                {
+                    ParentTabPage.PropertyChanged += TabPropertyChanged;
+                }
+                ObserveHost();
+                RegisterBroadcaster();
+                Dispatcher.UIThread.Post(AttachContent, DispatcherPriority.Background);
+            }
+            catch
+            {
+                ReleaseBroadcaster();
+                throw;
+            }
+        }
+    }
+    /// <summary>
+    /// Attaches the form unless it closed before the dispatcher processed the request.
+    /// </summary>
+    void AttachContent()
+    {
+        if (!fFormOpen)
+        {
+            return;
+        }
+        try
+        {
+            Context.ParentControl.Content = this; // this triggers the OnAttachedToVisualTree
+        }
+        catch
+        {
+            ReleaseBroadcaster();
+            throw;
         }
     }
     /// <summary>
@@ -326,6 +420,10 @@ public class AppForm: UserControl, IBroadcasterListener
             else if (ParentWindow != null)
             {
                 ParentWindow.Close();
+                if (ParentWindow.IsVisible)
+                {
+                    return;
+                }
             }
         }
         finally
