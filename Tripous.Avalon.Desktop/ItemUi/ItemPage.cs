@@ -454,17 +454,18 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
             return;
         }
 
-        if (!FactBoxPaneVisible || fFactBoxControls.Count == 0)
-        {
-            return;
-        }
-
+        // Copy FactBox is available even when the pane is hidden.
         foreach (Tuple<ItemFactBoxDef, ItemFactBoxControl> Pair in fFactBoxControls)
         {
             if (!ReferenceEquals(Pair.Item2.Context?.Row, Row))
             {
                 Pair.Item2.BindFactBox(CreateFactBoxContext(Pair.Item1), null);
             }
+        }
+
+        if (!FactBoxPaneVisible || fFactBoxControls.Count == 0)
+        {
+            return;
         }
 
         object Id = Row[ModuleDef.Table.KeyField];
@@ -919,6 +920,12 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
 
             if (Content is ItemFactBoxControl FactBox)
             {
+                // CurrentRowChanged handlers can copy before RefreshFactBoxes runs.
+                if (DataFormContext.DataSource is IFactBoxDataSource && !ReferenceEquals(FactBox.Context?.Row, CurrentRow))
+                {
+                    continue;
+                }
+
                 string Section = FactBox.GetClipboardText();
                 if (!string.IsNullOrWhiteSpace(Section))
                     Text.AppendLine(Convert.ToString(Tab.Header)).AppendLine(Section).AppendLine();
