@@ -193,7 +193,7 @@ public partial class DataForm : AppForm
     /// <returns>True if the shortcut was handled; otherwise, false.</returns>
     protected virtual bool ExecuteShortcut(Button Button, DataFormAction Action)
     {
-        if (Button == null || !Button.IsVisible || !Button.IsEnabled)
+        if (Button == null || !Button.IsVisible || !Button.IsEnabled || !CanExecuteAction(Action))
             return false;
 
         Ui.Post(async () => await Execute(Action));
@@ -309,11 +309,41 @@ public partial class DataForm : AppForm
     {
         if (btnInsert != null && !fActionInProgress && FormState == DataFormState.Edit)
         {
-            btnInsert.IsEnabled = CanExecuteInsert();
+            btnInsert.IsEnabled = CanExecuteAction(DataFormAction.Insert);
         }
     }
  
     // ● initialization
+    /// <summary>
+    /// Rejects unavailable startup actions before the host attaches the form.
+    /// </summary>
+    protected override void Setup()
+    {
+        base.Setup();
+        if (StartAction is DataFormAction.List or DataFormAction.Edit or DataFormAction.Insert
+            && !CanStartAction(StartAction))
+        {
+            throw new InvalidOperationException($"Unavailable startup action: {StartAction}");
+        }
+    }
+    /// <summary>
+    /// Checks the opening request before a list selection or an item editor is available.
+    /// </summary>
+    bool CanStartAction(DataFormAction Action)
+    {
+        if (!IsEnabled || Action.In(InvalidActions))
+        {
+            return false;
+        }
+
+        return Action switch
+        {
+            DataFormAction.List => true,
+            DataFormAction.Edit => !Sys.IsNull(DataFormContext.RowId),
+            DataFormAction.Insert => IsEditableForm && (Module?.State == DataMode.Insert || !DataFormContext.DataSource.HasChanges()),
+            _ => false
+        };
+    }
     /// <summary>
     /// Executes any first command on the form
     /// </summary>
@@ -329,7 +359,7 @@ public partial class DataForm : AppForm
         ListIsDirty = true;
         FiltersSideBarVisible = false;
  
-        if (StartAction.In(DataFormAction.List | DataFormAction.Edit | DataFormAction.Insert))
+        if (StartAction is DataFormAction.List or DataFormAction.Edit or DataFormAction.Insert)
         {
             if (StartAction == DataFormAction.List)
                 SelectedSelectChanged();
@@ -381,37 +411,39 @@ public partial class DataForm : AppForm
     /// </summary>
     protected virtual async Task ExecuteStartAction()
     {
-        if (StartAction == DataFormAction.Edit && !Sys.IsNull(DataFormContext.RowId))
+        DataFormAction Action = StartAction;
+        if (Action == DataFormAction.List)
         {
-            fListTargetId = DataFormContext.RowId;
-            await Dispatcher.UIThread.InvokeAsync(async () =>
+            if (CanStartAction(Action))
             {
+                await ExecuteCore(Action);
+            }
+            return;
+        }
+
+        await Dispatcher.UIThread.InvokeAsync(async () =>
+        {
+            // Opening restrictions can change while the dispatcher is waiting.
+            if (!CanStartAction(Action))
+            {
+                return;
+            }
+
+            if (Action == DataFormAction.Edit)
+            {
+                fListTargetId = DataFormContext.RowId;
                 await ExecuteEditAsync(DataFormContext.RowId);
-                UpdateUi();
-            }, DispatcherPriority.Background);
-
-            return;
-        }
-        else if (StartAction == DataFormAction.Insert)
-        {
-            await Dispatcher.UIThread.InvokeAsync(async () =>
+            }
+            else if (Module?.State == DataMode.Insert)
             {
-                if (Module?.State == DataMode.Insert)
-                {
-                    FormState = DataFormState.Insert;
-                }
-                else
-                {
-                    await ExecuteInsertAsync();
-                }
-
-                UpdateUi();
-            }, DispatcherPriority.Background);
-
-            return;
-        }
-
-        await ExecuteCore(StartAction);
+                FormState = DataFormState.Insert;
+            }
+            else
+            {
+                await ExecuteInsertAsync();
+            }
+            UpdateUi();
+        }, DispatcherPriority.Background);
     }
     /// <summary>
     /// Executes a form action.
@@ -419,8 +451,8 @@ public partial class DataForm : AppForm
     /// <param name="Value">The action to execute.</param>
     protected virtual async Task Execute(DataFormAction Value)
     {
-        if (fActionInProgress || !IsEnabled || Value.In(InvalidActions) ||
-            (Value == DataFormAction.Insert && !CanExecuteInsert()))
+        // Descendant forms can further restrict a command, for example on a locked document.
+        if (!CanExecuteAction(Value) || GetActionButton(Value) is not { IsVisible: true, IsEnabled: true })
         {
             return;
         }
@@ -447,12 +479,56 @@ public partial class DataForm : AppForm
         }
     }
     /// <summary>
-    /// Determines whether Insert is available from the current form state.
+    /// Returns the toolbar button associated with a form command.
     /// </summary>
-    bool CanExecuteInsert()
+    Button GetActionButton(DataFormAction Action)
     {
-        return !fActionInProgress && IsEditableForm && !DataFormAction.Insert.In(InvalidActions) &&
-            FormState.In(DataFormState.List | DataFormState.Edit) && !HasChanges();
+        return Action switch
+        {
+            DataFormAction.Home => btnHome,
+            DataFormAction.List => btnList,
+            DataFormAction.RefreshList => btnRefreshList,
+            DataFormAction.Find => btnFind,
+            DataFormAction.ToggleIds => btnToggleIds,
+            DataFormAction.Insert => btnInsert,
+            DataFormAction.Edit => btnEdit,
+            DataFormAction.Delete => btnDelete,
+            DataFormAction.Refresh => btnRefresh,
+            DataFormAction.Save => btnSave,
+            DataFormAction.Cancel => btnCancel,
+            DataFormAction.Ok => btnOK,
+            DataFormAction.Close => btnClose,
+            _ => null
+        };
+    }
+    /// <summary>
+    /// Checks the current state and restrictions for toolbar, shortcut and direct commands.
+    /// </summary>
+    bool CanExecuteAction(DataFormAction Action)
+    {
+        if (btnList == null || fActionInProgress || IsClosing || !IsEnabled || Action.In(InvalidActions))
+        {
+            return false;
+        }
+
+        bool List = FormState == DataFormState.List;
+        bool Edit = FormState == DataFormState.Edit;
+        bool Item = Edit || FormState == DataFormState.Insert;
+        return Action switch
+        {
+            DataFormAction.Home => btnHome.ContextMenu?.Items.Count > 0,
+            DataFormAction.List or DataFormAction.RefreshList or DataFormAction.ToggleIds => true,
+            DataFormAction.Find => List && ModuleDef.UseFilters && !IsSingleSelect,
+            DataFormAction.Insert => IsEditableForm && (List || Edit) && !HasChanges(),
+            DataFormAction.Edit => List && ListCurrentRow != null,
+            DataFormAction.Delete => List && IsEditableForm && ListCurrentRow != null,
+            DataFormAction.Refresh => Edit && CurrentRow != null,
+            DataFormAction.Save => Item && IsEditableForm,
+            DataFormAction.Cancel => Item || (IsModal && List),
+            DataFormAction.Ok => IsModal && List,
+            DataFormAction.Close => !IsModal && List,
+            _ => false
+        };
     }
     /// <summary>
     /// Dispatches a form action and updates the controls on completion.
@@ -1196,7 +1272,8 @@ public partial class DataForm : AppForm
             cboSelectList = SelectListToolBar.AddComboBox(ModuleDef.SelectList, 0, 150.0);
             cboSelectList.SelectionChanged += (s, ea) => SelectedSelectChanged();
 
-            SelectListToolBar.AddButton("lightning.png", "Execute", async () => await Execute(DataFormAction.RefreshList));
+            Button ExecuteButton = SelectListToolBar.AddButton("lightning.png", "Execute", async () => await Execute(DataFormAction.RefreshList));
+            ExecuteButton.Bind(IsEnabledProperty, btnRefreshList.GetObservable(IsEnabledProperty));
             SelectListToolBar.AddButton("textfield_clear.png", "Clear Filter", () => FilterPanelHandler.Clear());
         }
     }
@@ -1343,29 +1420,29 @@ public partial class DataForm : AppForm
         btnClose.IsVisible = !IsModal;      // btnClose - visible with non-list master forms
         
         // ● enable ================================================================
-        btnHome.IsEnabled = btnHome.ContextMenu != null && btnHome.ContextMenu.Items.Count > 0;
+        btnHome.IsEnabled = CanExecuteAction(DataFormAction.Home);
         
-        btnList.IsEnabled = true;
-        btnRefreshList.IsEnabled = btnList.IsEnabled;
-        btnFind.IsEnabled = !DataFormAction.Find.In(InvalidActions) && FormState == DataFormState.List;
-        btnToggleIds.IsEnabled = true;
+        btnList.IsEnabled = CanExecuteAction(DataFormAction.List);
+        btnRefreshList.IsEnabled = CanExecuteAction(DataFormAction.RefreshList);
+        btnFind.IsEnabled = CanExecuteAction(DataFormAction.Find);
+        btnToggleIds.IsEnabled = CanExecuteAction(DataFormAction.ToggleIds);
         
-        btnInsert.IsEnabled = CanExecuteInsert();
-        btnEdit.IsEnabled = !DataFormAction.Edit.In(InvalidActions) && FormState.In(DataFormState.List) && !IsListEmpty;
-        btnDelete.IsEnabled = IsEditableForm && !DataFormAction.Delete.In(InvalidActions) && FormState.In(DataFormState.List) && !IsListEmpty;
-        btnRefresh.IsEnabled = !DataFormAction.Refresh.In(InvalidActions) && FormState == DataFormState.Edit && CurrentRow != null;
-        btnSave.IsEnabled = IsEditableForm && FormState.In(DataFormState.Insert | DataFormState.Edit);
+        btnInsert.IsEnabled = CanExecuteAction(DataFormAction.Insert);
+        btnEdit.IsEnabled = CanExecuteAction(DataFormAction.Edit);
+        btnDelete.IsEnabled = CanExecuteAction(DataFormAction.Delete);
+        btnRefresh.IsEnabled = CanExecuteAction(DataFormAction.Refresh);
+        btnSave.IsEnabled = CanExecuteAction(DataFormAction.Save);
         
         // Edit states: cancels edits and returns to List state
         // List state and Modal: cancels the form
-        btnCancel.IsEnabled = FormState.In(DataFormState.Insert | DataFormState.Edit) || (IsModal && FormState == DataFormState.List);
+        btnCancel.IsEnabled = CanExecuteAction(DataFormAction.Cancel);
  
         // btnOK - accessible in List state only with modal forms
         // List state and Modal: closes the form with OK and returns the current row               
-        btnOK.IsEnabled = IsModal && FormState == DataFormState.List;
+        btnOK.IsEnabled = CanExecuteAction(DataFormAction.Ok);
 
         // List state: closes a non-modal form                
-        btnClose.IsEnabled = FormState == DataFormState.List;
+        btnClose.IsEnabled = CanExecuteAction(DataFormAction.Close);
     }
     /// <summary>
     /// Enables and disables controls.
@@ -1452,13 +1529,7 @@ public partial class DataForm : AppForm
     /// <returns>True if the escape key was processed; otherwise, false.</returns>
     protected override bool ProcessEscapeKey()
     {
-        if (btnCancel.IsVisible && btnCancel.IsEnabled)
-        {
-            Ui.Post(async () => await Execute(DataFormAction.Cancel));
-            return true;
-        }
-
-        return base.ProcessEscapeKey();
+        return ExecuteShortcut(btnCancel, DataFormAction.Cancel);
     }
 
     /// <summary>
