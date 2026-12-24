@@ -23,16 +23,26 @@ public class ItemBinder
         DataRow Row = Ea.Row;
         string FieldName = Ea.Column.ColumnName;
 
-        if (Row != RowProvider.CurrentRow)
+        if (Row != RowProvider?.CurrentRow)
+        {
             return;
+        }
 
         Dispatcher.UIThread.Post(() =>
         {
-            if (Row != RowProvider.CurrentRow)
+            if (Row != RowProvider?.CurrentRow)
+            {
                 return;
+            }
 
-            foreach (ControlBinding Binding in Bindings.Where(x => FieldName.IsSameText(x.FieldName)))
-                ControlBindingHelper.Refresh(RowProvider, Binding);
+            foreach (ControlBinding Binding in Bindings)
+            {
+                if (FieldName.IsSameText(Binding.FieldName) ||
+                    (Binding.Control is LocatorBox && Binding.LocatorMapPlan?.Items.Any(Item => FieldName.IsSameText(Item.TargetField)) == true))
+                {
+                    ControlBindingHelper.Refresh(RowProvider, Binding);
+                }
+            }
         }, DispatcherPriority.Background);
     }
  

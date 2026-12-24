@@ -1101,8 +1101,11 @@ static public class ControlBindingHelper
                 }
                 new LocatorMapper().Apply(Binding.LocatorMapPlan, Args.Row, Row);
                 RefreshLocatorBox(RowProvider, Binding);
-                if (Args.Row != null)
+                // Changing the key can filter the original row out of the view.
+                if (Args.Row != null && ReferenceEquals(Row, RowProvider.CurrentRow))
+                {
                     Box.RefreshTargetBoxes(Args.Row);
+                }
             }
             finally
             {
