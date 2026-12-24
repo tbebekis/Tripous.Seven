@@ -128,6 +128,135 @@ static public class ControlBindingHelper
     }
     
     /// <summary>
+    /// Keeps incomplete numeric input in the editor until it can be converted.
+    /// </summary>
+    static bool TrySetText(IRowProvider RowProvider, ControlBinding Binding, TextBox Box)
+    {
+        try
+        {
+            bool Accepted = SetValue(RowProvider, Binding, Box.Text) != null;
+            if (DataValidationErrors.GetErrors(Box)?.FirstOrDefault() is FormatException or OverflowException)
+            {
+                DataValidationErrors.ClearErrors(Box);
+            }
+            return Accepted && !DataValidationErrors.GetHasErrors(Box);
+        }
+        catch (Exception Ex) when (Ex is FormatException or OverflowException)
+        {
+            DataValidationErrors.SetErrors(Box, [Ex]);
+            return false;
+        }
+    }
+    /// <summary>
+    /// Posts a focused editor without relying on focus loss or a queued TextChanged event.
+    /// </summary>
+    static internal bool TryPostEdit(IRowProvider RowProvider, ControlBinding Binding)
+    {
+        Control Control = Binding.Control;
+        if (Control is TextBox Box && !Box.IsReadOnly)
+        {
+            if (!Box.IsFocused)
+            {
+                return !DataValidationErrors.GetHasErrors(Box);
+            }
+            if (Binding.FieldDef?.DataType == DataFieldType.DateTime && Binding.RefreshAction != null)
+            {
+                return TrySetDateTime(RowProvider, Binding, Box);
+            }
+            return TrySetText(RowProvider, Binding, Box);
+        }
+
+        if (!Control.IsKeyboardFocusWithin)
+        {
+            return true;
+        }
+
+        if (Control is not CalendarDatePicker && !(Control is StackPanel && Binding.FieldDef?.IsDateTime == true))
+        {
+            return true;
+        }
+
+        // CalendarDatePicker.Text may still contain the previous date while typing.
+        TextBox Input = Control.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(Item => Item.IsFocused);
+        if (Input == null)
+        {
+            return true;
+        }
+        CalendarDatePicker Picker = Input.FindAncestorOfType<CalendarDatePicker>();
+        if (Picker != null)
+        {
+            return TrySetDate(RowProvider, Binding, Picker, Input.Text);
+        }
+
+        // The split editor posts valid times immediately and defers clearing until focus loss.
+        if (string.IsNullOrWhiteSpace(Input.Text))
+        {
+            return CanClear(Binding.DataColumn, Binding.FieldDef) && SetValue(RowProvider, Binding, null) != null;
+        }
+        return TryParseTime(Input.Text.Trim(), out _);
+    }
+    /// <summary>
+    /// Parses the time portion of a split editor.
+    /// </summary>
+    static bool TryParseTime(string Text, out TimeOnly Time)
+    {
+        return TimeOnly.TryParseExact(Text, ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out Time);
+    }
+    /// <summary>
+    /// Synchronizes the date shown by the picker and the bound row before queued selection events.
+    /// </summary>
+    static bool TrySetDate(IRowProvider RowProvider, ControlBinding Binding, CalendarDatePicker Picker, string Text)
+    {
+        DateTime? Date = null;
+        string NormalizedText = string.Empty;
+        if (string.IsNullOrWhiteSpace(Text))
+        {
+            if (!CanClear(Binding.DataColumn, Binding.FieldDef))
+            {
+                return false;
+            }
+        }
+        else if (DateTextNormalizer.TryNormalize(Text, out NormalizedText, out DateTime Parsed))
+        {
+            Date = Parsed;
+        }
+        else
+        {
+            return false;
+        }
+        Binding.IsRefreshing = Binding.Control == Picker;
+        try
+        {
+            Picker.Text = NormalizedText;
+            Picker.SelectedDate = Date;
+        }
+        finally
+        {
+            Binding.IsRefreshing = false;
+        }
+        // Split editors combine the selected date and time in their property change handler.
+        return Binding.Control != Picker || SetValue(RowProvider, Binding, Date) != null;
+    }
+    /// <summary>
+    /// Accepts the configured date-time format and preserves undisplayed seconds on an unchanged value.
+    /// </summary>
+    static bool TrySetDateTime(IRowProvider RowProvider, ControlBinding Binding, TextBox Box)
+    {
+        FieldDef Field = Binding.FieldDef;
+        string Format = string.IsNullOrWhiteSpace(Field.EditFormat) ? Sys.Settings.DateTimeFormat : Field.EditFormat;
+        DateTime? Current = GetValue(RowProvider, Field.Name) as DateTime?;
+        if (Box.Text == Current?.ToString(Format, CultureInfo.CurrentCulture))
+        {
+            return true;
+        }
+        if (string.IsNullOrWhiteSpace(Box.Text))
+        {
+            return CanClear(Binding.DataColumn, Field) && SetValue(RowProvider, Binding, null) != null;
+        }
+        return DateTime.TryParseExact(Box.Text, Format, CultureInfo.CurrentCulture, DateTimeStyles.AllowWhiteSpaces, out DateTime Value)
+            && SetValue(RowProvider, Binding, Value) != null;
+    }
+    /// <summary>
     /// Refreshes a text box from a bound row field.
     /// </summary>
     /// <param name="RowProvider">The row provider.</param>
@@ -398,7 +527,7 @@ static public class ControlBindingHelper
             if (Result.IsRefreshing || Box.IsReadOnly)
                 return;
 
-            SetValue(RowProvider, Result, Box.Text);
+            TrySetText(RowProvider, Result, Box);
         };
 
         Box.TextChanged += TextChangedHandler;
@@ -532,29 +661,7 @@ static public class ControlBindingHelper
             if (Result.IsRefreshing)
                 return;
 
-            Text ??= Box.Text;
-            if (string.IsNullOrWhiteSpace(Text))
-            {
-                SetValue(RowProvider, Result, null);
-                return;
-            }
-
-            if (DateTextNormalizer.TryNormalize(Text, out string NormalizedText, out DateTime Date))
-            {
-                Result.IsRefreshing = true;
-                try
-                {
-                    Box.Text = NormalizedText;
-                    Box.SelectedDate = Date;
-                }
-                finally
-                {
-                    Result.IsRefreshing = false;
-                }
-
-                SetValue(RowProvider, Result, Date);
-            }
-            else
+            if (!TrySetDate(RowProvider, Result, Box, Text ?? Box.Text))
             {
                 Refresh(RowProvider, Result);
             }
@@ -628,14 +735,7 @@ static public class ControlBindingHelper
             if (Args.Property != TextBox.TextProperty || Result.IsRefreshing || Box.IsReadOnly || RowProvider.CurrentRow == null)
                 return;
 
-            DateTime? Current = GetValue(RowProvider, Field.Name) as DateTime?;
-            if (Box.Text == Current?.ToString(Format, CultureInfo.CurrentCulture))
-                return;
-
-            if (DateTime.TryParseExact(Box.Text, Format, CultureInfo.CurrentCulture, DateTimeStyles.AllowWhiteSpaces, out DateTime Value))
-                SetValue(RowProvider, Result, Value);
-            else if (string.IsNullOrWhiteSpace(Box.Text) && CanClear(Column, Field))
-                SetValue(RowProvider, Result, null);
+            TrySetDateTime(RowProvider, Result, Box);
         };
         EventHandler<RoutedEventArgs> LostFocus = (_, _) => Result.RefreshAction();
         Box.PropertyChanged += TextChanged;
@@ -681,7 +781,7 @@ static public class ControlBindingHelper
                 string Text = TimeBox.Text?.Trim();
                 if (!string.IsNullOrEmpty(Text))
                 {
-                    if (!TimeOnly.TryParseExact(Text, ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out TimeOnly Time))
+                    if (!TryParseTime(Text, out TimeOnly Time))
                     {
                         TimeError.Text = Texts.L("Enter a time in HH:mm or HH:mm:ss format.");
                         TimeError.IsVisible = true;

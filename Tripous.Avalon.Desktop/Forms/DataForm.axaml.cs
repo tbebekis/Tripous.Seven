@@ -25,9 +25,9 @@ namespace Tripous.Avalon.Desktop;
 /// </para>
 /// <para>
 /// The cancel flow is intentionally split. <see cref="ExecuteCancel"/> handles the Cancel action.
-/// <see cref="ExecuteCancelEdit"/> handles only rejecting item changes. When an item has changes,
-/// Cancel asks for confirmation, rejects the changes, refreshes the item controls and stays in the
-/// Item part. A second Cancel, with no changes left, returns to the List part.
+/// <see cref="ExecuteCancelEdit"/> handles only rejecting item changes. In a nonmodal form,
+/// discarding an Insert returns to the List. Discarding changes to an existing item keeps it
+/// open for editing. A second Cancel, with no changes left, returns to the List part.
 /// </para>
 /// <para>
 /// Startup is the only intentional exception to the general rule. <see cref="ExecuteStartAction"/>
@@ -460,12 +460,17 @@ public partial class DataForm : AppForm
         fActionInProgress = true;
         btnInsert.IsEnabled = false;
         bool IsRemote = Module == null;
-        if (IsRemote)
-        {
-            IsEnabled = false;
-        }
         try
         {
+            // Disabling a remote form can move focus and discard an invalid draft.
+            if (Value == DataFormAction.Save && !TryFinishEditing())
+            {
+                return;
+            }
+            if (IsRemote)
+            {
+                IsEnabled = false;
+            }
             await ExecuteCore(Value);
         }
         finally
@@ -477,6 +482,37 @@ public partial class DataForm : AppForm
             }
             UpdateUi();
         }
+    }
+    /// <summary>
+    /// Posts pending item and detail edits before Save reads the data module.
+    /// </summary>
+    bool TryFinishEditing()
+    {
+        if (ItemPage == null)
+        {
+            return true;
+        }
+
+        foreach (ItemBinder Binder in ItemPage.Binders)
+        {
+            foreach (ControlBinding Binding in Binder.Bindings)
+            {
+                if (!ControlBindingHelper.TryPostEdit(Binder.RowProvider, Binding))
+                {
+                    return false;
+                }
+            }
+        }
+
+        foreach (GroupGrid Grid in ItemPage.GetVisualDescendants().OfType<GroupGrid>().Where(Item => Item.IsEditing).ToList())
+        {
+            GroupGridInplaceEditorBase Editor = Grid.GetVisualChildren().OfType<GroupGridInplaceEditorBase>().FirstOrDefault();
+            if (Editor == null || !Grid.CommitEdit(Editor.Value))
+            {
+                return false;
+            }
+        }
+        return true;
     }
     /// <summary>
     /// Returns the toolbar button associated with a form command.
@@ -949,10 +985,14 @@ public partial class DataForm : AppForm
                 if (await ExecuteCancelEdit())
                     this.ModalResult = ModalResult.Cancel;
             }
-            else if (HasChanges())
+            else if (FormState == DataFormState.Edit && HasChanges())
+            {
                 await ExecuteCancelEdit();
+            }
             else
+            {
                 await ExecuteList();
+            }
         } 
     }
     /// <summary>
