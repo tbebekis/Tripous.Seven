@@ -242,10 +242,13 @@ public class GroupGridLocatorInplaceEditor: GroupGridDropDownInplaceEditorBase
 
         if (fDropDownTable != null)
         {
-            foreach (DataColumn Column in fDropDownTable.Columns)
+            foreach (string FieldName in fLocatorDef.GetListVisibleFields())
             {
-                if (!fLocatorDef.GetListVisibleFields().Any(FieldName => FieldName.IsSameText(Column.ColumnName)))
+                DataColumn Column = fDropDownTable.FindColumn(FieldName);
+                if (Column == null)
+                {
                     continue;
+                }
 
                 Result.Columns.Add(GroupGridBinder.CreateGridColumn(Column, Format: Column.DataType.GetDefaultFormat(), Alignment: Column.DataType.GetTextAlignment(), IsReadOnly: true));
             }
