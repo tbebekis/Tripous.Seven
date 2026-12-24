@@ -790,14 +790,8 @@ public partial class DataForm : AppForm
                 Ui.SuccessNote(Message);
                 if (IsInListState)
                 {
-                    if (Module != null)
-                    {
-                        await Execute(DataFormAction.RefreshList);
-                    }
-                    else
-                    {
-                        await ExecuteRefreshList();
-                    }
+                    // Refresh as part of Delete while Execute still blocks other commands.
+                    await ExecuteRefreshList();
                 }
             }
         }
