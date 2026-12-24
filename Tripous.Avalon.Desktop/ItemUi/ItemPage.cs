@@ -1144,6 +1144,58 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
 
     // ● IReferenceContextMenuHost related
     /// <summary>
+    /// Captures the destination before a dialog or remote request yields to the UI thread.
+    /// </summary>
+    Func<bool> CaptureReferenceTarget(ReferenceMenuCommandContext Command)
+    {
+        TripousBinding Binding = Command.Binding;
+        MemTable Table = Binding.Table;
+        DataRow Row = Table?.CurrentRow;
+        DataColumn Column = Binding.DataColumn;
+        string FieldName = Binding.FieldName;
+        FieldDef Field = Binding.FieldDef;
+        var Source = Context.DetailReferences;
+        var Form = DataForm;
+        Control Editor = (Binding as ControlBinding)?.Control;
+        ItemBinder Binder = Binding is ControlBinding ControlBinding
+            ? Binders.FirstOrDefault(Item => Item.Bindings.Contains(ControlBinding))
+            : null;
+
+        // A grid menu can be opened by the in-place editor's button.
+        GroupGrid Grid = Binding is GroupGridColumnBinding Cell
+            ? this.GetVisualDescendants().OfType<GroupGrid>().FirstOrDefault(Item => Item.Columns.Contains(Cell.GridColumn))
+            : null;
+        var Adapter = Grid?.DataAdapter;
+
+        return () =>
+        {
+            if (Form == null || DataForm != Form || Form.ItemPage != this || Context.DetailReferences != Source
+                || !Form.IsVisualAncestorOf(this) || !this.IsAttachedToVisualTree() || !IsEffectivelyVisible
+                || !IsEffectivelyEnabled || !Form.FormState.In(DataFormState.Insert | DataFormState.Edit)
+                || Command.Binding != Binding || Binding.DataColumn != Column || Binding.Table != Table
+                || Binding.FieldName != FieldName || Binding.FieldDef != Field
+                || Row == null || Row.RowState is DataRowState.Deleted or DataRowState.Detached
+                || Table.CurrentRow != Row || IsBindingReadOnly(Binding) || !CanExecute(Command))
+            {
+                return false;
+            }
+
+            if (Binding is ControlBinding Target)
+            {
+                return Binder != null && Binders.Contains(Binder) && Binder.RowProvider == Table
+                    && Binder.Bindings.Contains(Target) && Editor != null && Target.Control == Editor
+                    && this.IsVisualAncestorOf(Editor) && Editor.IsEffectivelyEnabled
+                    && Editor is not LocatorBox { IsReadOnly: true };
+            }
+
+            return Binding is GroupGridColumnBinding Detail && Grid != null && this.IsVisualAncestorOf(Grid)
+                && Grid.DataAdapter == Adapter && Grid.ItemsSource == Table.DataView
+                && Grid.IsEffectivelyEnabled && Grid.IsEffectivelyVisible && !Grid.IsReadOnly
+                && Grid.Columns.Contains(Detail.GridColumn) && Detail.GridColumn.GetInfo() == Detail
+                && !Detail.GridColumn.IsReadOnly && Grid.CurrentRow is DataRowView Current && Current.Row == Row;
+        };
+    }
+    /// <summary>
     /// Executes the Show List reference command.
     /// </summary>
     /// <param name="Context">The reference menu command context.</param>
@@ -1155,9 +1207,12 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
             return await ExecuteRemoteReferenceAsync(Context, DataFormAction.List);
         }
 
+        Func<bool> CanApply = CaptureReferenceTarget(Context);
         Context.FormContext = await ShowLocalReferenceFormAsync(Context, DataFormAction.List, null);
-        if (IsSuccessfulReferenceResult(Context))
+        if (IsSuccessfulReferenceResult(Context) && CanApply())
+        {
             SetReferenceValue(Context, Context.FormContext.ResultData);
+        }
         return Context.FormContext;
     }
     /// <summary>
@@ -1177,15 +1232,36 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
         return null;
     }
     /// <summary>
-    /// Replaces the lookup choices after an API reload succeeds.
+    /// Restores the form before checking whether the reference command is still enabled.
     /// </summary>
-    async Task ReloadRemoteReferenceAsync(ReferenceMenuCommandContext Command)
+    async Task<T> LoadReferenceAsync<T>(Func<Task<T>> Load)
     {
-        var Binding = Command.Binding;
-        DataForm.IsEnabled = false;
+        DataForm Form = DataForm;
+        bool WasEnabled = Form.IsEnabled;
+        Form.IsEnabled = false;
         try
         {
-            LookupSource Lookup = await Context.DetailReferences.ReloadLookupAsync(Binding.FieldDef);
+            return await Load();
+        }
+        finally
+        {
+            Form.IsEnabled = WasEnabled;
+        }
+    }
+    /// <summary>
+    /// Replaces the lookup choices after an API reload succeeds.
+    /// </summary>
+    async Task ReloadRemoteReferenceAsync(ReferenceMenuCommandContext Command, Func<bool> CanApply = null)
+    {
+        var Binding = Command.Binding;
+        try
+        {
+            LookupSource Lookup = await LoadReferenceAsync(() => Context.DetailReferences.ReloadLookupAsync(Binding.FieldDef));
+            if (CanApply != null && !CanApply())
+            {
+                return;
+            }
+
             Binding.LookupSource = Lookup;
             if (Binding is GroupGridColumnBinding { GridColumn: GroupGridLookupColumn Column })
             {
@@ -1209,10 +1285,6 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
         {
             await MessageBox.Error(Error, Command.Caller);
         }
-        finally
-        {
-            DataForm.IsEnabled = true;
-        }
     }
     /// <summary>
     /// Executes the Edit reference command.
@@ -1226,13 +1298,7 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
             return await ExecuteRemoteReferenceAsync(Context, DataFormAction.Edit);
         }
 
-        Context.FormContext = await ShowLocalReferenceFormAsync(Context, DataFormAction.Edit, Context.RowId);
-        if (IsSuccessfulReferenceResult(Context))
-        {
-            ReloadReferenceLookup(Context);
-            SetReferenceValue(Context, Context.RowId);
-        }
-        return Context.FormContext;
+        return await ExecuteLocalReferenceChangeAsync(Context, DataFormAction.Edit);
     }
     /// <summary>
     /// Executes the Add reference command.
@@ -1246,13 +1312,25 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
             return await ExecuteRemoteReferenceAsync(Context, DataFormAction.Insert);
         }
 
-        Context.FormContext = await ShowLocalReferenceFormAsync(Context, DataFormAction.Insert, null);
-        if (IsSuccessfulReferenceResult(Context))
+        return await ExecuteLocalReferenceChangeAsync(Context, DataFormAction.Insert);
+    }
+    /// <summary>
+    /// Reloads the choices after a local edit or insertion and applies the result to the original target.
+    /// </summary>
+    async Task<DataFormContext> ExecuteLocalReferenceChangeAsync(ReferenceMenuCommandContext Command, DataFormAction Action)
+    {
+        Func<bool> CanApply = CaptureReferenceTarget(Command);
+        object RowId = Action == DataFormAction.Edit ? Command.RowId : null;
+        Command.FormContext = await ShowLocalReferenceFormAsync(Command, Action, RowId);
+        if (IsSuccessfulReferenceResult(Command) && CanApply())
         {
-            ReloadReferenceLookup(Context);
-            SetReferenceValue(Context, Context.FormContext.ResultData);
+            ReloadReferenceLookup(Command);
+            if (CanApply())
+            {
+                SetReferenceValue(Command, Action == DataFormAction.Edit ? RowId : Command.FormContext.ResultData);
+            }
         }
-        return Context.FormContext;
+        return Command.FormContext;
     }
     /// <summary>
     /// Opens a direct reference form using the parent form's session definitions.
@@ -1276,6 +1354,7 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
     /// </summary>
     async Task<DataFormContext> ExecuteRemoteReferenceAsync(ReferenceMenuCommandContext Command, DataFormAction StartAction)
     {
+        Func<bool> CanApply = CaptureReferenceTarget(Command);
         IDataModule Source = await DataFormContext.ReferenceDataSourceFactory(Command.FormName);
         DataFormContext Dialog = DataFormContext.CreateWithDataSource(Command.FormName, Source, Command.Caller, DataFormContext.RegistryFinder);
         Dialog.StartAction = StartAction;
@@ -1284,21 +1363,24 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
         Dialog.UserContext = DataFormContext.UserContext;
         Dialog.ReferenceDataSourceFactory = DataFormContext.ReferenceDataSourceFactory;
         Command.FormContext = await AppFormDialog.ShowModalDataForm(Dialog);
-        if (Command.ActionType != ReferenceMenuActionType.View && IsSuccessfulReferenceResult(Command))
+        if (Command.ActionType != ReferenceMenuActionType.View && IsSuccessfulReferenceResult(Command) && CanApply())
         {
             object Value = Command.FormContext.ResultData;
             if (Command.Binding.LocatorDef != null)
             {
-                await ApplyRemoteLocatorSelectionAsync(Command, Value);
+                await ApplyRemoteLocatorSelectionAsync(Command, Value, CanApply);
             }
             else
             {
                 if (StartAction != DataFormAction.List || Source.LastCommittedId != null)
                 {
-                    await ReloadRemoteReferenceAsync(Command);
+                    await ReloadRemoteReferenceAsync(Command, CanApply);
                 }
 
-                SetReferenceValue(Command, Value);
+                if (CanApply())
+                {
+                    SetReferenceValue(Command, Value);
+                }
             }
         }
 
@@ -1339,7 +1421,7 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
     /// <summary>
     /// Resolves an accepted locator choice and updates the reference and its display fields.
     /// </summary>
-    async Task ApplyRemoteLocatorSelectionAsync(ReferenceMenuCommandContext Command, object Value)
+    async Task ApplyRemoteLocatorSelectionAsync(ReferenceMenuCommandContext Command, object Value, Func<bool> CanApply)
     {
         DataRow Target = Command.Binding.Table?.CurrentRow;
         if (Target == null || Sys.IsNull(Value))
@@ -1347,13 +1429,16 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
             return;
         }
 
-        DataForm.IsEnabled = false;
         try
         {
             LocatorRequest Request = new() { KeyValue = Value };
-            LocatorResult Result = await Context.DetailReferences.SearchLocatorAsync(Command.Binding.FieldDef, Request);
+            LocatorResult Result = await LoadReferenceAsync(() => Context.DetailReferences.SearchLocatorAsync(Command.Binding.FieldDef, Request));
             using (MemTable tblMatches = Result.Table)
             {
+                if (!CanApply())
+                {
+                    return;
+                }
                 if (!Result.HasSingleResult)
                 {
                     throw new InvalidOperationException(Result.Message ?? "The selected reference was not found.");
@@ -1366,10 +1451,6 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
         catch (Exception Error)
         {
             await MessageBox.Error(Error, Command.Caller);
-        }
-        finally
-        {
-            DataForm.IsEnabled = true;
         }
     }
     /// <summary>
