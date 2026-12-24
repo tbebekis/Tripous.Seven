@@ -200,6 +200,31 @@ static public class ControlBindingHelper
         }
     }
     /// <summary>
+    /// Decodes a local file or image bytes. Missing and unreadable images have no source.
+    /// </summary>
+    static Bitmap LoadImage(object Value)
+    {
+        try
+        {
+            if (Value is byte[] Bytes && Bytes.Length > 0)
+            {
+                using (MemoryStream Stream = new(Bytes, writable: false))
+                {
+                    return new Bitmap(Stream);
+                }
+            }
+            if (Value is string Path && File.Exists(Path))
+            {
+                return new Bitmap(Path);
+            }
+        }
+        catch (Exception Error) when (Error is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return null;
+        }
+        return null;
+    }
+    /// <summary>
     /// Refreshes an image control from a bound row field.
     /// </summary>
     /// <param name="RowProvider">The row provider.</param>
@@ -208,23 +233,17 @@ static public class ControlBindingHelper
     {
         if (Binding.Control is not Image Box)
             return;
-        object Value = GetValue(RowProvider, Binding.FieldName);
-        IImage Source = null;
-        if (Value is string FilePath && !string.IsNullOrWhiteSpace(FilePath) && File.Exists(FilePath))
-            Source = new Bitmap(FilePath);
-        else if (Value is byte[] Bytes && Bytes.Length > 0)
-        {
-            using MemoryStream Stream = new(Bytes);
-            Source = new Bitmap(Stream);
-        }
+        Bitmap Previous = Binding.OwnedBitmap;
+        Binding.OwnedBitmap = LoadImage(GetValue(RowProvider, Binding.FieldName));
         Binding.IsRefreshing = true;
         try
         {
-            Box.Source = Source;
+            Box.Source = Binding.OwnedBitmap;
         }
         finally
         {
             Binding.IsRefreshing = false;
+            Previous?.Dispose();
         }
     }
     /// <summary>
@@ -996,6 +1015,16 @@ static public class ControlBindingHelper
         Box.Height = Ui.Settings.FormImageHeight;
         Box.Stretch = Ui.Settings.FormImageStretch;
 
+        Result.DisposeAction = () =>
+        {
+            Bitmap Previous = Result.OwnedBitmap;
+            Result.OwnedBitmap = null;
+            if (ReferenceEquals(Box.Source, Previous))
+            {
+                Box.Source = null;
+            }
+            Previous?.Dispose();
+        };
         Refresh(RowProvider, Result);
         return Result;
     }

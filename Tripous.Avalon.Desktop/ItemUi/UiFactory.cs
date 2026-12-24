@@ -148,7 +148,7 @@ static public class UiFactory
         return Result;
     }
     /// <summary>
-    /// Creates the placeholder control used for image fields.
+    /// Displays the current row's image or a placeholder when no image is available.
     /// </summary>
     static public Control CreateImageControl(FieldDef Field, ItemBinder Binder)
     {
@@ -158,17 +158,34 @@ static public class UiFactory
             Text = Field.Title,
             Margin = new Thickness(0, 0, 0, 4)
         };
+        Image Box = new();
+        TextBlock Placeholder = new()
+        {
+            Text = "No Image",
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        DataColumn Column = Binder.TableInfo?.Table?.FindColumn(Field.Name);
+        ControlBinding Binding = Binder.BindImage(Box, Field.Name, Column, Field);
+        Placeholder.IsVisible = Box.Source == null;
+        EventHandler<AvaloniaPropertyChangedEventArgs> SourceChanged = (Sender, Args) =>
+        {
+            if (Args.Property == Image.SourceProperty)
+            {
+                Placeholder.IsVisible = Box.Source == null;
+            }
+        };
+        Box.PropertyChanged += SourceChanged;
+        Binding.DisposeAction += () =>
+        {
+            Box.PropertyChanged -= SourceChanged;
+        };
         Border Border = new()
         {
             Height = Ui.Settings.FormImageHeight,
             BorderThickness = new Thickness(1),
             Padding = new Thickness(4),
-            Child = new TextBlock
-            {
-                Text = "No Image",
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            }
+            Child = new Grid { Children = { Box, Placeholder } }
         };
         Result.Margin = new Thickness(0, 0, 0, 6);
         Result.Children.Add(Label);

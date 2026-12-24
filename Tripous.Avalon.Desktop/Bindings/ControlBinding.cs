@@ -30,4 +30,8 @@ public class ControlBinding: TripousBinding
     /// Refreshes an editor that manages its own controls.
     /// </summary>
     internal Action RefreshAction { get; set; }
+    /// <summary>
+    /// The bitmap decoded by this binding. Images supplied by the caller remain caller-owned.
+    /// </summary>
+    internal Bitmap OwnedBitmap { get; set; }
 }
