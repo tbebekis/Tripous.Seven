@@ -136,7 +136,7 @@ public class LocatorBox: UserControl
         Result.PlaceholderText = FieldName;
         Result.IsReadOnly = IsReadOnly || !IsSearchField(FieldName);
         Result.KeyDown += TextBox_KeyDown;
-        Result.TextChanged += TextBox_TextChanged;
+        Result.TextChanging += TextBox_TextChanging;
         return Result;
     }
     /// <summary>
@@ -406,12 +406,29 @@ public class LocatorBox: UserControl
         }
     }
     /// <summary>
-    /// Handles text changes.
+    /// Invalidates pending results immediately and schedules at most one search for the latest edit.
+    /// </summary>
+    void TextBox_TextChanging(object Sender, TextChangingEventArgs Args)
+    {
+        fRemoteSearchVersion++;
+        TextBox Box = (TextBox)Sender;
+        Box.TextChanged -= TextBox_TextChanged;
+        if (!Box.IsReadOnly && ContainsSearchTrigger(Box.Text))
+        {
+            Box.TextChanged += TextBox_TextChanged;
+        }
+    }
+    /// <summary>
+    /// Handles the deferred notification for an editable search field.
     /// </summary>
     protected virtual async void TextBox_TextChanged(object Sender, TextChangedEventArgs Args)
     {
-        fRemoteSearchVersion++;
-        if (Sender is not TextBox TextBox || !ContainsSearchTrigger(TextBox.Text))
+        if (Sender is not TextBox TextBox)
+        {
+            return;
+        }
+        TextBox.TextChanged -= TextBox_TextChanged;
+        if (TextBox.IsReadOnly || !fTextBoxes.Contains(TextBox) || !ContainsSearchTrigger(TextBox.Text))
         {
             return;
         }
@@ -497,7 +514,11 @@ public class LocatorBox: UserControl
     public virtual void SetTargetBoxValue(string FieldName, object Value)
     {
         if (!string.IsNullOrWhiteSpace(FieldName) && fTextBoxMap.TryGetValue(FieldName, out TextBox TextBox))
+        {
             TextBox.Text = Sys.IsNull(Value) ? string.Empty : Value.ToString();
+            // TextChanging runs synchronously, but the display update must not trigger a deferred search.
+            TextBox.TextChanged -= TextBox_TextChanged;
+        }
     }
     /// <summary>
     /// Clears all target textboxes.
