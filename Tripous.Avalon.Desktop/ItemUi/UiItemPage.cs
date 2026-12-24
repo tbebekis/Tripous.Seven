@@ -50,7 +50,7 @@ static public class UiItemPage
     {
         int RequestedCount = Root.Tag is int Tag ? NormalizeColumnCount(Tag) : NormalizeColumnCount(Root.ColumnDefinitions.Count);
         double Width = Root.Bounds.Width - 12;
-        double ColumnWidth = 320;
+        double ColumnWidth = Ui.Settings.FormColumnWidth;
         double Gap = 16;
         if (Width <= 0)
             return RequestedCount;

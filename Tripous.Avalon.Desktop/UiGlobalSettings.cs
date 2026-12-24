@@ -121,7 +121,8 @@ public class UiGlobalSettings : INotifyPropertyChanged
         set { if (fFormMemoRowCount != value) { fFormMemoRowCount = value; NotifyPropertyChanged(nameof(FormMemoRowCount)); } }
     }
     /// <summary>
-    /// How many rows a control, for a <see cref="FieldDef.IsMemo"/> field, occupies in a column of an <see cref="ItemPage"/> of a <see cref="DataForm"/>
+    /// The configured control limit per column. Automatic item page groups distribute
+    /// fields by visual column count and ignore this setting.
     /// </summary>
     public int FormMaxControlsPerColumn
     {
