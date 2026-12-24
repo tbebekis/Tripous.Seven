@@ -1639,43 +1639,90 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
 
     }
     /// <summary>
+    /// Checks that the original detail grid is still active and bound to the same table.
+    /// </summary>
+    bool IsCurrentDetailGrid(GridCommandContext Target, GroupGrid Grid, MemTable Table, DataView View)
+    {
+        if (DataForm?.ItemPage != this || Target.Grid != Grid || Target.Table != Table
+            || Grid.ItemsSource != View || Table.DataView != View
+            || !Grid.IsAttachedToVisualTree() || !Grid.IsEffectivelyVisible
+            || !DataForm.IsVisualAncestorOf(this) || !this.IsVisualAncestorOf(Grid))
+        {
+            return false;
+        }
+
+        if (Target is DetailGridCommandContext Detail)
+        {
+            return Detail.ItemContext == Context && Context.GridHandler == this
+                && Detail.DetailInfo?.Grid == Grid && Detail.DetailInfo.Table == Table;
+        }
+        return true;
+    }
+    /// <summary>
     /// Deletes the selected row from a detail grid table.
     /// </summary>
     /// <param name="Context">The grid command context.</param>
     /// <returns>The command result.</returns>
     public virtual object ExecuteGridDelete(GridCommandContext Context)
     {
-        if (Context == null || Context.Table == null || Context.Grid == null || Context.Grid.CurrentRow is not DataRowView RowView)
+        if (Context?.Table == null || Context.Grid?.CurrentRow is not DataRowView RowView)
+        {
             return null;
+        }
+
+        GroupGrid Grid = Context.Grid;
+        MemTable Table = Context.Table;
+        DataView View = Table.DataView;
+        DataRow Row = RowView.Row;
+        var Adapter = Grid.DataAdapter;
 
         Ui.Post(async () =>
         {
-            bool Flag = await MessageBox.YesNo("Delete selected row?", Context.Grid);
-            if (!Flag)
+            if (!IsCurrentDetailGrid(Context, Grid, Table, View)
+                || !await MessageBox.YesNo("Delete selected row?", Grid))
+            {
                 return;
+            }
 
-            DataRow Row = RowView.Row;
-            DataView DataView = Context.Table.DataView;
-            int RowIndex = DataView.Cast<DataRowView>().ToList().IndexOf(RowView);
+            // The dialog yields to the UI thread. A different row may now occupy the same index.
+            if (!IsCurrentDetailGrid(Context, Grid, Table, View) || Grid.DataAdapter != Adapter
+                || Grid.IsReadOnly || !Grid.IsEffectivelyEnabled
+                || Context.Command?.ActionType != GridActionType.Delete || !Context.Command.IsEnabled
+                || !CanExecute(Context))
+            {
+                return;
+            }
 
+            int RowIndex = Grid.CurrentRowIndex;
+            if (Row.RowState is DataRowState.Deleted or DataRowState.Detached || Table.CurrentRow != Row
+                || RowIndex < 0 || RowIndex >= View.Count || View[RowIndex].Row != Row
+                || Grid.CurrentRow is not DataRowView Current || Current.Row != Row
+                || !Grid.Engine.IsSelectedRow(RowIndex) || Grid.Engine.IndexOfVisibleRow(RowIndex) < 0)
+            {
+                return;
+            }
             Row.Delete();
 
             Dispatcher.UIThread.Post(() =>
             {
-                if (DataView.Count > 0)
+                if (!IsCurrentDetailGrid(Context, Grid, Table, View) || Grid.DataAdapter != Adapter)
                 {
-                    int NewIndex = RowIndex >= DataView.Count ? DataView.Count - 1 : RowIndex;
-                    GroupGridBinder.SelectRow(Context.Grid, NewIndex);
-                    Context.Table.CurrentRowView = DataView[NewIndex];
+                    return;
+                }
+                if (View.Count > 0)
+                {
+                    int NewIndex = Math.Min(RowIndex, View.Count - 1);
+                    GroupGridBinder.SelectRow(Grid, NewIndex);
+                    Table.CurrentRowView = View[NewIndex];
                 }
                 else
                 {
-                    Context.Grid.ClearCurrentCell();
-                    Context.Grid.ClearSelection();
-                    Context.Table.CurrentRow = null;
+                    Grid.ClearCurrentCell();
+                    Grid.ClearSelection();
+                    Table.CurrentRow = null;
                 }
 
-                Context.Grid.Focus();
+                Grid.Focus();
             }, DispatcherPriority.Input);
         });
 
