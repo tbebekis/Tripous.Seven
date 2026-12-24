@@ -300,70 +300,7 @@ public class SqlFilterPanelHandler
             Panel.Children.Add(Border);
         }
     }
-        
-    
-    /// <summary>
-    /// Collects values from the filter controls and returns active filters only.
-    /// </summary>
-    /// <returns>The active filter definitions.</returns>
-    public SqlFilterDefs CollectValues_OLD()
-    {
-        SqlFilterDefs Result = new();
-        Result.AllowDuplicateNames = true;
 
-        foreach (SqlFilterInfo Info in fFilterInfos)
-        {
-            SqlFilterDef Source = Info.FilterDef;
-            SqlFilterDef FilterDef = Source.Clone() as SqlFilterDef;
-
-            ComboBox BoolOpCombo = null;
-            ComboBox ConditionOpCombo = null;
-
-            if (Source.Tag is SqlFilterInfo)
-            {
-            }
-
-            Control Parent = Info.Control.Parent as Control;
-            if (Parent is StackPanel Panel)
-            {
-                BoolOpCombo = Panel.Children.OfType<ComboBox>().FirstOrDefault();
-                ConditionOpCombo = Panel.Children.OfType<ComboBox>().Skip(1).FirstOrDefault();
-            }
-
-            if (BoolOpCombo != null && BoolOpCombo.SelectedItem is BoolOp BoolOp)
-                FilterDef.BoolOp = BoolOp;
-
-            if (ConditionOpCombo != null && ConditionOpCombo.SelectedItem is ConditionOp ConditionOp)
-                FilterDef.ConditionOp = ConditionOp;
-
-            FilterDef.Value = GetControlValue(Info.Control, FilterDef.FilterDataType);
-            FilterDef.Value2 = GetControlValue(Info.Control2, FilterDef.FilterDataType);
-
-            if (FilterDef.FilterDataType == DataFieldType.Boolean)
-            {
-                FilterDef.ConditionOp = ConditionOp.Equal;
-                FilterDef.Value2 = null;
-                if (FilterDef.Value != null)
-                    Result.Add(FilterDef);
-                continue;
-            }
-
-            if (FilterDef.ConditionOp == ConditionOp.Between)
-            {
-                if (FilterDef.Value != null && FilterDef.Value2 != null)
-                    Result.Add(FilterDef);
-            }
-            else
-            {
-                FilterDef.Value2 = null;
-
-                if (FilterDef.Value != null)
-                    Result.Add(FilterDef);
-            }
-        }
-
-        return Result;
-    }
     /// <summary>
     /// Collects values from the filter controls and returns active filters only.
     /// </summary>
@@ -382,34 +319,26 @@ public class SqlFilterPanelHandler
             ComboBox ConditionOpCombo = Info.ConditionOpCombo;
 
             if (BoolOpCombo != null && BoolOpCombo.SelectedItem is BoolOp BoolOp)
+            {
                 FilterDef.BoolOp = BoolOp;
-
-            if (ConditionOpCombo != null && ConditionOpCombo.SelectedItem is ConditionOp ConditionOp)
-                FilterDef.ConditionOp = ConditionOp;
-
-            FilterDef.Value = GetControlValue(Info.Control, FilterDef.FilterDataType);
-            FilterDef.Value2 = GetControlValue(Info.Control2, FilterDef.FilterDataType);
+            }
 
             if (FilterDef.FilterDataType == DataFieldType.Boolean)
             {
                 FilterDef.ConditionOp = ConditionOp.Equal;
-                FilterDef.Value2 = null;
-                if (FilterDef.Value != null)
-                    Result.Add(FilterDef);
-                continue;
+            }
+            else if (ConditionOpCombo != null && ConditionOpCombo.SelectedItem is ConditionOp ConditionOp)
+            {
+                FilterDef.ConditionOp = ConditionOp;
             }
 
-            if (FilterDef.ConditionOp == ConditionOp.Between)
-            {
-                if (FilterDef.Value != null && FilterDef.Value2 != null)
-                    Result.Add(FilterDef);
-            }
-            else
-            {
-                FilterDef.Value2 = null;
+            FilterDef.Value = GetControlValue(Info.Control, FilterDef.FilterDataType);
+            bool IsBetween = FilterDef.ConditionOp == ConditionOp.Between;
+            FilterDef.Value2 = IsBetween ? GetControlValue(Info.Control2, FilterDef.FilterDataType) : null;
 
-                if (FilterDef.Value != null)
-                    Result.Add(FilterDef);
+            if (FilterDef.Value != null && (!IsBetween || FilterDef.Value2 != null))
+            {
+                Result.Add(FilterDef);
             }
         }
 
