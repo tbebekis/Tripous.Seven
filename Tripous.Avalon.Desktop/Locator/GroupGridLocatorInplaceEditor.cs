@@ -93,7 +93,7 @@ public class GroupGridLocatorInplaceEditor: GroupGridDropDownInplaceEditorBase
             return;
 
         fDropDownGrid.DoubleTapped -= DropDownGrid_DoubleTapped;
-        fDropDownGrid.RemoveHandler(InputElement.KeyDownEvent, DropDownGrid_KeyDown);
+        fDropDownGrid.KeyDown -= DropDownGrid_KeyDown;
         fDropDownGrid.ItemsSource = null;
         fDropDownGrid = null;
     }
@@ -254,7 +254,8 @@ public class GroupGridLocatorInplaceEditor: GroupGridDropDownInplaceEditorBase
         }
 
         Result.DoubleTapped += DropDownGrid_DoubleTapped;
-        Result.AddHandler(InputElement.KeyDownEvent, DropDownGrid_KeyDown, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
+        // Let the grid handle Enter and Escape first when editing a column filter.
+        Result.KeyDown += DropDownGrid_KeyDown;
         return Result;
     }
     Control CreateDropDownHost()
