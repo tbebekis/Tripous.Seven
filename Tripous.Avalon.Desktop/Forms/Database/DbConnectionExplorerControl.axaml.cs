@@ -217,19 +217,27 @@ public partial class DbConnectionExplorerControl : UserControl
                 TreeViewItem TableNode = CreateNode(Table.Name, "table.png", Table);
                 TreeViewItem ColumnsFolder = CreateNode("Columns", "folder.png", Bold: true);
                 foreach (DbMetaColumn Column in Table.Columns)
-                    ColumnsFolder.Items.Add(CreateNode(Column.DisplayText, "item.png", Column));
+                {
+                    ColumnsFolder.Items.Add(CreateNode(Column.DisplayText, "item16.png", Column));
+                }
                 TableNode.Items.Add(ColumnsFolder);
                 TreeViewItem IndexesFolder = CreateNode("Indexes", "folder.png", Bold: true);
                 foreach (DbMetaIndex Index in Table.Indexes)
-                    IndexesFolder.Items.Add(CreateNode(Index.DisplayText, "item.png", Index));
+                {
+                    IndexesFolder.Items.Add(CreateNode(Index.DisplayText, "item16.png", Index));
+                }
                 TableNode.Items.Add(IndexesFolder);
                 TreeViewItem ConstraintsFolder = CreateNode("Constraints", "folder.png", Bold: true);
                 foreach (DbMetaConstraint Constraint in Table.Constraints)
-                    ConstraintsFolder.Items.Add(CreateNode(Constraint.DisplayText, "item.png", Constraint));
+                {
+                    ConstraintsFolder.Items.Add(CreateNode(Constraint.DisplayText, "item16.png", Constraint));
+                }
                 TableNode.Items.Add(ConstraintsFolder);
                 TreeViewItem TriggersFolder = CreateNode("Triggers", "folder.png", Bold: true);
                 foreach (DbMetaTrigger Trigger in Table.Triggers)
-                    TriggersFolder.Items.Add(CreateNode(Trigger.DisplayText, "item.png", Trigger));
+                {
+                    TriggersFolder.Items.Add(CreateNode(Trigger.DisplayText, "item16.png", Trigger));
+                }
                 TableNode.Items.Add(TriggersFolder);
                 TablesFolder.Items.Add(TableNode);
             }
@@ -243,7 +251,9 @@ public partial class DbConnectionExplorerControl : UserControl
                 TreeViewItem ViewNode = CreateNode(View.Name, "table.png", View);
                 TreeViewItem ColumnsFolder = CreateNode("Columns", "folder.png", Bold: true);
                 foreach (DbMetaColumn Column in View.Columns)
-                    ColumnsFolder.Items.Add(CreateNode(Column.DisplayText, "item.png", Column));
+                {
+                    ColumnsFolder.Items.Add(CreateNode(Column.DisplayText, "item16.png", Column));
+                }
                 ViewNode.Items.Add(ColumnsFolder);
                 ViewsFolder.Items.Add(ViewNode);
             }
