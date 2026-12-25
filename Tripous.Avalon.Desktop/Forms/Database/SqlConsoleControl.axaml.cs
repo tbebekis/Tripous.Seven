@@ -23,10 +23,6 @@ public partial class SqlConsoleControl : UserControl
     /// </summary>
     SqlConsoleHistory fHistory;
     /// <summary>
-    /// The active SQL store.
-    /// </summary>
-    SqlStore fStore;
-    /// <summary>
     /// Select result counter.
     /// </summary>
     int fSelectCounter;
@@ -89,23 +85,26 @@ public partial class SqlConsoleControl : UserControl
             return await ConfirmExecStatementAsync(Statement);
         return true;
     }
-    async Task ExecuteStatement(SqlConsoleStatementItem Statement)
+    /// <summary>
+    /// Executes one statement using the connection captured when the batch started.
+    /// </summary>
+    async Task ExecuteStatement(SqlConsoleStatementItem Statement, SqlStore Store)
     {
         fStatementCounter++;
         if (Statement.IsSelect)
         {
             fSelectCounter++;
             PleaseWaitDialog WaitDialog = Ui.PleaseWait("Executing SQL SELECT statement...", this.GetOwnerWindow());
-            DataTable Table;
+            DataTable tblResult;
             try
             {
-                Table = await Task.Run(() => fStore.Select(Statement.SqlText));
+                tblResult = await Task.Run(() => Store.Select(Statement.SqlText));
             }
             finally
             {
                 WaitDialog.CloseDialog();
             }
-            GroupGrid Grid = CreateResultGrid(Table);
+            GroupGrid Grid = CreateResultGrid(tblResult);
             TabItem Page = new TabItem
             {
                 Header = "Result " + fSelectCounter.ToString(CultureInfo.InvariantCulture),
@@ -114,7 +113,7 @@ public partial class SqlConsoleControl : UserControl
             pagerResults.Items.Add(Page);
             pagerResults.SelectedItem = Page;
             AppendLog($@"Statement {fStatementCounter} successfully executed.
-Returned rows: {Table.Rows.Count}
+Returned rows: {tblResult.Rows.Count}
 SQL: {Statement.SqlText.Trim()}
 ");
         }
@@ -129,7 +128,7 @@ SQL: {Statement.SqlText.Trim()}
             int AffectedRows;
             try
             {
-                AffectedRows = await Task.Run(() => fStore.ExecSql(Statement.SqlText));
+                AffectedRows = await Task.Run(() => Store.ExecSql(Statement.SqlText));
             }
             finally
             {
@@ -194,10 +193,7 @@ SQL: {Statement.SqlText.Trim()}
     {
         if (ReferenceEquals(this.ConnectionInfo, ConnectionInfo))
             return;
-        if (this.ConnectionInfo != null && ConnectionInfo != null && this.ConnectionInfo.Name.IsSameText(ConnectionInfo.Name))
-            return;
         this.ConnectionInfo = ConnectionInfo;
-        fStore = ConnectionInfo != null ? new SqlStore(ConnectionInfo) : null;
         AppendLog(ConnectionInfo != null ? $"Active connection changed to: {ConnectionInfo.Name}" : "Active connection cleared.");
     }
     /// <summary>
@@ -210,29 +206,47 @@ SQL: {Statement.SqlText.Trim()}
         edtSql.Focus();
     }
     /// <summary>
-    /// Executes the editor SQL text.
+    /// Executes the editor SQL text against a snapshot of the active connection.
+    /// Separate independent statements with semicolons. The final semicolon is optional.
     /// </summary>
     public async Task Execute()
     {
         if (fExecuting)
+        {
             return;
-        if (ConnectionInfo == null || fStore == null)
+        }
+        if (ConnectionInfo == null)
         {
             AppendLog("No connection selected.");
             return;
         }
         string SqlText = edtSql.Text ?? string.Empty;
         if (string.IsNullOrWhiteSpace(SqlText))
+        {
             return;
+        }
+        Window Host = TopLevel.GetTopLevel(this) as Window;
         fExecuting = true;
         try
         {
-            fHistory.Add(SqlText);
-            SqlConsoleHistoryItem Item = fHistory.Current;
-            if (Item == null || Item.SqlStatements.Count == 0)
-                return;
+            if (Host != null)
+            {
+                Host.Closing += PreventHostClose;
+            }
+            DbConnectionInfo BatchConnection = new()
+            {
+                Name = ConnectionInfo.Name,
+                DbServerType = ConnectionInfo.DbServerType,
+                ConnectionString = ConnectionInfo.ConnectionString,
+                CommandTimeoutSeconds = ConnectionInfo.CommandTimeoutSeconds,
+                TransactionIsolationLevel = ConnectionInfo.TransactionIsolationLevel
+            };
+            SqlStore Store = new(BatchConnection);
+            SqlConsoleHistoryItem Item = fHistory.Add(SqlText, BatchConnection.DbServerType);
             foreach (SqlConsoleStatementItem Statement in Item.SqlStatements)
-                await ExecuteStatement(Statement);
+            {
+                await ExecuteStatement(Statement, Store);
+            }
         }
         catch (Exception ex)
         {
@@ -241,12 +255,34 @@ SQL: {Statement.SqlText.Trim()}
         }
         finally
         {
+            if (Host != null)
+            {
+                Host.Closing -= PreventHostClose;
+            }
             fExecuting = false;
             UpdateToolBar();
         }
     }
 
+    /// <summary>
+    /// Keeps the owning window open during confirmation and execution.
+    /// </summary>
+    void PreventHostClose(object Sender, WindowClosingEventArgs Args)
+    {
+        Args.Cancel = true;
+    }
+
     // ● properties
+    /// <summary>
+    /// Indicates whether a batch is awaiting confirmation or executing.
+    /// </summary>
+    internal bool IsExecuting
+    {
+        get
+        {
+            return fExecuting;
+        }
+    }
     /// <summary>
     /// Gets the active connection.
     /// </summary>

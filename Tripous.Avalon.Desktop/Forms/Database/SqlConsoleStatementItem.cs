@@ -13,15 +13,6 @@ namespace Tripous.Avalon.Desktop;
 /// </summary>
 public class SqlConsoleStatementItem
 {
-    // ● private
-    static string GetStatementName(string SqlText)
-    {
-        if (string.IsNullOrWhiteSpace(SqlText))
-            return string.Empty;
-        Match Match = Regex.Match(SqlText.TrimStart(), @"^([A-Za-z_][A-Za-z0-9_]*)");
-        return Match.Success ? Match.Groups[1].Value.ToLowerInvariant() : string.Empty;
-    }
-
     // ● construction
     /// <summary>
     /// Constructor.
@@ -30,7 +21,15 @@ public class SqlConsoleStatementItem
     public SqlConsoleStatementItem(string SqlText)
     {
         this.SqlText = SqlText ?? string.Empty;
-        StatementName = GetStatementName(this.SqlText);
+        StatementName = SqlConsoleParser.Parse(this.SqlText, DbServerType.Sqlite).FirstOrDefault().Name ?? string.Empty;
+    }
+    /// <summary>
+    /// Uses the command identified while scanning the batch.
+    /// </summary>
+    internal SqlConsoleStatementItem(string SqlText, string Name)
+    {
+        this.SqlText = SqlText;
+        StatementName = Name;
     }
 
     // ● properties

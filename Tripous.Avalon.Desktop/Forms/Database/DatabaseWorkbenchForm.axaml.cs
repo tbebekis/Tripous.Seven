@@ -20,8 +20,13 @@ public partial class DatabaseWorkbenchForm : AppForm
     /// </summary>
     protected override void FormInitialize()
     {
-        Explorer.SetConnections(Db.Connections.List);
         Explorer.ConnectionSelected += (Sender, Args) => SqlConsole.SetConnection(Args.ConnectionInfo);
+        Explorer.SetConnections(Db.Connections.List);
+        // An empty tree has no selection change to publish.
+        if (Explorer.SelectedConnection == null)
+        {
+            SqlConsole.SetConnection(null);
+        }
         Explorer.OpenSqlRequested += (Sender, Args) => SqlConsole.SetConnection(Args.ConnectionInfo);
         Explorer.SqlTextRequested += (Sender, Args) =>
         {
@@ -29,6 +34,14 @@ public partial class DatabaseWorkbenchForm : AppForm
             SqlConsole.ShowSqlText(Args.SqlText);
         };
         SqlConsole.CloseRequested += (Sender, Args) => CloseForm();
+    }
+
+    /// <summary>
+    /// Keeps the workbench open until the current batch finishes.
+    /// </summary>
+    public override bool CanCloseForm()
+    {
+        return !SqlConsole.IsExecuting && base.CanCloseForm();
     }
 
     // ● construction

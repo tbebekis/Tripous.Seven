@@ -49,12 +49,29 @@ public class SqlConsoleHistory
     /// <param name="SqlText">The SQL text.</param>
     public void Add(string SqlText)
     {
+        Add(SqlText, DbServerType.Sqlite);
+    }
+    /// <summary>
+    /// Parses for the current provider even when the previous batch had identical text.
+    /// </summary>
+    internal SqlConsoleHistoryItem Add(string SqlText, DbServerType ServerType)
+    {
         if (string.IsNullOrWhiteSpace(SqlText))
-            return;
-        if (fItems.Count == 0 || !fItems[fItems.Count - 1].SqlText.IsSameText(SqlText))
-            fItems.Add(new SqlConsoleHistoryItem(SqlText));
+        {
+            return null;
+        }
+        SqlConsoleHistoryItem Item = new(SqlText, ServerType);
+        if (fItems.Count > 0 && fItems[^1].SqlText == SqlText)
+        {
+            fItems[^1] = Item;
+        }
+        else
+        {
+            fItems.Add(Item);
+        }
         fIndex = fItems.Count - 1;
         SetCurrentSqlText(SqlText);
+        return Item;
     }
     /// <summary>
     /// Moves to the previous SQL text in history.
