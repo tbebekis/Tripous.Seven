@@ -71,16 +71,21 @@ public sealed class RemoteConnectionSettings
     }
 
     /// <summary>
-    /// Saves the address in the per-user settings directory.
+    /// Validates and saves the normalized HTTPS base address in the per-user settings directory.
     /// </summary>
     public void Save(Uri Address)
     {
         ArgumentNullException.ThrowIfNull(Address);
+        if (!Address.IsAbsoluteUri || !TryParse(Address.AbsoluteUri, out Uri ValidatedAddress))
+        {
+            throw new ArgumentException("A valid HTTPS API address is required.", nameof(Address));
+        }
+
         Directory.CreateDirectory(Path.GetDirectoryName(fFileName));
         string TemporaryName = fFileName + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            string Text = JsonSerializer.Serialize(new { BaseUrl = Address.AbsoluteUri }, new JsonSerializerOptions { WriteIndented = true });
+            string Text = JsonSerializer.Serialize(new { BaseUrl = ValidatedAddress.AbsoluteUri }, new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(TemporaryName, Text);
             File.Move(TemporaryName, fFileName, overwrite: true);
         }
