@@ -6,6 +6,9 @@
  * See LICENSE for details.
  */
 
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 namespace Tripous.Tests;
 
 /// <summary>
@@ -15,6 +18,40 @@ namespace Tripous.Tests;
 public class ConfigTests
 {
     // ● public
+    /// <summary>
+    /// Only settings packets distinguish an implicit title from an explicit key equal to the name.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SettingsPacketPreservesExplicitTitleKeys(bool CamelCase)
+    {
+        JsonSerializerOptions Options = Json.CreateJsonOptions(CamelCase: CamelCase);
+        Options.DefaultIgnoreCondition = JsonIgnoreCondition.Never;
+        string TitleKey = CamelCase ? "titleKey" : "TitleKey";
+        ConfigDialogPacket Packet = new();
+        ConfigDialogEntry[] Entries = new string[] { null, "  ", "Sample", "ResourceKey" }
+            .Select(Key => new ConfigDialogEntry(new ConfigPropertyDef { Name = "Sample", TitleKey = Key }, "value", null))
+            .ToArray();
+        Packet.Scopes[ConfigScope.User] = Entries;
+
+        string Text = JsonSerializer.Serialize(new[] { Packet }, Options);
+        ConfigDialogPacket Copy = Assert.Single(JsonSerializer.Deserialize<ConfigDialogPacket[]>(Text, Options));
+        ConfigDialogEntry[] Result = Copy.Scopes[ConfigScope.User];
+        Assert.True(Result[0].Definition.IsTitleKeyEmpty);
+        Assert.True(Result[1].Definition.IsTitleKeyEmpty);
+        Assert.False(Result[2].Definition.IsTitleKeyEmpty);
+        Assert.Equal("Sample", Result[2].Definition.TitleKey);
+        Assert.Equal("ResourceKey", Result[3].Definition.TitleKey);
+        JsonElement Scopes = JsonSerializer.SerializeToElement(Packet, Options).GetProperty(CamelCase ? "scopes" : "Scopes");
+        JsonElement Items = Scopes.EnumerateObject().Single().Value;
+        string Definition = CamelCase ? "definition" : "Definition";
+        Assert.False(Items[0].GetProperty(Definition).TryGetProperty(TitleKey, out _));
+        Assert.False(Items[1].GetProperty(Definition).TryGetProperty(TitleKey, out _));
+        Assert.Equal("Sample", JsonSerializer.SerializeToElement(Entries[0], Options).GetProperty(Definition).GetProperty(TitleKey).GetString());
+        Assert.Equal("Sample", JsonSerializer.SerializeToElement(Entries[0].Definition, Options).GetProperty(TitleKey).GetString());
+    }
+
     /// <summary>
     /// Resolves values from the current context and enforces write and descriptor permissions.
     /// </summary>

@@ -6,8 +6,51 @@ namespace Tripous.Data;
 public sealed class ConfigDialogPacket
 {
     /// <summary>
+    /// Keeps the implicit name fallback out of packet JSON without changing standalone descriptors.
+    /// </summary>
+    sealed class ScopesConverter : JsonConverter<Dictionary<ConfigScope, ConfigDialogEntry[]>>
+    {
+        /// <summary>
+        /// Reads the usual scope dictionary. Missing title keys remain unset.
+        /// </summary>
+        public override Dictionary<ConfigScope, ConfigDialogEntry[]> Read(ref Utf8JsonReader Reader, Type TypeToConvert,
+            JsonSerializerOptions Options)
+        {
+            return JsonSerializer.Deserialize<Dictionary<ConfigScope, ConfigDialogEntry[]>>(ref Reader, Options);
+        }
+        /// <summary>
+        /// Applies the explicit title rule only while writing this packet's scopes.
+        /// </summary>
+        public override void Write(Utf8JsonWriter Writer, Dictionary<ConfigScope, ConfigDialogEntry[]> Value,
+            JsonSerializerOptions Options)
+        {
+            JsonSerializerOptions PacketOptions = new(Options);
+            PacketOptions.TypeInfoResolver = Options.TypeInfoResolver.WithAddedModifier(Info =>
+            {
+                if (Info.Type != typeof(ConfigPropertyDef))
+                {
+                    return;
+                }
+
+                foreach (JsonPropertyInfo Property in Info.Properties)
+                {
+                    if (Property.AttributeProvider is PropertyInfo Member && Member.Name == nameof(ConfigPropertyDef.TitleKey))
+                    {
+                        var ShouldSerialize = Property.ShouldSerialize;
+                        Property.ShouldSerialize = (Instance, Key) => !((ConfigPropertyDef)Instance).IsTitleKeyEmpty
+                            && (ShouldSerialize == null || ShouldSerialize(Instance, Key));
+                        break;
+                    }
+                }
+            });
+            JsonSerializer.Serialize(Writer, Value, PacketOptions);
+        }
+    }
+
+    /// <summary>
     /// Gets the settings available at each editable scope.
     /// </summary>
+    [JsonConverter(typeof(ScopesConverter))]
     public Dictionary<ConfigScope, ConfigDialogEntry[]> Scopes { get; init; } = new();
 }
 

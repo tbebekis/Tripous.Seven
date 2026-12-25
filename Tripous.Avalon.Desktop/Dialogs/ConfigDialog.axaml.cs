@@ -79,11 +79,12 @@ public partial class ConfigDialog : Window
             Value = Config.GetValue(Def.Name, fUserContext);
         return Value;
     }
+    /// <summary>
+    /// Localizes explicit title keys and keeps the original name when no key was assigned.
+    /// </summary>
     string GetTitle(ConfigPropertyDef Def)
     {
-        if (!string.IsNullOrWhiteSpace(Def.TitleKey))
-            return Def.TitleKey;
-        return Def.Name;
+        return Def.IsTitleKeyEmpty ? Def.Name : Def.Title;
     }
     TextBlock CreateLabel(ConfigPropertyDef Def)
     {

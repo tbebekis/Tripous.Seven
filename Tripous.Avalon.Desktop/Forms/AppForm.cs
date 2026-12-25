@@ -466,6 +466,16 @@ public class AppForm: UserControl, IBroadcasterListener
     /// </summary>
     public bool IsSetupDone { get; protected set; }
     /// <summary>
+    /// Reports whether the form is still open, including while its tab is inactive.
+    /// </summary>
+    internal bool IsFormOpen
+    {
+        get
+        {
+            return fFormOpen;
+        }
+    }
+    /// <summary>
     /// True when initialization is done.
     /// </summary>
     public bool IsFormInitialized { get; protected set; }

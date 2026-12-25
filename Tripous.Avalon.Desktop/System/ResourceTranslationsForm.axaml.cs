@@ -17,6 +17,7 @@ public partial class ResourceTranslationsForm : AppForm
     DataTable fTranslations;
     SqlStore fStore;
     ResourceTranslationSource fSource;
+    bool fRefreshPending;
     Button btnDeleteResource;
     Button btnEdit;
     ComboBox cboLanguage;
@@ -303,11 +304,28 @@ public partial class ResourceTranslationsForm : AppForm
     /// </summary>
     void RefreshTranslations()
     {
+        if (!IsFormOpen || IsClosing || (fSource == null && fStore == null))
+        {
+            return;
+        }
+        if (!GridTranslations.IsEnabled)
+        {
+            fRefreshPending = true;
+            return;
+        }
+
+        fRefreshPending = false;
         RunGridOperation(async () =>
         {
             if (fSource != null)
             {
-                BindTranslations(await fSource.Load());
+                DataTable tblTranslations = await fSource.Load();
+                if (!IsFormOpen || IsClosing)
+                {
+                    tblTranslations.Dispose();
+                    return;
+                }
+                BindTranslations(tblTranslations);
             }
             else
             {
@@ -345,7 +363,7 @@ public partial class ResourceTranslationsForm : AppForm
     /// </summary>
     void RunGridOperation(Func<Task> Action)
     {
-        if (!GridTranslations.IsEnabled)
+        if (!IsFormOpen || IsClosing || !GridTranslations.IsEnabled)
         {
             return;
         }
@@ -354,19 +372,33 @@ public partial class ResourceTranslationsForm : AppForm
         pnlToolBar.IsEnabled = false;
         Ui.Post(async () =>
         {
+            if (!IsFormOpen || IsClosing)
+            {
+                return;
+            }
             try
             {
                 await Action();
             }
             catch (Exception Error)
             {
-                await MessageBox.Error(Error, this);
+                if (IsFormOpen && !IsClosing)
+                {
+                    await MessageBox.Error(Error, this);
+                }
             }
             finally
             {
-                GridTranslations.IsEnabled = true;
-                pnlToolBar.IsEnabled = true;
-                UpdateToolBarState();
+                if (IsFormOpen && !IsClosing)
+                {
+                    GridTranslations.IsEnabled = true;
+                    pnlToolBar.IsEnabled = true;
+                    UpdateToolBarState();
+                    if (fRefreshPending)
+                    {
+                        RefreshTranslations();
+                    }
+                }
             }
         });
     }
