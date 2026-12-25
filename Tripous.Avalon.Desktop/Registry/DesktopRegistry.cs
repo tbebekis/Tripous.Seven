@@ -53,17 +53,27 @@ static public class DesktopRegistry
     /// Adds a definition to the registry.
     /// <para>If the definition exists, an exception is thrown.</para>
     /// </summary>
-    static public FormDef AddForm(string Name, string Module, string Group) => AddForm(Name: Name, Module: Module, Group: Group);
+    static public FormDef AddForm(string Name, string Module, string Group)
+    {
+        return AddForm(Name: Name, Module: Module, Group: Group, SecurityLevel: UserLevel.None);
+    }
     /// <summary>
     /// Adds a definition to the registry.
     /// <para>If the definition exists, an exception is thrown.</para>
     /// </summary>
-    static public FormDef AddForm(string Name, string Module, string ClassName, string Group) => AddForm(Name: Name, Module: Module, ClassName: ClassName, Group: Group);
+    static public FormDef AddForm(string Name, string Module, string ClassName, string Group)
+    {
+        return AddForm(Name: Name, Module: Module, ClassName: ClassName, Group: Group, SecurityLevel: UserLevel.None);
+    }
     /// <summary>
     /// Adds a definition to the registry.
     /// <para>If the definition exists, an exception is thrown.</para>
     /// </summary>
-    static public FormDef AddForm(string Name, string Module, string ClassName, string TitleKey, string Group) => AddForm(Name: Name, Module: Module, ClassName: ClassName, TitleKey: TitleKey, Group: Group);
+    static public FormDef AddForm(string Name, string Module, string ClassName, string TitleKey, string Group)
+    {
+        return AddForm(Name: Name, Module: Module, ClassName: ClassName, TitleKey: TitleKey, Group: Group,
+            SecurityLevel: UserLevel.None);
+    }
     /// <summary>
     /// Adds or updates a form definition.
     /// <para><b>NOTE:</b> When the definition already exists, non-null parameters and nullable boolean parameters with a value update its scalar properties. The existing definition instance and its child collections are preserved.</para>

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <PackageReference Include="Avalonia.Headless" Version="12.0.4" />
+    <ProjectReference Include="../Tripous.Avalon.Desktop/Tripous.Avalon.Desktop.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="../Tripous.Avalon.Desktop/Images16/table16.png" Link="Images16/pair.png" />
+    <AvaloniaResource Include="../Tripous/Images/table.png" Link="Images32/pair.png" />
+    <AvaloniaResource Include="../Tripous.Avalon.Desktop/Images16/folder16.png" Link="Images16/only16.png" />
+    <AvaloniaResource Include="../Tripous/Images/folder.png" Link="Images32/only32.png" />
+    <AvaloniaResource Include="../Tripous.Avalon.Desktop/Images16/item16.png" Link="Images16/database.png" />
+  </ItemGroup>
+</Project>

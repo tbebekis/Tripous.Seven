@@ -7,6 +7,7 @@
   <Project Path="Tripous.RemoteOps/Tripous.RemoteOps.csproj" />
   <Project Path="Tripous.Web/Tripous.Web.csproj" />
   <Project Path="Tripous.Avalon.Desktop/Tripous.Avalon.Desktop.csproj" />
+  <Project Path="Tripous.Avalon.Desktop.Tests/Tripous.Avalon.Desktop.Tests.csproj" />
   <Folder Name="/Tripous.Avalon.Controls/">
     <Project Path="Tripous.Avalon.Controls/Tripous.Avalon.Controls/Tripous.Avalon.Controls.csproj" />
     <File Path="Tripous.Avalon.Controls/ReadMe.md" />

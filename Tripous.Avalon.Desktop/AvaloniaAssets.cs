@@ -143,7 +143,7 @@ static public class AvaloniaAssets
             return false;
         }
 
-        using (Stream Source = FindAsset(FileName))
+        using (Stream Source = FindAsset(FileName, Image.Width, Image.Height))
         {
             if (Source == null)
             {
@@ -161,7 +161,14 @@ static public class AvaloniaAssets
     /// </summary>
     static public Image FindImage(string FileName, ImageSizeType SizeType, Size? Size = null)
     {
-        using (Stream Source = FindAsset(FileName))
+        Size Requested = SizeType switch
+        {
+            ImageSizeType.Icon16 => new Size(16, 16),
+            ImageSizeType.Icon32 => new Size(32, 32),
+            ImageSizeType.Defined => Size.GetValueOrDefault(),
+            _ => default
+        };
+        using (Stream Source = FindAsset(FileName, Requested.Width, Requested.Height))
         {
             if (Source == null)
             {
@@ -201,13 +208,31 @@ static public class AvaloniaAssets
     /// </summary>
     static public Stream FindAsset(string FileName)
     {
+        return FindAsset(FileName, double.NaN, double.NaN);
+    }
+    /// <summary>
+    /// Prefers common icons, then the requested icon size across assemblies before falling back.
+    /// Other sizes retain the ordinary asset search order.
+    /// </summary>
+    static Stream FindAsset(string FileName, double Width, double Height)
+    {
         Stream Icon = TripousImages.Open(FileName);
         if (Icon != null)
         {
             return Icon;
         }
 
-        Uri Uri = FindUri(FileName);
+        Uri Uri;
+        if (Width == Height && Width is 16 or 32)
+        {
+            Uri = FindUri(Width == 16 ? "Images16" : "Images32", FileName)
+                ?? FindUri(Width == 16 ? "Images32" : "Images16", FileName)
+                ?? FindUri(["Images", "Assets", "Binaries", "Files"], FileName);
+        }
+        else
+        {
+            Uri = FindUri(FileName);
+        }
         if (Uri != null)
         {
             Stream Stream = AssetLoader.Open(Uri);
