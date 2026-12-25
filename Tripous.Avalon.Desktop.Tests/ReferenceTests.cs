@@ -1,0 +1,281 @@
+using System.Reflection;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Themes.Fluent;
+using Avalonia.Threading;
+using Tripous.Data;
+using Xunit;
+
+namespace Tripous.Avalon.Desktop.Tests;
+
+/// <summary>
+/// Exercises the reference menu and row binding in an isolated desktop session.
+/// </summary>
+[Collection("Desktop session")]
+public class ReferenceTests
+{
+    /// <summary>
+    /// Exposes the same command and menu state used when opening a reference menu.
+    /// </summary>
+    sealed class TestMenu : ReferenceContextMenu
+    {
+        /// <summary>
+        /// Updates availability and returns the command for the current editor.
+        /// </summary>
+        public ReferenceMenuCommandContext Prepare(ReferenceMenuActionType Action)
+        {
+            EnableMenuItems();
+            return CreateContext(Action);
+        }
+    }
+
+    /// <summary>
+    /// Routes a remote session's requests to a local test module without network traffic.
+    /// </summary>
+    public class SessionSource : DispatchProxy, IDetailReferenceSource
+    {
+        /// <summary>
+        /// Gets or sets the module supplying the test row.
+        /// </summary>
+        public DataModule Source { get; set; }
+
+        /// <inheritdoc />
+        protected override object Invoke(MethodInfo Method, object[] Args)
+        {
+            return Method.Invoke(Source, Args);
+        }
+
+        /// <inheritdoc />
+        public LookupSource GetLookup(FieldDef Field)
+        {
+            return DataRegistry.Lookups.Get(Field.LookupSource).Create();
+        }
+
+        /// <inheritdoc />
+        public Task<LookupSource> ReloadLookupAsync(FieldDef Field)
+        {
+            return Task.FromResult(GetLookup(Field));
+        }
+
+        /// <inheritdoc />
+        public Task<LocatorResult> SearchLocatorAsync(FieldDef Field, LocatorRequest Request)
+        {
+            throw new NotSupportedException();
+        }
+    }
+
+    /// <summary>
+    /// Runs pending dialog and binding callbacks on the UI thread.
+    /// </summary>
+    static void Flush()
+    {
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>
+    /// Tests refresh nesting and propagation of exceptions with either initial state.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RestoresRefreshState(bool Initial)
+    {
+        TripousBinding Binding = new() { IsRefreshing = Initial };
+        InvalidOperationException Failure = new();
+        Binding.RunRefreshing(() =>
+        {
+            Assert.True(Binding.IsRefreshing);
+            Assert.Same(Failure, Assert.Throws<InvalidOperationException>(() => Binding.RunRefreshing(() =>
+            {
+                Assert.True(Binding.IsRefreshing);
+                throw Failure;
+            })));
+            Assert.True(Binding.IsRefreshing);
+        });
+        Assert.Equal(Initial, Binding.IsRefreshing);
+        Assert.Same(Failure, Assert.Throws<InvalidOperationException>(() => Binding.RunRefreshing(() => throw Failure)));
+        Assert.Equal(Initial, Binding.IsRefreshing);
+    }
+
+    /// <summary>
+    /// Changes a real lookup selection without posting to the row, then verifies normal editing resumes.
+    /// </summary>
+    static void CheckLookup(ControlBinding Binding)
+    {
+        ComboBox Box = Assert.IsType<ComboBox>(Binding.Control);
+        int Writes = 0;
+        Binding.Table.ColumnChanged += (_, Args) =>
+        {
+            if (Args.Column == Binding.DataColumn)
+            {
+                Writes++;
+            }
+        };
+        Binding.RunRefreshing(() =>
+        {
+            Box.ItemsSource = Binding.LookupSource.GetList();
+            Box.SelectedItem = Box.Items.OfType<LookupItem>().Single(Item => Equals(Item.Value, "B"));
+        });
+        Assert.Equal(0, Writes);
+        Assert.Equal("A", Binding.Table.CurrentRow[Binding.FieldName]);
+        Box.SelectedItem = Box.Items.OfType<LookupItem>().Single(Item => Equals(Item.Value, "A"));
+        Box.SelectedItem = Box.Items.OfType<LookupItem>().Single(Item => Equals(Item.Value, "B"));
+        Assert.Equal("B", Binding.Table.CurrentRow[Binding.FieldName]);
+        Assert.True(Writes > 0);
+    }
+
+    /// <summary>
+    /// Verifies menu availability, execution and direct calls for both independent permission checks.
+    /// </summary>
+    static void CheckDialog(ItemPage Page, ControlBinding Binding, FormDef Target, ModuleDef Module, Window Owner, bool Remote)
+    {
+        int Calls = 0;
+        Page.DataFormContext.ReferenceDataSourceFactory = _ =>
+        {
+            Calls++;
+            return Task.FromResult<IDataModule>(Module.Create(Page.DataFormContext.UserContext));
+        };
+        TestMenu Menu = new();
+        Menu.Initialize(Page, Binding);
+        foreach (var (FormLevel, ModuleLevel) in new[]
+        {
+            (UserLevel.Admin, UserLevel.User),
+            (UserLevel.User, UserLevel.Admin),
+            (UserLevel.User, UserLevel.User)
+        })
+        {
+            Target.SecurityLevel = FormLevel;
+            Module.SecurityLevel = ModuleLevel;
+            bool Allowed = FormLevel == UserLevel.User && ModuleLevel == UserLevel.User;
+            ReferenceMenuCommandContext Command = Menu.Prepare(ReferenceMenuActionType.ShowList);
+            Assert.Equal(Allowed, Menu.mnuShowList.IsEnabled);
+            Assert.Equal(Allowed, Menu.mnuAdd.IsEnabled);
+            Assert.Equal(Allowed, Menu.mnuEdit.IsEnabled);
+            if (Binding.LocatorDef != null)
+            {
+                Assert.Equal(Allowed, Menu.mnuView.IsEnabled);
+            }
+            Assert.Equal(Binding.LocatorDef == null, Menu.mnuReload.IsEnabled);
+            if (!Allowed)
+            {
+                Assert.Null(Page.Execute(Menu.Prepare(ReferenceMenuActionType.Add)));
+                Assert.Null(Page.Execute(Menu.Prepare(ReferenceMenuActionType.Edit)));
+                Assert.Null(Page.Execute(Menu.Prepare(ReferenceMenuActionType.View)));
+            }
+            object Result = Page.Execute(Command);
+            Flush();
+            if (!Allowed)
+            {
+                Assert.Null(Result);
+                Assert.True(Page.ExecuteReferenceShowList(Command).IsCompletedSuccessfully);
+                Assert.True(Page.ExecuteReferenceEdit(Menu.Prepare(ReferenceMenuActionType.Edit)).IsCompletedSuccessfully);
+                Assert.True(Page.ExecuteReferenceAdd(Menu.Prepare(ReferenceMenuActionType.Add)).IsCompletedSuccessfully);
+                Assert.Empty(Owner.OwnedWindows);
+                Assert.Equal(0, Calls);
+                continue;
+            }
+
+            AppFormDialog Dialog = Assert.Single(Owner.OwnedWindows.OfType<AppFormDialog>());
+            Assert.Equal(Remote ? 1 : 0, Calls);
+            Dialog.Close();
+            Flush();
+            Assert.True(Assert.IsAssignableFrom<Task>(Result).IsCompletedSuccessfully);
+        }
+    }
+
+    /// <summary>
+    /// Runs the local and remote dialog checks against a temporary SQLite database.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ChecksReferencePermissions(bool Remote)
+    {
+        using (HeadlessUnitTestSession Session = HeadlessUnitTestSession.StartNew(typeof(AvaloniaAssetsTests)))
+        {
+            await Session.Dispatch(() =>
+            {
+                Application.Current.Styles.Add(new FluentTheme());
+                foreach (Type Type in new[] { typeof(ItemPage), typeof(DataForm), typeof(DataModule), typeof(LookupSource), typeof(ReferenceContextMenu) })
+                {
+                    TypeStore.Register(Type);
+                }
+
+                string Key = $"reference-{Guid.NewGuid():N}";
+                string PathName = Path.Combine(Path.GetTempPath(), Key + ".db");
+                DbConnectionInfo Info = new() { Name = Key, ConnectionString = $"Data Source={PathName};Pooling=False" };
+                ModuleDef Work = new() { Name = "Work", ConnectionName = Key, UseFilters = false };
+                ModuleDef Choices = new() { Name = "Choices", ConnectionName = Key, UseFilters = false };
+                FormDef Parent = new() { Name = Work.Name, Module = Work.Name };
+                FormDef Target = new() { Name = Choices.Name, Module = Choices.Name };
+                LookupDef Lookup = new() { Name = "Options", ConnectionName = Key, SqlText = "select Id, Name from Choices", Form = Target.Name };
+                Window Owner = new() { Width = 900, Height = 600 };
+                Window Previous = Ui.MainWindow;
+                try
+                {
+                    Ui.MainWindow = Owner;
+                    Db.Connections.Add(Info);
+                    SqlStore Store = new(Info);
+                    Store.ExecSql("create table Choices (Id text primary key, Name text)");
+                    Store.ExecSql("insert into Choices values ('A','Alpha'), ('B','Beta')");
+                    Store.ExecSql("create table Work (Id text primary key, ChoiceId text)");
+                    Store.ExecSql("insert into Work values ('1','A')");
+                    Choices.Table.Name = Choices.Name;
+                    Choices.Table.AddId();
+                    Choices.Table.AddString("Name");
+                    Choices.SelectList.Add("AllRows", Lookup.SqlText).UseFilters = false;
+                    Work.Table.Name = Work.Name;
+                    Work.Table.AddId();
+                    Work.Table.AddString("ChoiceId").LookupSource = Lookup.Name;
+                    Work.SelectList.Add("AllRows", "select Id, ChoiceId from Work").UseFilters = false;
+                    DataRegistry.Modules.Add(Work);
+                    DataRegistry.Modules.Add(Choices);
+                    DataRegistry.Lookups.Add(Lookup);
+                    DesktopRegistry.Forms.Add(Parent);
+                    DesktopRegistry.Forms.Add(Target);
+
+                    UserContext User = new(new AppUser { Id = "1", UserLevel = UserLevel.User, IsActive = true });
+                    DataModule Module = Work.Create(User);
+                    IDataModule Source = Module;
+                    if (Remote)
+                    {
+                        Source = DispatchProxy.Create<IDataModule, SessionSource>();
+                        ((SessionSource)Source).Source = Module;
+                    }
+                    DataFormContext Context = DataFormContext.CreateWithDataSource(Parent.Name, Source, Owner);
+                    Context.UserContext = Remote ? User : null;
+                    Context.ParentControl = Owner;
+                    Context.StartAction = DataFormAction.Edit;
+                    Context.RowId = "1";
+                    DataForm Form = (DataForm)Context.CreateForm();
+                    Form.Setup(Context);
+                    Owner.Show();
+                    Flush();
+                    ItemPage Page = Form.ItemPage;
+                    ControlBinding Binding = Page.Binders.SelectMany(Item => Item.Bindings).Single(Item => Item.FieldName == "ChoiceId");
+                    CheckDialog(Page, Binding, Target, Choices, Owner, Remote);
+                    CheckLookup(Binding);
+                    Binding.LookupSource = null;
+                    Binding.LocatorDef = new LocatorDef { Name = "Choice", Form = Target.Name };
+                    CheckDialog(Page, Binding, Target, Choices, Owner, Remote);
+                }
+                finally
+                {
+                    Owner.Close();
+                    Ui.MainWindow = Previous;
+                    DesktopRegistry.Forms.Remove(Target);
+                    DesktopRegistry.Forms.Remove(Parent);
+                    DataRegistry.Lookups.Remove(Lookup);
+                    DataRegistry.Modules.Remove(Choices);
+                    DataRegistry.Modules.Remove(Work);
+                    DbSchemas.Remove(Key);
+                    Db.Connections.Remove(Key);
+                    File.Delete(PathName);
+                }
+            }, CancellationToken.None);
+        }
+    }
+}

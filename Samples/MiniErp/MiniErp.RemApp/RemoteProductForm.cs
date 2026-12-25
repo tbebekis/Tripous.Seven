@@ -74,16 +74,11 @@ public sealed class RemoteProductForm : RemoteDataForm
         Choices.Insert(0, new LookupItem(null, "Use Base Unit", IsNullItem: true));
 
         string Selected = CurrentRow?.Field<string>(Binding.FieldName);
-        Binding.IsRefreshing = true;
-        try
+        Binding.RunRefreshing(() =>
         {
             Box.ItemsSource = Choices;
             Box.SelectedItem = Choices.FirstOrDefault(Item => Equals(Item.Value, Selected));
-        }
-        finally
-        {
-            Binding.IsRefreshing = false;
-        }
+        });
     }
 
     /// <summary>

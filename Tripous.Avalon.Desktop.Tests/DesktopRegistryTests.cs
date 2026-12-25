@@ -5,6 +5,7 @@ namespace Tripous.Avalon.Desktop.Tests;
 /// <summary>
 /// Exercises the short form registration overloads and their shared validation.
 /// </summary>
+[Collection("Desktop session")]
 public class DesktopRegistryTests
 {
     /// <summary>

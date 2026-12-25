@@ -10,6 +10,7 @@ namespace Tripous.Avalon.Desktop.Tests;
 /// <summary>
 /// Checks the source bitmap independently of the image control's display size.
 /// </summary>
+[Collection("Desktop session")]
 public class AvaloniaAssetsTests
 {
     /// <summary>

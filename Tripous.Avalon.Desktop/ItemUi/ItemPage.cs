@@ -1058,6 +1058,29 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
         return Result;
     }
     /// <summary>
+    /// Resolves the reference module only when the session user may access both target definitions.
+    /// </summary>
+    ModuleDef FindAccessibleReferenceModule(ReferenceMenuCommandContext Command)
+    {
+        if (string.IsNullOrWhiteSpace(Command.FormName))
+        {
+            return null;
+        }
+
+        IRegistryItemFinder Finder = DataFormContext.RegistryFinder;
+        FormDef Form = Finder.FindForm(Command.FormName);
+        UserContext Session = Module != null ? Module.UserContext : DataFormContext.UserContext;
+        AppUser User = Session?.CurrentUser;
+        if (Form == null || !Form.CanAccess(User)
+            || (Form.IsReadOnly && Command.ActionType is ReferenceMenuActionType.Add or ReferenceMenuActionType.Edit))
+        {
+            return null;
+        }
+
+        ModuleDef Target = Finder.FindModule(Form.Module);
+        return Target?.CanAccess(User) == true ? Target : null;
+    }
+    /// <summary>
     /// Returns true when a reference menu command can execute.
     /// </summary>
     /// <param name="Context">The reference menu command context.</param>
@@ -1076,15 +1099,10 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
             return false;
         }
 
-        if (Context.Binding.LocatorDef != null && Context.ActionType != ReferenceMenuActionType.Clear)
+        if (Context.ActionType is ReferenceMenuActionType.ShowList or ReferenceMenuActionType.View
+            or ReferenceMenuActionType.Edit or ReferenceMenuActionType.Add)
         {
-            FormDef Form = string.IsNullOrWhiteSpace(Context.FormName) ? null : DataFormContext.RegistryFinder.FindForm(Context.FormName);
-            if (Form == null || (Form.IsReadOnly && Context.ActionType is ReferenceMenuActionType.Add or ReferenceMenuActionType.Edit))
-            {
-                return false;
-            }
-            if (this.Context.DetailReferences == null &&
-                DataFormContext.RegistryFinder.FindModule(Form.Module)?.CanAccess(Module?.UserContext?.CurrentUser) != true)
+            if (FindAccessibleReferenceModule(Context) == null)
             {
                 return false;
             }
@@ -1108,8 +1126,6 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
             {
                 return (Context.Binding.LookupSource != null || Context.Binding.LocatorDef != null)
                     && DataFormContext.ReferenceDataSourceFactory != null
-                    && !string.IsNullOrWhiteSpace(Context.FormName)
-                    && DataFormContext.RegistryFinder.FindForm(Context.FormName) != null
                     && (Context.ActionType is not (ReferenceMenuActionType.Edit or ReferenceMenuActionType.View) || !Sys.IsNull(Context.RowId));
             }
 
@@ -1122,12 +1138,12 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
         {
             case ReferenceMenuActionType.ShowList:
             case ReferenceMenuActionType.Add:
-                return !string.IsNullOrWhiteSpace(Context.FormName);
+                return true;
             case ReferenceMenuActionType.Reload:
                 return Context.Binding.LookupSource != null;
             case ReferenceMenuActionType.View:
             case ReferenceMenuActionType.Edit:
-                return !string.IsNullOrWhiteSpace(Context.FormName) && !Sys.IsNull(Context.RowId);
+                return !Sys.IsNull(Context.RowId);
             case ReferenceMenuActionType.Clear:
                 return DataForm.FormState.In(DataFormState.Insert | DataFormState.Edit);
         }
@@ -1363,13 +1379,13 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
     /// </summary>
     async Task<DataFormContext> ShowLocalReferenceFormAsync(ReferenceMenuCommandContext Command, DataFormAction Action, object RowId)
     {
-        IRegistryItemFinder Finder = DataFormContext.RegistryFinder;
-        FormDef Definition = Finder.FindForm(Command.FormName)
-            ?? throw new KeyNotFoundException($"Form '{Command.FormName}' was not found.");
-        ModuleDef ModuleDefinition = Finder.FindModule(Definition.Module)
-            ?? throw new KeyNotFoundException($"Module '{Definition.Module}' was not found.");
+        ModuleDef ModuleDefinition = FindAccessibleReferenceModule(Command);
+        if (ModuleDefinition == null)
+        {
+            return null;
+        }
         DataModule Source = ModuleDefinition.Create(Module?.UserContext);
-        DataFormContext Dialog = DataFormContext.CreateWithDataSource(Command.FormName, Source, Command.Caller, Finder);
+        DataFormContext Dialog = DataFormContext.CreateWithDataSource(Command.FormName, Source, Command.Caller, DataFormContext.RegistryFinder);
         Dialog.StartAction = Action;
         Dialog.RowId = RowId;
         ApplyLocatorFormActions(Command, Dialog);
@@ -1380,6 +1396,10 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
     /// </summary>
     async Task<DataFormContext> ExecuteRemoteReferenceAsync(ReferenceMenuCommandContext Command, DataFormAction StartAction)
     {
+        if (FindAccessibleReferenceModule(Command) == null)
+        {
+            return null;
+        }
         Func<bool> CanApply = CaptureReferenceTarget(Command);
         IDataModule Source = await DataFormContext.ReferenceDataSourceFactory(Command.FormName);
         if (!CanApply())

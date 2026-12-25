@@ -29,6 +29,25 @@ public class TripousBinding
     
     // ● public
     /// <summary>
+    /// Updates controls synchronously without writing changes back to the row.
+    /// Restores the previous refresh state even when the action throws.
+    /// </summary>
+    public void RunRefreshing(Action Action)
+    {
+        ArgumentNullException.ThrowIfNull(Action);
+        bool Previous = IsRefreshing;
+        IsRefreshing = true;
+        try
+        {
+            Action();
+        }
+        finally
+        {
+            IsRefreshing = Previous;
+        }
+    }
+
+    /// <summary>
     /// Returns the bound field name.
     /// </summary>
     /// <returns>The bound field name.</returns>
