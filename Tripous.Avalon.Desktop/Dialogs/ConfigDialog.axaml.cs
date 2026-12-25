@@ -14,13 +14,13 @@ namespace Tripous.Avalon.Desktop;
 public partial class ConfigDialog : Window
 {
     // ● private fields
-    readonly Dictionary<ConfigPropertyDef, Control> fControls = new();
-    readonly Dictionary<ConfigPropertyDef, IConfigEditor> fEditors = new();
+    Dictionary<ConfigPropertyDef, Control> fControls = new();
+    Dictionary<ConfigPropertyDef, IConfigEditor> fEditors = new();
     readonly UserContext fUserContext;
     readonly bool fApplicationOnly;
     readonly ConfigDialogPacket fPacket;
     readonly Func<string, Task> fSaveJson;
-    readonly Dictionary<string, string> fInitialValues = new(StringComparer.OrdinalIgnoreCase);
+    Dictionary<string, string> fInitialValues = new(StringComparer.OrdinalIgnoreCase);
     bool fLoading;
 
     // ● private methods
@@ -172,7 +172,10 @@ public partial class ConfigDialog : Window
             return TextBox.Text ?? string.Empty;
         return string.Empty;
     }
-    Control CreateEditorControl(ConfigPropertyDef Def)
+    /// <summary>
+    /// Creates an editable object control or a read-only preview.
+    /// </summary>
+    Control CreateEditorControl(ConfigPropertyDef Def, Dictionary<ConfigPropertyDef, IConfigEditor> Editors)
     {
         if (string.IsNullOrWhiteSpace(Def.EditorClassName))
         {
@@ -184,7 +187,7 @@ public partial class ConfigDialog : Window
         if (Editor is not Control Control)
             throw new InvalidOperationException($"Config editor '{Def.EditorClassName}' is not an Avalonia control.");
         Editor.LoadValue(Def, GetEffectiveValue(Def));
-        fEditors[Def] = Editor;
+        Editors[Def] = Editor;
         return Control;
     }
     IEnumerable<ConfigPropertyDef> GetVisibleDefs()
@@ -202,7 +205,10 @@ public partial class ConfigDialog : Window
             .OrderBy(Def => Def.GroupName)
             .ThenBy(GetTitle);
     }
-    void AddScalarRows(StackPanel Panel, IEnumerable<ConfigPropertyDef> Defs)
+    /// <summary>
+    /// Builds a settings group using the controls prepared for the requested scope.
+    /// </summary>
+    void AddScalarRows(StackPanel Panel, IEnumerable<ConfigPropertyDef> Defs, Dictionary<ConfigPropertyDef, Control> Controls)
     {
         foreach (ConfigPropertyDef Def in Defs)
         {
@@ -211,26 +217,25 @@ public partial class ConfigDialog : Window
             Row.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(1, GridUnitType.Star)));
             Row.Margin = new Thickness(0, 0, 0, 8);
             Row.Children.Add(CreateLabel(Def));
-            Control Control = CreateScalarControl(Def);
+            Control Control = Controls[Def];
             Grid.SetColumn(Control, 1);
             Row.Children.Add(Control);
             Panel.Children.Add(Row);
-            fControls[Def] = Control;
         }
     }
     /// <summary>
     /// Displays each settings group in its own collapsible section.
     /// </summary>
-    void AddScalarTab(List<ConfigPropertyDef> Defs)
+    TabItem CreateScalarTab(Dictionary<ConfigPropertyDef, Control> Controls)
     {
         StackPanel Panel = new();
         Panel.Margin = new Thickness(10);
         Panel.Spacing = 8;
-        foreach (IGrouping<string, ConfigPropertyDef> Group in Defs.GroupBy(
+        foreach (IGrouping<string, ConfigPropertyDef> Group in Controls.Keys.GroupBy(
             Def => string.IsNullOrWhiteSpace(Def.GroupName) ? string.Empty : Def.GroupName))
         {
             StackPanel Rows = new();
-            AddScalarRows(Rows, Group);
+            AddScalarRows(Rows, Group, Controls);
             Expander Section = new()
             {
                 Header = Group.Key.Length == 0 ? "General" : Group.Key,
@@ -242,36 +247,58 @@ public partial class ConfigDialog : Window
         }
         ScrollViewer ScrollViewer = new();
         ScrollViewer.Content = Panel;
-        tabControl.Items.Add(new TabItem() { Header = "Settings", Content = ScrollViewer });
+        return new TabItem() { Header = "Settings", Content = ScrollViewer };
     }
-    void AddEditorTabs(IEnumerable<ConfigPropertyDef> Defs)
-    {
-        foreach (ConfigPropertyDef Def in Defs)
-        {
-            Control Control = CreateEditorControl(Def);
-            tabControl.Items.Add(new TabItem() { Header = GetTitle(Def), Content = Control });
-        }
-    }
+    /// <summary>
+    /// Prepares the new scope before replacing the current controls so a failed load keeps the draft.
+    /// </summary>
     void LoadSettings()
     {
-        fControls.Clear();
-        fEditors.Clear();
-        tabControl.Items.Clear();
-        fInitialValues.Clear();
         List<ConfigPropertyDef> Defs = GetVisibleDefs().ToList();
-        List<ConfigPropertyDef> ScalarDefs = Defs.Where(Def => Def.Kind != ConfigValueKind.Object).ToList();
-        List<ConfigPropertyDef> ObjectDefs = Defs.Where(Def => Def.Kind == ConfigValueKind.Object).ToList();
-        AddScalarTab(ScalarDefs);
-        AddEditorTabs(ObjectDefs);
-        if (fPacket != null)
+        var Controls = Defs.Where(Def => Def.Kind != ConfigValueKind.Object)
+            .ToDictionary(Def => Def, CreateScalarControl);
+        Dictionary<ConfigPropertyDef, IConfigEditor> Editors = new();
+        List<TabItem> Tabs = [CreateScalarTab(Controls)];
+        foreach (ConfigPropertyDef Def in Defs.Where(Def => Def.Kind == ConfigValueKind.Object))
         {
-            foreach (var Pair in fControls)
-            {
-                fInitialValues.Add(Pair.Key.Name, GetScalarValue(Pair.Key, Pair.Value));
-            }
+            Control Control = CreateEditorControl(Def, Editors);
+            Tabs.Add(new TabItem() { Header = GetTitle(Def), Content = Control });
         }
-        if (tabControl.Items.Count > 0)
-            tabControl.SelectedIndex = 0;
+
+        var InitialValues = ReadValues(Controls, Editors).ToDictionary(StringComparer.OrdinalIgnoreCase);
+        RefreshOwnerText();
+        fControls = Controls;
+        fEditors = Editors;
+        fInitialValues = InitialValues;
+        tabControl.Items.Clear();
+        foreach (TabItem Tab in Tabs)
+        {
+            tabControl.Items.Add(Tab);
+        }
+        tabControl.SelectedIndex = 0;
+    }
+    /// <summary>
+    /// Reads the displayed values, including the editor's own representation of an object.
+    /// Objects without an editor are read-only and have no entry in either collection.
+    /// </summary>
+    IEnumerable<KeyValuePair<string, string>> ReadValues(Dictionary<ConfigPropertyDef, Control> Controls,
+        Dictionary<ConfigPropertyDef, IConfigEditor> Editors)
+    {
+        foreach (var Pair in Controls)
+        {
+            yield return new KeyValuePair<string, string>(Pair.Key.Name, GetScalarValue(Pair.Key, Pair.Value));
+        }
+        foreach (var Pair in Editors)
+        {
+            yield return new KeyValuePair<string, string>(Pair.Key.Name, Pair.Value.SaveValue());
+        }
+    }
+    /// <summary>
+    /// Compares the current controls with the values captured after loading the scope.
+    /// </summary>
+    IEnumerable<KeyValuePair<string, string>> GetChanges()
+    {
+        return ReadValues(fControls, fEditors).Where(Pair => Pair.Value != fInitialValues[Pair.Key]);
     }
     void RefreshOwnerText()
     {
@@ -340,15 +367,7 @@ public partial class ConfigDialog : Window
             }
             else
             {
-                Dictionary<string, string> Values = new();
-                foreach (var Pair in fControls)
-                {
-                    string Value = GetScalarValue(Pair.Key, Pair.Value);
-                    if (Value != fInitialValues[Pair.Key.Name])
-                    {
-                        Values.Add(Pair.Key.Name, Value);
-                    }
-                }
+                Dictionary<string, string> Values = GetChanges().ToDictionary();
                 if (Values.Count > 0)
                 {
                     IsEnabled = false;
@@ -364,12 +383,41 @@ public partial class ConfigDialog : Window
             IsEnabled = true;
         }
     }
-    void ScopeChanged()
+    /// <summary>
+    /// Keeps the current controls intact until the user accepts discarding their edits.
+    /// </summary>
+    async Task ScopeChangedAsync(SelectionChangedEventArgs Args)
     {
-        if (fLoading)
+        if (fLoading || Args.RemovedItems.Count == 0 || Args.RemovedItems[0] is not ConfigScope Previous)
+        {
             return;
-        RefreshOwnerText();
-        LoadSettings();
+        }
+
+        fLoading = true;
+        try
+        {
+            ConfigScope Requested = GetScope();
+            if (GetChanges().Any())
+            {
+                cboScope.SelectedItem = Previous;
+                if (!await MessageBox.YesNo("Discard changes and switch settings scope?", this))
+                {
+                    return;
+                }
+                cboScope.SelectedItem = Requested;
+            }
+            txtMessage.Text = string.Empty;
+            LoadSettings();
+        }
+        catch (Exception Error)
+        {
+            cboScope.SelectedItem = Previous;
+            txtMessage.Text = Error.Message;
+        }
+        finally
+        {
+            fLoading = false;
+        }
     }
 
     // ● constructors
@@ -402,11 +450,10 @@ public partial class ConfigDialog : Window
         if (Scopes.Length > 0)
         {
             cboScope.SelectedItem = Scopes.Contains(ConfigScope.User) ? ConfigScope.User : Scopes[0];
-            RefreshOwnerText();
             LoadSettings();
         }
         fLoading = false;
-        cboScope.SelectionChanged += (Sender, Args) => ScopeChanged();
+        cboScope.SelectionChanged += async (Sender, Args) => await ScopeChangedAsync(Args);
         btnOK.Click += async (Sender, Args) => await OkButtonClickAsync();
         btnCancel.Click += (Sender, Args) => Close();
         Loaded += (Sender, Args) => btnCancel.Focus(NavigationMethod.Tab, KeyModifiers.None);

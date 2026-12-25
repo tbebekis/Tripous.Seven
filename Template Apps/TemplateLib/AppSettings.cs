@@ -119,7 +119,12 @@ static public class AppSettings
             {
                 throw new UnauthorizedAccessException("Access denied to the requested setting.");
             }
-            if (Value?.Length > 512 || (Definition.Kind == ConfigValueKind.Boolean && !bool.TryParse(Value, out _)))
+            if (Definition.Kind == ConfigValueKind.Object && string.IsNullOrWhiteSpace(Definition.EditorClassName))
+            {
+                throw new UnauthorizedAccessException("The requested setting is read-only.");
+            }
+            if ((Definition.Kind != ConfigValueKind.Object && Value?.Length > 512)
+                || (Definition.Kind == ConfigValueKind.Boolean && !bool.TryParse(Value, out _)))
             {
                 throw new ArgumentException($"Invalid value for '{Definition.TitleKey}'.");
             }
