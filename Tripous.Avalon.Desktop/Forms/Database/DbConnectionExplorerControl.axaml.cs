@@ -163,10 +163,17 @@ public partial class DbConnectionExplorerControl : UserControl
             SelectedNodeChanged();
         }
     }
+    /// <summary>
+    /// Restores the existing metadata when rebuilding a loaded connection's tree.
+    /// </summary>
     TreeViewItem AddSchemaNode(DbSchema Schema)
     {
         TreeViewItem Result = CreateNode(Schema.Name, "database.png", Schema);
         tv.Items.Add(Result);
+        if (Schema.IsLoaded)
+        {
+            UpdateSchemaNodeAfterLoad(Result, Schema);
+        }
         return Result;
     }
     void UpdateSchemaNodeAfterLoad(TreeViewItem RootNode, DbSchema Schema)
@@ -247,39 +254,110 @@ public partial class DbConnectionExplorerControl : UserControl
         await CreateDatabaseIfNeeded(ConnectionInfo);
         SelectedNodeChanged();
     }
+    /// <summary>
+    /// Finds the displayed connection even when a different instance registered the shared schema first.
+    /// </summary>
+    DbConnectionInfo FindDisplayedConnection(DbSchema Schema)
+    {
+        return Connections.FirstOrDefault(Item => string.Equals(Item.Name, Schema.Name, StringComparison.OrdinalIgnoreCase));
+    }
+    /// <summary>
+    /// Unloads only the edited connection's metadata and preserves any replacement registration.
+    /// </summary>
+    void ReleaseSchema(TreeViewItem Node, DbConnectionInfo Connection, bool RemoveRegistration)
+    {
+        DbSchema Schema = (DbSchema)Node.Tag;
+        if (Schema.ConnectionInfo == Connection)
+        {
+            DisconnectSchema(Schema, Node);
+            if (RemoveRegistration && DbSchemas.Find(Connection.Name) == Schema)
+            {
+                DbSchemas.Remove(Connection.Name);
+            }
+        }
+    }
+    /// <summary>
+    /// Edits a draft so cancellation and name conflicts leave the connection and tree intact.
+    /// </summary>
     async Task Edit()
     {
         if (!Options.AllowEditConnections)
+        {
             return;
+        }
         TreeViewItem SchemaNode = FindSchemaNode();
         if (SchemaNode == null)
+        {
             return;
-        DbSchema Schema = SchemaNode.Tag as DbSchema;
-        DisconnectSchema(Schema, SchemaNode);
-        bool Flag = await DbConnectionEditDialog.ShowModal(Schema.ConnectionInfo, this);
-        if (Flag && Options.PersistConnectionChanges)
+        }
+        DbConnectionInfo Connection = FindDisplayedConnection((DbSchema)SchemaNode.Tag);
+        if (Connection == null)
+        {
+            return;
+        }
+        DbConnectionInfo Draft = new()
+        {
+            Name = Connection.Name,
+            DbServerType = Connection.DbServerType,
+            ConnectionString = Connection.ConnectionString,
+            CommandTimeoutSeconds = Connection.CommandTimeoutSeconds,
+            TransactionIsolationLevel = Connection.TransactionIsolationLevel
+        };
+        if (!await DbConnectionEditDialog.ShowModal(Draft, this))
+        {
+            return;
+        }
+        DbSchema Target = DbSchemas.Find(Draft.Name);
+        if (Connections.Any(Item => Item != Connection && Item.Name.IsSameText(Draft.Name))
+            || (Target != null && Target.ConnectionInfo != Connection))
+        {
+            await MessageBox.Error($"Connection '{Draft.Name}' already exists.", this);
+            return;
+        }
+
+        bool Renamed = !string.Equals(Connection.Name, Draft.Name, StringComparison.OrdinalIgnoreCase);
+        ReleaseSchema(SchemaNode, Connection, Renamed);
+        Connection.Name = Draft.Name;
+        Connection.DbServerType = Draft.DbServerType;
+        Connection.ConnectionString = Draft.ConnectionString;
+        Connection.CommandTimeoutSeconds = Draft.CommandTimeoutSeconds;
+        SchemaNode.Items.Clear();
+        SchemaNode.Tag = Connection.Schema;
+        SchemaNode.Header = CreateHeader(Connection.Name, "database.png");
+        if (Options.PersistConnectionChanges)
+        {
             Db.Connections.Save();
-        if (SchemaNode.Header is StackPanel Stack && Stack.Children.OfType<TextBlock>().FirstOrDefault() is TextBlock Text)
-            Text.Text = Schema.ConnectionInfo.Name;
+        }
         tv.SelectedItem = SchemaNode;
         SelectedNodeChanged();
     }
+    /// <summary>
+    /// Removes the selected connection and its own schema only after confirmation.
+    /// </summary>
     async Task Delete()
     {
         if (!Options.AllowDeleteConnections)
+        {
             return;
+        }
         TreeViewItem SchemaNode = FindSchemaNode();
         if (SchemaNode == null)
+        {
             return;
-        DbSchema Schema = SchemaNode.Tag as DbSchema;
-        DisconnectSchema(Schema, SchemaNode);
-        bool Flag = await MessageBox.YesNo($"Delete connection '{Schema.ConnectionInfo.Name}'?", this);
-        if (!Flag)
+        }
+        DbConnectionInfo Connection = FindDisplayedConnection((DbSchema)SchemaNode.Tag);
+        if (Connection == null || !await MessageBox.YesNo($"Delete connection '{Connection.Name}'?", this))
+        {
             return;
-        Connections.Remove(Schema.ConnectionInfo);
+        }
+        tv.SelectedItem = null;
+        ReleaseSchema(SchemaNode, Connection, true);
+        Connections.Remove(Connection);
         tv.Items.Remove(SchemaNode);
         if (Options.PersistConnectionChanges)
+        {
             Db.Connections.Save();
+        }
         SelectedNodeChanged();
     }
     async Task CreateDatabaseIfNeeded(DbConnectionInfo ConnectionInfo)
