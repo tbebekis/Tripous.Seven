@@ -523,11 +523,25 @@ public partial class DataForm : AppForm
             return;
         }
 
+        await ExecuteGuardedAsync(() => ExecuteCore(Value), Value);
+    }
+    /// <summary>
+    /// Prevents overlapping commands and tab closure while a form action is running.
+    /// </summary>
+    /// <param name="Action">The operation to execute, including any dialogs it opens.</param>
+    /// <param name="Value">The standard command, or None for a custom action that disables the form.</param>
+    protected async Task ExecuteGuardedAsync(Func<Task> Action, DataFormAction Value = DataFormAction.None)
+    {
+        if (fActionInProgress || IsClosing || !IsEnabled)
+        {
+            return;
+        }
+
         fActionInProgress = true;
-        btnInsert.IsEnabled = false;
-        bool DisableForm = Module == null && !(IsModal && Value == DataFormAction.Cancel);
+        bool DisableForm = Value == DataFormAction.None || (Module == null && !(IsModal && Value == DataFormAction.Cancel));
         try
         {
+            btnInsert.IsEnabled = false;
             // Disabling a remote form can move focus and discard an invalid draft.
             if (Value == DataFormAction.Save && !TryFinishEditing())
             {
@@ -540,7 +554,7 @@ public partial class DataForm : AppForm
             {
                 IsEnabled = false;
             }
-            await ExecuteCore(Value);
+            await Action();
         }
         finally
         {

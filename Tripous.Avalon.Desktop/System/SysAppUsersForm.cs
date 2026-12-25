@@ -11,6 +11,13 @@ public class SysAppUsersForm : DataForm
 
     // ● private
     /// <summary>
+    /// Checks that the account form is still displayed after a dialog or service call.
+    /// </summary>
+    bool IsAccountFormActive()
+    {
+        return !IsClosing && this.IsAttachedToVisualTree() && IsEffectivelyVisible;
+    }
+    /// <summary>
     /// Returns the open profile from the item part when the signed-in user can reset its password.
     /// </summary>
     DataRow GetPasswordTarget()
@@ -33,12 +40,17 @@ public class SysAppUsersForm : DataForm
         string UserName = Row.Field<string>("UserName");
         UserContext Context = Module?.UserContext;
         ChangePasswordDialog Dialog = await ChangePasswordDialog.ShowModal(UserName, this, RequireCurrentPassword: false);
-        if (!Dialog.Result)
+        if (!Dialog.Result || !IsAccountFormActive() || GetPasswordTarget() != Row || Row.Field<string>("Id") != Id)
+        {
             return;
+        }
 
         string Password = Dialog.NewPassword;
         await ResetAccountPasswordAsync(Context, Id, Password);
-        await MessageBox.Info("Password changed.", this);
+        if (IsAccountFormActive() && GetPasswordTarget() == Row)
+        {
+            await MessageBox.Info("Password changed.", this);
+        }
     }
 
     /// <summary>
@@ -59,8 +71,19 @@ public class SysAppUsersForm : DataForm
 
         try
         {
+            if (!IsAccountFormActive() || FormState != DataFormState.List || !CanManageAccounts())
+            {
+                return;
+            }
             await CreateAccountAsync(Login.UserName, Login.FullName, Login.Password);
-            await ExecuteRefreshList();
+            if (IsAccountFormActive() && FormState == DataFormState.List)
+            {
+                await ExecuteRefreshList();
+            }
+            else
+            {
+                ListIsDirty = true;
+            }
         }
         finally
         {
@@ -73,14 +96,25 @@ public class SysAppUsersForm : DataForm
     /// </summary>
     async Task ExecuteAccountActionAsync(Func<Task> Action)
     {
-        try
+        if (!IsAccountFormActive())
         {
-            await Action();
+            return;
         }
-        catch (Exception Error)
+
+        await ExecuteGuardedAsync(async () =>
         {
-            await MessageBox.Error(Error.Message, this);
-        }
+            try
+            {
+                await Action();
+            }
+            catch (Exception Error)
+            {
+                if (IsAccountFormActive())
+                {
+                    await MessageBox.Error(Error.Message, this);
+                }
+            }
+        });
     }
 
     // ● protected
