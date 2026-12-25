@@ -81,15 +81,33 @@ public partial class ChangePasswordDialog : Window
     /// <summary>
     /// Gets the current password entered by the user.
     /// </summary>
-    public string CurrentPassword => edtCurrentPassword.GetText();
+    public string CurrentPassword
+    {
+        get
+        {
+            return edtCurrentPassword.Text ?? string.Empty;
+        }
+    }
     /// <summary>
     /// Gets the new password entered by the user.
     /// </summary>
-    public string NewPassword => edtNewPassword.GetText();
+    public string NewPassword
+    {
+        get
+        {
+            return edtNewPassword.Text ?? string.Empty;
+        }
+    }
     /// <summary>
     /// Gets the confirmation password entered by the user.
     /// </summary>
-    public string ConfirmPassword => edtConfirmPassword.GetText();
+    public string ConfirmPassword
+    {
+        get
+        {
+            return edtConfirmPassword.Text ?? string.Empty;
+        }
+    }
     /// <summary>
     /// Gets a value indicating whether the user accepted the dialog.
     /// </summary>
