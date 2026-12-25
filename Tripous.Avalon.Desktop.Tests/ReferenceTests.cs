@@ -16,6 +16,24 @@ namespace Tripous.Avalon.Desktop.Tests;
 public class ReferenceTests
 {
     /// <summary>
+    /// Tracks View dispatch while inheriting the standard Edit command.
+    /// </summary>
+    public sealed class ViewPage : ItemPage
+    {
+        /// <summary>
+        /// Gets the number of View calls.
+        /// </summary>
+        public int ViewCalls { get; private set; }
+
+        /// <inheritdoc />
+        public override Task<DataFormContext> ExecuteReferenceView(ReferenceMenuCommandContext Context)
+        {
+            ViewCalls++;
+            return base.ExecuteReferenceView(Context);
+        }
+    }
+
+    /// <summary>
     /// Exposes the same command and menu state used when opening a reference menu.
     /// </summary>
     sealed class TestMenu : ReferenceContextMenu
@@ -171,6 +189,7 @@ public class ReferenceTests
             {
                 Assert.Null(Result);
                 Assert.True(Page.ExecuteReferenceShowList(Command).IsCompletedSuccessfully);
+                Assert.True(Page.ExecuteReferenceView(Menu.Prepare(ReferenceMenuActionType.View)).IsCompletedSuccessfully);
                 Assert.True(Page.ExecuteReferenceEdit(Menu.Prepare(ReferenceMenuActionType.Edit)).IsCompletedSuccessfully);
                 Assert.True(Page.ExecuteReferenceAdd(Menu.Prepare(ReferenceMenuActionType.Add)).IsCompletedSuccessfully);
                 Assert.Empty(Owner.OwnedWindows);
@@ -183,6 +202,35 @@ public class ReferenceTests
             Dialog.Close();
             Flush();
             Assert.True(Assert.IsAssignableFrom<Task>(Result).IsCompletedSuccessfully);
+            if (Binding.LocatorDef != null)
+            {
+                CheckViewAndEdit(Assert.IsType<ViewPage>(Page), Menu, Owner, Binding);
+                Assert.Equal(Remote ? 3 : 0, Calls);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Checks that only View invokes the override and opens a read-only form.
+    /// </summary>
+    static void CheckViewAndEdit(ViewPage Page, TestMenu Menu, Window Owner, ControlBinding Binding)
+    {
+        int PreviousCalls = Page.ViewCalls;
+        object Original = Binding.Table.CurrentRow[Binding.FieldName];
+        foreach (ReferenceMenuActionType Action in new[] { ReferenceMenuActionType.View, ReferenceMenuActionType.Edit })
+        {
+            object Result = Page.Execute(Menu.Prepare(Action));
+            Flush();
+            Assert.Equal(PreviousCalls + 1, Page.ViewCalls);
+            AppFormDialog Dialog = Assert.Single(Owner.OwnedWindows.OfType<AppFormDialog>());
+            DataForm Child = Assert.IsType<DataForm>(Dialog.Content);
+            Assert.Equal(Original, Child.CurrentRow["Id"]);
+            Assert.Equal(Action == ReferenceMenuActionType.View, Child.DataFormContext.ForceReadOnly);
+            Assert.Equal(Action == ReferenceMenuActionType.View, Child.ItemPage.IsReadOnly);
+            Dialog.Close();
+            Flush();
+            Assert.True(Assert.IsAssignableFrom<Task<DataFormContext>>(Result).IsCompletedSuccessfully);
+            Assert.Equal(Original, Binding.Table.CurrentRow[Binding.FieldName]);
         }
     }
 
@@ -199,7 +247,7 @@ public class ReferenceTests
             await Session.Dispatch(() =>
             {
                 Application.Current.Styles.Add(new FluentTheme());
-                foreach (Type Type in new[] { typeof(ItemPage), typeof(DataForm), typeof(DataModule), typeof(LookupSource), typeof(ReferenceContextMenu) })
+                foreach (Type Type in new[] { typeof(ItemPage), typeof(ViewPage), typeof(DataForm), typeof(DataModule), typeof(LookupSource), typeof(ReferenceContextMenu) })
                 {
                     TypeStore.Register(Type);
                 }
@@ -209,7 +257,7 @@ public class ReferenceTests
                 DbConnectionInfo Info = new() { Name = Key, ConnectionString = $"Data Source={PathName};Pooling=False" };
                 ModuleDef Work = new() { Name = "Work", ConnectionName = Key, UseFilters = false };
                 ModuleDef Choices = new() { Name = "Choices", ConnectionName = Key, UseFilters = false };
-                FormDef Parent = new() { Name = Work.Name, Module = Work.Name };
+                FormDef Parent = new() { Name = Work.Name, Module = Work.Name, ItemClassName = typeof(ViewPage).FullName };
                 FormDef Target = new() { Name = Choices.Name, Module = Choices.Name };
                 LookupDef Lookup = new() { Name = "Options", ConnectionName = Key, SqlText = "select Id, Name from Choices", Form = Target.Name };
                 Window Owner = new() { Width = 900, Height = 600 };

@@ -1167,9 +1167,7 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
             case ReferenceMenuActionType.Reload:
                 return ExecuteReferenceReload(Context);
             case ReferenceMenuActionType.View:
-                return this.Context.DetailReferences != null
-                    ? ExecuteRemoteReferenceAsync(Context, DataFormAction.Edit)
-                    : ShowLocalReferenceFormAsync(Context, DataFormAction.Edit, Context.RowId);
+                return ExecuteReferenceView(Context);
             case ReferenceMenuActionType.Edit:
                 return ExecuteReferenceEdit(Context);
             case ReferenceMenuActionType.Add:
@@ -1327,6 +1325,23 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
             await MessageBox.Error(Error, Command.Caller);
             return false;
         }
+    }
+    /// <summary>
+    /// Opens the referenced row for viewing without changing the reference.
+    /// </summary>
+    /// <param name="Context">The View reference command context.</param>
+    /// <returns>The read-only form context, or null if viewing is unavailable.</returns>
+    public virtual Task<DataFormContext> ExecuteReferenceView(ReferenceMenuCommandContext Context)
+    {
+        if (Context?.ActionType != ReferenceMenuActionType.View ||
+            !ReferenceMenuCommandContext.IsAllowed(Context.Binding?.LocatorDef, Context.ActionType))
+        {
+            return Task.FromResult<DataFormContext>(null);
+        }
+
+        return this.Context.DetailReferences != null
+            ? ExecuteRemoteReferenceAsync(Context, DataFormAction.Edit)
+            : ShowLocalReferenceFormAsync(Context, DataFormAction.Edit, Context.RowId);
     }
     /// <summary>
     /// Executes the Edit reference command.
