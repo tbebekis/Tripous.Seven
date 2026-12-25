@@ -1274,7 +1274,8 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
     /// <summary>
     /// Replaces the lookup choices after an API reload succeeds.
     /// </summary>
-    async Task ReloadRemoteReferenceAsync(ReferenceMenuCommandContext Command, Func<bool> CanApply = null)
+    /// <returns>True if the choices were refreshed for the original target.</returns>
+    async Task<bool> ReloadRemoteReferenceAsync(ReferenceMenuCommandContext Command, Func<bool> CanApply = null)
     {
         var Binding = Command.Binding;
         try
@@ -1282,7 +1283,7 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
             LookupSource Lookup = await LoadReferenceAsync(() => Context.DetailReferences.ReloadLookupAsync(Binding.FieldDef));
             if (CanApply != null && !CanApply())
             {
-                return;
+                return false;
             }
 
             Binding.LookupSource = Lookup;
@@ -1303,10 +1304,12 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
                 }
             }
             RefreshReferenceBinding(Command);
+            return true;
         }
         catch (Exception Error)
         {
             await MessageBox.Error(Error, Command.Caller);
+            return false;
         }
     }
     /// <summary>
@@ -1350,7 +1353,7 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
             ReloadReferenceLookup(Command);
             if (CanApply())
             {
-                SetReferenceValue(Command, Action == DataFormAction.Edit ? RowId : Command.FormContext.ResultData);
+                SetReferenceValue(Command, Command.FormContext.ResultData);
             }
         }
         return Command.FormContext;
@@ -1379,6 +1382,11 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
     {
         Func<bool> CanApply = CaptureReferenceTarget(Command);
         IDataModule Source = await DataFormContext.ReferenceDataSourceFactory(Command.FormName);
+        if (!CanApply())
+        {
+            return null;
+        }
+
         DataFormContext Dialog = DataFormContext.CreateWithDataSource(Command.FormName, Source, Command.Caller, DataFormContext.RegistryFinder);
         Dialog.StartAction = StartAction;
         Dialog.RowId = Command.RowId;
@@ -1397,7 +1405,10 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
             {
                 if (StartAction != DataFormAction.List || Source.LastCommittedId != null)
                 {
-                    await ReloadRemoteReferenceAsync(Command, CanApply);
+                    if (!await ReloadRemoteReferenceAsync(Command, CanApply))
+                    {
+                        return Command.FormContext;
+                    }
                 }
 
                 if (CanApply())
