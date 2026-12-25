@@ -1180,7 +1180,8 @@ public partial class DataForm : AppForm
         SelectDef SelectDef = cboSelectList.SelectedItem as SelectDef;
         if (SelectDef != null)
         {
-            object LastOID = !Sys.IsNull(fListTargetId) ? fListTargetId : GetCurrentListId();
+            object PreviousId = GetCurrentListId();
+            object LastOID = !Sys.IsNull(fListTargetId) ? fListTargetId : PreviousId;
 
             SqlFilterDefs Filters = FilterPanelHandler.CollectValues();
 
@@ -1196,9 +1197,11 @@ public partial class DataForm : AppForm
                 }
                 catch
                 {
-                    BindListGrid(SelectDef);
+                    // The retained columns already carry the last successful query's labels and types.
+                    ListIsDirty = true;
+                    BindListGrid(null);
                     ApplyIdColumnsVisible();
-                    GoToListOID(LastOID);
+                    GoToListOID(PreviousId);
                     throw;
                 }
 
@@ -1487,7 +1490,7 @@ public partial class DataForm : AppForm
     /// <summary>
     /// Binds the list grid to the list table data view.
     /// </summary>
-    /// <param name="SelectDef">The select definition.</param>
+    /// <param name="SelectDef">The successful select definition, or null to reuse the retained column metadata after a failed load.</param>
     protected virtual void BindListGrid(SelectDef SelectDef)
     {
         gridList.SettingsSuggestedFileName = $"{ModuleDef.Name}-ListGrid.json";
