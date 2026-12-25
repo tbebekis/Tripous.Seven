@@ -43,6 +43,10 @@ public partial class DataForm : AppForm
     /// Indicates that the startup action or another form action is still running.
     /// </summary>
     bool fActionInProgress;
+    /// <summary>
+    /// Counts requests to refresh the list, including requests made while it is already dirty.
+    /// </summary>
+    long fListChangeVersion;
 
     // ● protected fields
     /// <summary>
@@ -1108,6 +1112,7 @@ public partial class DataForm : AppForm
     /// </summary>
     protected virtual async Task ListSelect()
     {
+        long ListVersion = fListChangeVersion;
         SelectDef SelectDef = cboSelectList.SelectedItem as SelectDef;
         if (SelectDef != null)
         {
@@ -1133,7 +1138,11 @@ public partial class DataForm : AppForm
                     throw;
                 }
 
-                ListIsDirty = cboSelectList.SelectedItem != SelectDef;
+                // A notification received during the load still requires another refresh.
+                if (fListChangeVersion == ListVersion)
+                {
+                    ListIsDirty = cboSelectList.SelectedItem != SelectDef;
+                }
                 BindListGrid(SelectDef);
                 ApplyIdColumnsVisible();
 
@@ -1245,7 +1254,7 @@ public partial class DataForm : AppForm
         bool WasInsert = FormState == DataFormState.Insert;
         Module.Commit(Reselect: false);
         ListIsDirty = true;
-        Broadcaster.Send("DataModule.Saved", this, CreateSavedBroadcasterArgs(Module.LastCommittedId, WasInsert));
+        NotifySaved(Module.LastCommittedId, WasInsert);
     }
     /// <summary>
     /// Saves the current item and waits for the save to finish.
@@ -1260,8 +1269,21 @@ public partial class DataForm : AppForm
 
         await DataFormContext.DataSource.CommitAsync();
         ListIsDirty = true;
-        Broadcaster.Send("DataModule.Saved", this,
-            CreateSavedBroadcasterArgs(DataFormContext.DataSource.LastCommittedId, WasInsert: FormState == DataFormState.Insert));
+        NotifySaved(DataFormContext.DataSource.LastCommittedId, WasInsert: FormState == DataFormState.Insert);
+    }
+    /// <summary>
+    /// Reports notification errors separately because the item has already been committed.
+    /// </summary>
+    void NotifySaved(object Id, bool WasInsert)
+    {
+        try
+        {
+            Broadcaster.Send("DataModule.Saved", this, CreateSavedBroadcasterArgs(Id, WasInsert));
+        }
+        catch (Exception Error)
+        {
+            Ui.WarningNote($"The item was saved, but the save notification failed. {Error.Message}");
+        }
     }
     /// <summary>
     /// Reloads the current item and refreshes its controls.
@@ -1763,7 +1785,18 @@ public partial class DataForm : AppForm
     /// <summary>
     /// True when the list should be reloaded.
     /// </summary>
-    public bool ListIsDirty { get; protected set; }
+    public bool ListIsDirty
+    {
+        get;
+        protected set
+        {
+            if (value)
+            {
+                fListChangeVersion++;
+            }
+            field = value;
+        }
+    }
 
     /// <summary>
     /// Toggles visibility of list GroupGrid columns ending with ID.
