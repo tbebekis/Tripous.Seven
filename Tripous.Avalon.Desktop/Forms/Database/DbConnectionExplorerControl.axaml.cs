@@ -152,16 +152,44 @@ public partial class DbConnectionExplorerControl : UserControl
         AvaloniaAssets.SetImage(imgToggleConnect, Schema.IsLoaded ? "database.png" : "database_green.png");
         ConnectionSelected?.Invoke(this, new DbConnectionExplorerEventArgs(SelectedConnection));
     }
-    void AddSchemaNodes()
+    /// <summary>
+    /// Validates the complete list before registering schemas or replacing the current selection.
+    /// </summary>
+    void DisplayConnections(ObservableCollection<DbConnectionInfo> Items)
     {
-        tv.Items.Clear();
-        foreach (DbConnectionInfo ConnectionInfo in Connections)
-            AddSchemaNode(ConnectionInfo.Schema);
-        if (tv.Items.Count > 0)
+        HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase);
+        foreach (DbConnectionInfo Item in Items)
         {
-            tv.SelectedItem = tv.Items[0];
-            SelectedNodeChanged();
+            if (string.IsNullOrWhiteSpace(Item?.Name) || !Names.Add(Item.Name))
+            {
+                throw new ArgumentException("Connection names must be nonblank and unique.", nameof(Items));
+            }
+            if (HasForeignSchema(Item.Name, Item))
+            {
+                throw new ArgumentException($"The schema belongs to another connection: {Item.Name}", nameof(Items));
+            }
         }
+
+        tv.SelectionChanged -= Tv_SelectionChanged;
+        try
+        {
+            fConnections = Items;
+            tv.SelectedItem = null;
+            tv.Items.Clear();
+            foreach (DbConnectionInfo ConnectionInfo in Connections)
+            {
+                AddSchemaNode(ConnectionInfo.Schema);
+            }
+            if (tv.Items.Count > 0)
+            {
+                tv.SelectedItem = tv.Items[0];
+            }
+        }
+        finally
+        {
+            tv.SelectionChanged += Tv_SelectionChanged;
+        }
+        SelectedNodeChanged();
     }
     /// <summary>
     /// Restores the existing metadata when rebuilding a loaded connection's tree.
@@ -233,33 +261,58 @@ public partial class DbConnectionExplorerControl : UserControl
             return;
         OpenSqlRequested?.Invoke(this, new DbConnectionExplorerEventArgs(Schema.ConnectionInfo));
     }
+    /// <summary>
+    /// Detects a shared schema registered by a different connection instance.
+    /// </summary>
+    static bool HasForeignSchema(string Name, DbConnectionInfo Connection)
+    {
+        DbSchema Registered = DbSchemas.Find(Name);
+        return Registered != null && !ReferenceEquals(Registered.ConnectionInfo, Connection);
+    }
+    /// <summary>
+    /// Checks the proposed name against both the explorer and the shared registry.
+    /// </summary>
+    bool HasNameConflict(string Name, DbConnectionInfo Current)
+    {
+        return HasForeignSchema(Name, Current) || Connections.Any(Item =>
+            Item != Current && string.Equals(Item.Name, Name, StringComparison.OrdinalIgnoreCase));
+    }
+    /// <summary>
+    /// Adds a new connection after checking ownership of its name.
+    /// </summary>
     async Task Insert()
     {
         if (!Options.AllowAddConnections)
+        {
             return;
+        }
         DbConnectionInfo ConnectionInfo = new DbConnectionInfo();
         bool Flag = await DbConnectionEditDialog.ShowModal(ConnectionInfo, this);
         if (!Flag)
+        {
             return;
-        if (Connections.Any(Item => Item.Name.IsSameText(ConnectionInfo.Name)))
+        }
+        if (HasNameConflict(ConnectionInfo.Name, null))
         {
             await MessageBox.Error($"Connection '{ConnectionInfo.Name}' already exists.", this);
             return;
         }
         Connections.Add(ConnectionInfo);
         if (Options.PersistConnectionChanges)
+        {
             Db.Connections.Save();
+        }
         TreeViewItem Node = AddSchemaNode(ConnectionInfo.Schema);
         tv.SelectedItem = Node;
         await CreateDatabaseIfNeeded(ConnectionInfo);
         SelectedNodeChanged();
     }
     /// <summary>
-    /// Finds the displayed connection even when a different instance registered the shared schema first.
+    /// Confirms that the displayed instance still belongs to the assigned list.
     /// </summary>
     DbConnectionInfo FindDisplayedConnection(DbSchema Schema)
     {
-        return Connections.FirstOrDefault(Item => string.Equals(Item.Name, Schema.Name, StringComparison.OrdinalIgnoreCase));
+        return Connections.Contains(Schema.ConnectionInfo) ? Schema.ConnectionInfo : null;
     }
     /// <summary>
     /// Unloads only the edited connection's metadata and preserves any replacement registration.
@@ -307,9 +360,7 @@ public partial class DbConnectionExplorerControl : UserControl
         {
             return;
         }
-        DbSchema Target = DbSchemas.Find(Draft.Name);
-        if (Connections.Any(Item => Item != Connection && Item.Name.IsSameText(Draft.Name))
-            || (Target != null && Target.ConnectionInfo != Connection))
+        if (HasNameConflict(Draft.Name, Connection))
         {
             await MessageBox.Error($"Connection '{Draft.Name}' already exists.", this);
             return;
@@ -371,11 +422,16 @@ public partial class DbConnectionExplorerControl : UserControl
         if (Flag)
             Provider.CreateDatabase(ConnectionInfo);
     }
+    /// <summary>
+    /// Refreshes the selected branch without discarding the last successful load.
+    /// </summary>
     async Task RefreshSchema()
     {
-        DisconnectSchema();
-        await ConnectSchema();
-        SelectedNodeChanged();
+        TreeViewItem SchemaNode = FindSchemaNode();
+        if (SchemaNode != null)
+        {
+            await ConnectSchema((DbSchema)SchemaNode.Tag, SchemaNode, Refresh: true);
+        }
     }
     async Task ToggleConnect()
     {
@@ -396,23 +452,36 @@ public partial class DbConnectionExplorerControl : UserControl
             return;
         await ConnectSchema(SchemaNode.Tag as DbSchema, SchemaNode);
     }
-    async Task ConnectSchema(DbSchema Schema, TreeViewItem SchemaNode)
+    /// <summary>
+    /// Rebuilds the tree only after metadata was read successfully.
+    /// </summary>
+    async Task ConnectSchema(DbSchema Schema, TreeViewItem SchemaNode, bool Refresh = false)
     {
-        if (Schema == null || Schema.IsLoaded)
+        if (Schema == null || (Schema.IsLoaded && !Refresh))
+        {
             return;
+        }
         try
         {
             Log($"Loading schema: {Schema.Name}...");
             PleaseWaitDialog WaitDialog = Ui.PleaseWait($"Loading schema: {Schema.Name}...", this.GetOwnerWindow());
             try
             {
-                await Task.Run(() => Schema.Load());
+                await Task.Run(Refresh ? Schema.ReLoad : Schema.Load);
             }
             finally
             {
                 WaitDialog.CloseDialog();
             }
+            if (Refresh && FindSchemaNode() == SchemaNode)
+            {
+                tv.SelectedItem = SchemaNode;
+            }
             UpdateSchemaNodeAfterLoad(SchemaNode, Schema);
+            if (Refresh)
+            {
+                SelectedNodeChanged();
+            }
             Log($"Schema {Schema.Name} loaded.");
         }
         catch (Exception ex)
@@ -420,13 +489,6 @@ public partial class DbConnectionExplorerControl : UserControl
             Log(ex.Message);
             await MessageBox.Error(ex.Message, this);
         }
-    }
-    void DisconnectSchema()
-    {
-        TreeViewItem SchemaNode = FindSchemaNode();
-        if (SchemaNode == null)
-            return;
-        DisconnectSchema(SchemaNode.Tag as DbSchema, SchemaNode);
     }
     void DisconnectSchema(DbSchema Schema, TreeViewItem SchemaNode)
     {
@@ -514,20 +576,19 @@ public partial class DbConnectionExplorerControl : UserControl
     /// Assigns the connections displayed by the explorer.
     /// </summary>
     /// <param name="Connections">The connection list.</param>
+    /// <exception cref="ArgumentException">A name is blank, duplicated or registered to another connection.</exception>
     public void SetConnections(IEnumerable<DbConnectionInfo> Connections)
     {
-        if (Connections is ObservableCollection<DbConnectionInfo> Observable)
-            fConnections = Observable;
-        else
-            fConnections = new ObservableCollection<DbConnectionInfo>(Connections ?? []);
-        AddSchemaNodes();
+        DisplayConnections(Connections as ObservableCollection<DbConnectionInfo>
+            ?? new ObservableCollection<DbConnectionInfo>(Connections ?? []));
     }
     /// <summary>
     /// Reloads the tree from the assigned connection list.
     /// </summary>
+    /// <exception cref="ArgumentException">A name is blank, duplicated or registered to another connection.</exception>
     public void Reload()
     {
-        AddSchemaNodes();
+        DisplayConnections(Connections);
     }
 
     // ● properties
