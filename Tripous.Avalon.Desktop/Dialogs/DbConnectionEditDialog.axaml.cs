@@ -238,8 +238,9 @@ public partial class DbConnectionEditDialog : Window
     /// Validates the connection information.
     /// </summary>
     /// <returns>True if the connection information is valid; otherwise, false.</returns>
-    private bool Validate()
+    private bool Validate(out int CommandTimeoutSeconds)
     {
+        CommandTimeoutSeconds = 0;
         txtMessage.Text = "";
         if (string.IsNullOrWhiteSpace(GetText(edtName)))
         {
@@ -254,6 +255,13 @@ public partial class DbConnectionEditDialog : Window
                 txtMessage.Text = def.Label + " is required.";
                 return false;
             }
+        }
+        if (!int.TryParse(GetText(edtCommandTimeoutSeconds), out CommandTimeoutSeconds) || CommandTimeoutSeconds < 0)
+        {
+            txtMessage.Text = "Command timeout must be a whole number from 0 to 2147483647 seconds.";
+            tabControl.SelectedItem = tabProps;
+            edtCommandTimeoutSeconds.Focus();
+            return false;
         }
         return true;
     }
@@ -294,22 +302,26 @@ public partial class DbConnectionEditDialog : Window
     /// <summary>
     /// Saves the UI values to the connection information.
     /// </summary>
-    private void SaveConnectionInfo()
+    private void SaveConnectionInfo(int CommandTimeoutSeconds)
     {
         string Native = ConstructConnectionString();
         ConnectionInfo.Name = GetText(edtName);
         ConnectionInfo.DbServerType = (DbServerType)cboDbServerType.SelectedItem;
-        ConnectionInfo.CommandTimeoutSeconds = edtCommandTimeoutSeconds.AsInt(ConnectionInfo.CommandTimeoutSeconds);
+        ConnectionInfo.CommandTimeoutSeconds = CommandTimeoutSeconds;
         ConnectionInfo.ConnectionString = Native;
     }
     /// <summary>
-    /// Tests the current connection information.
+    /// Prevents closing the dialog while the connection test is pending.
     /// </summary>
-    /// <returns>True if the connection succeeds; otherwise, false.</returns>
-    private async Task<bool> TestConnection()
+    private void PreventClose(object Sender, WindowClosingEventArgs Args)
     {
-        if (!Validate())
-            return false;
+        Args.Cancel = true;
+    }
+    /// <summary>
+    /// Tests the validated connection information.
+    /// </summary>
+    private async Task TestConnection()
+    {
         string ConnectionString = ConstructConnectionString();
         SqlProvider Provider = SqlProviders.GetSqlProvider(GetAdapter().ServerType);
         if (Provider.ServerType == DbServerType.Sqlite)
@@ -326,7 +338,6 @@ public partial class DbConnectionEditDialog : Window
             await Connection.OpenAsync();
         }
         txtMessage.Text = "Connection succeeded.";
-        return true;
     }
     
     /// <summary>
@@ -336,13 +347,29 @@ public partial class DbConnectionEditDialog : Window
     /// <param name="Args">The routed event arguments.</param>
     private async void btnTestConnection_Click(object Sender, RoutedEventArgs Args)
     {
+        if (!IsEnabled)
+        {
+            return;
+        }
         try
         {
+            if (!Validate(out _))
+            {
+                return;
+            }
+            Closing += PreventClose;
+            IsEnabled = false;
+            txtMessage.Text = "Testing connection...";
             await TestConnection();
         }
         catch (Exception ex)
         {
             txtMessage.Text = ex.Message;
+        }
+        finally
+        {
+            Closing -= PreventClose;
+            IsEnabled = true;
         }
     }
     /// <summary>
@@ -350,13 +377,15 @@ public partial class DbConnectionEditDialog : Window
     /// </summary>
     /// <param name="Sender">The event sender.</param>
     /// <param name="Args">The routed event arguments.</param>
-    private async void btnOK_Click(object Sender, RoutedEventArgs Args)
+    private void btnOK_Click(object Sender, RoutedEventArgs Args)
     {
         try
         {
-            if (!Validate())
+            if (!IsEnabled || !Validate(out int CommandTimeoutSeconds))
+            {
                 return;
-            SaveConnectionInfo();
+            }
+            SaveConnectionInfo(CommandTimeoutSeconds);
             DialogResult = true;
             Close();
         }
@@ -372,6 +401,10 @@ public partial class DbConnectionEditDialog : Window
     /// <param name="Args">The routed event arguments.</param>
     private void btnCancel_Click(object Sender, RoutedEventArgs Args)
     {
+        if (!IsEnabled)
+        {
+            return;
+        }
         DialogResult = false;
         Close();
     }
