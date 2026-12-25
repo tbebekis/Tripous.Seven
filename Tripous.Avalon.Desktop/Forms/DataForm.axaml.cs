@@ -188,6 +188,30 @@ public partial class DataForm : AppForm
         }
     }
  
+    /// <summary>
+    /// Keeps a toolbar click or tab menu from resetting a field before the command checks its draft.
+    /// </summary>
+    void Form_LosingFocus(object Sender, FocusChangingEventArgs Args)
+    {
+        if (ItemPage?.IsKeyboardFocusWithin != true)
+        {
+            return;
+        }
+
+        if (ParentTabPage?.ContextMenu is ContextMenu Menu
+            && (Args.NewFocusedElement == Menu || Args.NewFocusedElement is MenuItem Item && Menu.Items.Contains(Item))
+            && HasEditorDraft())
+        {
+            Args.TryCancel();
+        }
+        else if (Args.NavigationMethod == NavigationMethod.Pointer && Args.NewFocusedElement is Button Target
+            && (Target == btnList || Target == btnRefreshList || Target == btnCancel || Target == btnRefresh || Target == btnInsert)
+            && HasPendingEdits())
+        {
+            Args.TryCancel();
+        }
+    }
+
     // ● shortcuts
     /// <summary>
     /// Executes a shortcut action when the associated button is available.
@@ -494,9 +518,13 @@ public partial class DataForm : AppForm
             return;
         }
 
+        if (Value == DataFormAction.Insert && FormState == DataFormState.Edit && HasEditorDraft())
+        {
+            return;
+        }
+
         fActionInProgress = true;
         btnInsert.IsEnabled = false;
-        // Keep the focused draft intact while the modal discard question is open.
         bool DisableForm = Module == null && !(IsModal && Value == DataFormAction.Cancel);
         try
         {
@@ -505,7 +533,10 @@ public partial class DataForm : AppForm
             {
                 return;
             }
-            if (DisableForm)
+            // Keep the editor focused until the discard decision, then disable for remote work.
+            bool MayDiscard = !IsModal && FormState.In(DataFormState.Insert | DataFormState.Edit)
+                && Value is DataFormAction.List or DataFormAction.RefreshList or DataFormAction.Cancel or DataFormAction.Refresh;
+            if (DisableForm && !(MayDiscard && HasPendingEdits()))
             {
                 IsEnabled = false;
             }
@@ -983,12 +1014,13 @@ public partial class DataForm : AppForm
             return;
 
         object Id = CurrentRow[ModuleDef.Table.KeyField];
-        if (HasChanges())
+        if (HasPendingEdits())
         {
-            if (!await MessageBox.YesNo("Cancel changes and refresh the current item?", this))
+            if (!await ConfirmDiscardAsync("Cancel changes and refresh the current item?"))
+            {
                 return;
-
-            CancelChanges();
+            }
+            DiscardEdits();
         }
 
         if (Module != null)
@@ -1023,7 +1055,7 @@ public partial class DataForm : AppForm
                 if (await ExecuteCancelEdit())
                     this.ModalResult = ModalResult.Cancel;
             }
-            else if (FormState == DataFormState.Edit && HasChanges())
+            else if (FormState == DataFormState.Edit && HasPendingEdits())
             {
                 await ExecuteCancelEdit();
             }
@@ -1036,9 +1068,9 @@ public partial class DataForm : AppForm
     /// <summary>
     /// Checks editors that can hold unposted input without changing the current row.
     /// </summary>
-    bool HasModalDraft()
+    bool HasEditorDraft()
     {
-        if (!IsModal || ItemPage == null)
+        if (ItemPage == null || !FormState.In(DataFormState.Insert | DataFormState.Edit))
         {
             return false;
         }
@@ -1059,38 +1091,70 @@ public partial class DataForm : AppForm
         return false;
     }
     /// <summary>
+    /// Checks both the data source and editors that have not posted their input yet.
+    /// </summary>
+    bool HasPendingEdits()
+    {
+        return HasChanges() || HasEditorDraft();
+    }
+    /// <summary>
+    /// Restores the focused input if opening the question reset an incomplete value.
+    /// </summary>
+    async Task<bool> ConfirmDiscardAsync(string Message)
+    {
+        TextBox Input = ItemPage?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(Item => Item.IsFocused);
+        string Draft = Input?.Text;
+        if (await MessageBox.YesNo(Message, this))
+        {
+            return true;
+        }
+
+        if (Input != null)
+        {
+            Input.Focus();
+            if (Input.Text != Draft)
+            {
+                Input.Text = Draft;
+                Input.CaretIndex = Draft?.Length ?? 0;
+            }
+        }
+        return false;
+    }
+    /// <summary>
+    /// Cancels open cell editors before reverting their underlying rows.
+    /// </summary>
+    void DiscardEdits()
+    {
+        if (ItemPage != null)
+        {
+            foreach (GroupGrid Grid in ItemPage.GetVisualDescendants().OfType<GroupGrid>().Where(Item => Item.IsEditing).ToList())
+            {
+                Grid.CancelEdit();
+            }
+        }
+        if (Module == null && fActionInProgress && !IsModal)
+        {
+            IsEnabled = false;
+        }
+        CancelChanges();
+    }
+    /// <summary>
     /// Cancels item editing after optional confirmation.
     /// </summary>
     /// <returns>True if editing was cancelled or there were no changes; otherwise, false.</returns>
     protected virtual async Task<bool> ExecuteCancelEdit()
     {
-        if (HasChanges() || HasModalDraft())
+        if (HasPendingEdits())
         {
             if (IsEditableForm) // edit button is visible even when the form is read-only.
             {
-                // Opening the question can reset an incomplete date when its editor loses focus.
-                TextBox Input = IsModal ? ItemPage?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(Item => Item.IsFocused) : null;
-                string Draft = Input?.Text;
-                if (!await MessageBox.YesNo("Cancel changes?", this))
+                if (!await ConfirmDiscardAsync("Cancel changes?"))
                 {
-                    if (Input != null && Input.Text != Draft)
-                    {
-                        Input.Focus();
-                        Input.Text = Draft;
-                        Input.CaretIndex = Draft?.Length ?? 0;
-                    }
                     return false;
                 }
             }
 
-            if (IsModal && ItemPage != null)
-            {
-                foreach (GroupGrid Grid in ItemPage.GetVisualDescendants().OfType<GroupGrid>().Where(Item => Item.IsEditing).ToList())
-                {
-                    Grid.CancelEdit();
-                }
-            }
-            CancelChanges();
+            DiscardEdits();
             ItemPage?.Refresh();
         }
 
@@ -1103,9 +1167,9 @@ public partial class DataForm : AppForm
     internal async Task<bool> ConfirmTabCloseAsync()
     {
         return !fActionInProgress &&
-            (!HasChanges() || await MessageBox.YesNo($"Close “{TitleText}” and discard its unsaved changes?", this));
+            (!HasPendingEdits() || await ConfirmDiscardAsync($"Close “{TitleText}” and discard its unsaved changes?"));
     }
- 
+
     // ● list
     /// <summary>
     /// Selects the current list using the selected select definition and active filters.
@@ -1704,6 +1768,7 @@ public partial class DataForm : AppForm
     public DataForm()
     {
         InitializeComponent();
+        LosingFocus += Form_LosingFocus;
     }
  
     // ● properties
