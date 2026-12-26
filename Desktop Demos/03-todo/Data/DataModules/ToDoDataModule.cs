@@ -9,7 +9,7 @@ public class ToDoDataModule : DataModule
 {
     // ● protected
     /// <summary>
-    /// Initializes the status, priority and completion flag of a new task.
+    /// Initializes the status and priority of a new task.
     /// </summary>
     protected override void SetDefaultValues()
     {
@@ -19,8 +19,6 @@ public class ToDoDataModule : DataModule
             Row["TodoStatusId"] = 1;
         if (Sys.IsNull(Row["Priority"]))
             Row["Priority"] = Convert.ToInt32(Config.GetValue("ToDo.DefaultPriority", UserContext, Store), CultureInfo.InvariantCulture);
-        if (Sys.IsNull(Row["IsDone"]))
-            Row["IsDone"] = 0;
     }
     /// <summary>
     /// Uses the same creation and update timestamps for a new task.
@@ -43,9 +41,20 @@ public class ToDoDataModule : DataModule
         if (Row.RowState == DataRowState.Modified)
             Row["UpdatedAt"] = DateTime.UtcNow;
 
-        if (!Sys.ToBoolean(Row["IsDone"]))
+        object IsDone = Store.SelectResult("select IsDone from TodoStatus where Id = :Id", null,
+            new SqlParams().Add("Id", Row["TodoStatusId"]));
+        if (Sys.IsNull(IsDone))
+        {
+            throw new InvalidOperationException("Select an existing task status.");
+        }
+
+        if (!Sys.ToBoolean(IsDone))
+        {
             Row["CompletedAt"] = DBNull.Value;
+        }
         else if (Sys.IsNull(Row["CompletedAt"]))
+        {
             Row["CompletedAt"] = Row["UpdatedAt"];
+        }
     }
 }

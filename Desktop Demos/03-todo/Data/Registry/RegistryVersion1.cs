@@ -16,13 +16,15 @@ public partial class RegistryVersion1 : RegistryVersion
                              Id
                             ,Name
                             ,DisplayOrder
+                            ,IsDone
                          from
                              TodoStatus
                          order by
                              DisplayOrder
 ";
-        ModuleDef Module = DataRegistry.AddModule("TodoStatus", TitleKey: "Statuses", ListSelectSql: SqlText, IsSingleSelect: true);
+        ModuleDef Module = DataRegistry.AddModule("TodoStatus", TitleKey: "Statuses", ClassName: typeof(ToDoStatusDataModule).FullName, ListSelectSql: SqlText, IsSingleSelect: true);
         SelectDef SelectDef = Module.SelectList[0];
+        SelectDef.ColumnTypes["IsDone"] = DataColumnType.Boolean;
         SelectDef.AddFilter("Name", FilterDataType: DataFieldType.String, ConditionOp: ConditionOp.Contains);
 
         TableDef Table = Module.Table;
@@ -30,6 +32,8 @@ public partial class RegistryVersion1 : RegistryVersion
         Table.AddIntegerId();
         Table.AddString("Name", 64, Flags: FieldFlags.Required);
         Table.AddInteger("DisplayOrder", Flags: FieldFlags.Required);
+        // ● TableDef.AddBoolean() creates an integer-backed boolean field.
+        Table.AddBoolean("IsDone");
     }
     /// <summary>
     /// Registers the task master module.
@@ -45,7 +49,7 @@ public partial class RegistryVersion1 : RegistryVersion
                             ,s.Name as Status
                             ,t.DueDate
                             ,t.Priority
-                            ,case when t.IsDone is not null and t.IsDone <> 0 then 1 else 0 end as IsDone
+                            ,case when s.IsDone is not null and s.IsDone <> 0 then 1 else 0 end as IsDone
                             ,t.CreatedAt
                             ,t.UpdatedAt
                          from
@@ -78,8 +82,6 @@ public partial class RegistryVersion1 : RegistryVersion
         Table.AddDate("DueDate");
         Table.AddDateTime("CompletedAt", Flags: FieldFlags.ReadOnlyUI | FieldFlags.ReadOnlyEdit);
         Table.AddInteger("Priority", Flags: FieldFlags.Required);
-        // ● TableDef.AddBoolean() creates an integer-backed boolean field.
-        Table.AddBoolean("IsDone");
         Table.AddDateTime("CreatedAt", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI | FieldFlags.ReadOnlyEdit);
         Table.AddDateTime("UpdatedAt", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI | FieldFlags.ReadOnlyEdit);
     }
@@ -123,7 +125,7 @@ public partial class RegistryVersion1 : RegistryVersion
     public override void RegisterForms()
     {
         DesktopRegistry.AddForm("TodoStatus", TitleKey: "Statuses", Module: "TodoStatus", Group: "Modules");
-        DesktopRegistry.AddForm("TodoTask", TitleKey: "ToDo", Module: "TodoTask", Group: "Modules");
+        DesktopRegistry.AddForm("TodoTask", TitleKey: "ToDo", Module: "TodoTask", ClassName: typeof(ToDoForm).FullName, Group: "Modules");
     }
     /// <summary>
     /// Registers sample configuration property definitions.

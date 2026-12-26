@@ -16,11 +16,13 @@ public partial class SchemaVersion1 : SchemaVersionDef
         // ● The sample does not enable login yet, but later samples use the same shape.
         // ● TodoStatus is a normal table and also the source table of a LookupDef.
         // ● A table-backed lookup is more flexible than an enum because users may edit rows through a normal DataForm.
+        // ● @BOOL is provider-specific integer boolean SQL. Tripous writes 0/1 and reads any nonzero value as true.
         string SqlText = @"
 CREATE TABLE TodoStatus (
    Id integer @NOT_NULL primary key,
    Name @NVARCHAR(64) @NOT_NULL,
-   DisplayOrder integer @NOT_NULL
+   DisplayOrder integer @NOT_NULL,
+   IsDone @BOOL @NOT_NULL
 )
 ";
         Version.Tables.Add(new SchemaItem { Name = "TodoStatus", SqlText = SqlText });
@@ -29,7 +31,6 @@ CREATE TABLE TodoStatus (
         // ● This sample keeps the table minimal but compatible with SysConfigModule.
         // ● TodoTask is the master table of this sample.
         // ● TodoStatusId is a foreign key and is described in RegistryVersion1 as a lookup field.
-        // ● @BOOL is provider-specific integer boolean SQL. Tripous writes 0/1 and reads any nonzero value as true.
         SqlText = @"
 CREATE TABLE TodoTask (
    Id @NVARCHAR(40) @NOT_NULL primary key,
@@ -39,7 +40,6 @@ CREATE TABLE TodoTask (
    DueDate @DATE @NULL,
    CompletedAt @DATE_TIME @NULL,
    Priority integer @NOT_NULL,
-   IsDone @BOOL @NOT_NULL,
    CreatedAt @DATE_TIME @NOT_NULL,
    UpdatedAt @DATE_TIME @NOT_NULL,
    FOREIGN KEY (TodoStatusId) REFERENCES TodoStatus(Id)
@@ -49,10 +49,10 @@ CREATE TABLE TodoTask (
 
         // ● AddStatementAfter() runs after the tables are created.
         // ● This is a good place for seed rows, such as the fixed status rows used by the lookup.
-        Version.StatementsAfter.Add("insert into TodoStatus (Id, Name, DisplayOrder) values (1, 'Open', 10)");
-        Version.StatementsAfter.Add("insert into TodoStatus (Id, Name, DisplayOrder) values (2, 'In Progress', 20)");
-        Version.StatementsAfter.Add("insert into TodoStatus (Id, Name, DisplayOrder) values (3, 'Waiting', 30)");
-        Version.StatementsAfter.Add("insert into TodoStatus (Id, Name, DisplayOrder) values (4, 'Done', 40)");
+        Version.StatementsAfter.Add("insert into TodoStatus (Id, Name, DisplayOrder, IsDone) values (1, 'Open', 10, 0)");
+        Version.StatementsAfter.Add("insert into TodoStatus (Id, Name, DisplayOrder, IsDone) values (2, 'In Progress', 20, 0)");
+        Version.StatementsAfter.Add("insert into TodoStatus (Id, Name, DisplayOrder, IsDone) values (3, 'Waiting', 30, 0)");
+        Version.StatementsAfter.Add("insert into TodoStatus (Id, Name, DisplayOrder, IsDone) values (4, 'Done', 40, 1)");
     }
 
     // ● properties
