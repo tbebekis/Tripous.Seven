@@ -175,7 +175,9 @@ Tripous.Seven/
 │   ├── Demos/
 │   └── Tests/
 ├── Tripous.Web/               ASP.NET Core and WebDesk
-├── Tripous.Tests/             Framework tests
+├── Tests/
+│   ├── Tripous.Tests/         Framework tests
+│   └── Tripous.Avalon.Desktop.Tests/   Desktop tests
 ├── Desktop Demos/             Small runnable desktop examples
 ├── Samples/
 │   ├── MiniCrm/
@@ -220,7 +222,8 @@ The [MiniCrm](Samples/MiniCrm/ReadMe.md#run-the-samples-in-development) and [Min
 ### Automated tests
 
 ```bash
-dotnet test Tripous.Tests
+dotnet test Tests/Tripous.Tests
+dotnet test Tests/Tripous.Avalon.Desktop.Tests
 dotnet test Samples/MiniErp/MiniErp.Tests
 dotnet test Tools/RegBuilder.Tests
 ```

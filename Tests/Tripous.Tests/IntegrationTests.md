@@ -9,7 +9,7 @@ The regular suite runs without external database credentials. [DatabaseIntegrati
 `SqlStoreTests.SelectPreservesRepeatedKeys` compares the ordered results of direct and repeated list queries for partial primary keys, composite unique constraints, joins and `UNION ALL`. It uses a temporary SQLite file by default. To test a server, set `TRIPOUS_SELECT_PROVIDER` to a `DbServerType` name and `TRIPOUS_SELECT_CONNECTION` to a test connection with permission to create and drop tables. Each case creates and drops two uniquely named tables.
 
 ```bash
-dotnet test Tripous.Tests --filter FullyQualifiedName~SelectPreservesRepeatedKeys
+dotnet test Tests/Tripous.Tests --filter FullyQualifiedName~SelectPreservesRepeatedKeys
 ```
 
 ## User levels
@@ -17,7 +17,7 @@ dotnet test Tripous.Tests --filter FullyQualifiedName~SelectPreservesRepeatedKey
 `UserLevelTests` checks seven list labels and lookup choices, access requirements, substring and exact filters, local and JSON profile updates and rejection of legacy combinations. The default uses a temporary SQLite file. Set `TRIPOUS_LEVEL_PROVIDER` to a `DbServerType` name and `TRIPOUS_LEVEL_CONNECTION` to a disposable database or test schema. The test creates and drops one uniquely named user table. Use `Pooling=False` on Firebird.
 
 ```bash
-dotnet test Tripous.Tests --filter FullyQualifiedName~UserLevelTests
+dotnet test Tests/Tripous.Tests --filter FullyQualifiedName~UserLevelTests
 ```
 
 ## Concurrent resource insertion
@@ -27,7 +27,7 @@ dotnet test Tripous.Tests --filter FullyQualifiedName~UserLevelTests
 On server databases the SQL trace callback runs a competing insert on a second connection after the first lookup has missed. SQLite uses parallel lookups because its immediate transactions serialize writers. The tests also check unrelated unique and foreign key failures and error logging.
 
 ```bash
-dotnet test Tripous.Tests --filter FullyQualifiedName~ResourceConcurrencyTests
+dotnet test Tests/Tripous.Tests --filter FullyQualifiedName~ResourceConcurrencyTests
 ```
 
 ## Integer Boolean checks
@@ -35,7 +35,7 @@ dotnet test Tripous.Tests --filter FullyQualifiedName~ResourceConcurrencyTests
 `IntegerBooleanTests.CheckProvider` defaults to a temporary SQLite file. Set `TRIPOUS_BOOLEAN_PROVIDER` to a `DbServerType` name and `TRIPOUS_BOOLEAN_CONNECTION` to a connection string for a disposable database or test schema. The test creates three uniquely named tables, exercises filters, localization, account access and user level validation, and drops its tables afterwards. Use `Pooling=False` on Firebird to release metadata locks before cleanup.
 
 ```bash
-dotnet test Tripous.Tests --filter FullyQualifiedName~IntegerBooleanTests
+dotnet test Tests/Tripous.Tests --filter FullyQualifiedName~IntegerBooleanTests
 ```
 
 ## Scalar connection checks
@@ -54,7 +54,7 @@ The SQL Server example assumes a local development certificate. Use a dedicated 
 
 ## System schema and database logging
 
-These tests install and replay the system schema, then use [Tripous.Data.Logging](../Tripous.Data.Logging/ReadMe.md) to write a log entry. They verify the entry through a filtered data module and a select view.
+These tests install and replay the system schema, then use [Tripous.Data.Logging](../../Tripous.Data.Logging/ReadMe.md) to write a log entry. They verify the entry through a filtered data module and a select view.
 
 By default each test creates and removes its own SQLite file. To test a server, set `TRIPOUS_SCHEMA_PROVIDER` to `MsSql`, `PostgreSql`, `MySql`, `Firebird` or `Oracle`. Supply three distinct connection strings, each pointing to a fresh, empty, disposable database or schema.
 
@@ -80,16 +80,16 @@ Run from the same shell in the repository root.
 
 ```bash
 # Regular suite and any configured integration tests
-dotnet test Tripous.Tests/Tripous.Tests.csproj
+dotnet test Tests/Tripous.Tests/Tripous.Tests.csproj
 
 # Regular suite only
-dotnet test Tripous.Tests/Tripous.Tests.csproj --filter 'Category!=Integration'
+dotnet test Tests/Tripous.Tests/Tripous.Tests.csproj --filter 'Category!=Integration'
 
 # Integration tests only
-dotnet test Tripous.Tests/Tripous.Tests.csproj --filter 'Category=Integration'
+dotnet test Tests/Tripous.Tests/Tripous.Tests.csproj --filter 'Category=Integration'
 
 # System schema and logging only
-dotnet test Tripous.Tests/Tripous.Tests.csproj --filter 'FullyQualifiedName~SystemSchemaIntegrationTests'
+dotnet test Tests/Tripous.Tests/Tripous.Tests.csproj --filter 'FullyQualifiedName~SystemSchemaIntegrationTests'
 ```
 
 Clear variables you set when you finish. In CI, inject credentials from the secret store. A run with all five scalar checks enabled can still use SQLite for the schema tests. Run the schema tests separately for each server provider.

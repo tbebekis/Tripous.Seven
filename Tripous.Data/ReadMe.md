@@ -12,7 +12,7 @@ The only Tripous project this library references is [Tripous](../Tripous/ReadMe.
 - [Json](Json/) contains data packets used by remote hosts and clients.
 - [SysLogDataModule.cs](SysLogDataModule.cs) reads `SYS_LOG` and accepts a row callback for writes. Applications can use their own logger or the optional [database listener](../Tripous.Data.Logging/ReadMe.md).
 
-Use [MiniCrm.Lib](../Samples/MiniCrm/MiniCrm.Lib/ReadMe.md) as a small example and [Tripous.Tests](../Tripous.Tests/ReadMe.md) for framework regression checks.
+Use [MiniCrm.Lib](../Samples/MiniCrm/MiniCrm.Lib/ReadMe.md) as a small example and [Tripous.Tests](../Tests/Tripous.Tests/ReadMe.md) for framework regression checks.
 
 ## SELECT result columns
 

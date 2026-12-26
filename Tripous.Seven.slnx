@@ -1,5 +1,4 @@
 <Solution>
-  <Project Path="Tripous.Tests/Tripous.Tests.csproj" />
   <Project Path="Tripous/Tripous.csproj" />
   <Project Path="Tripous.Data/Tripous.Data.csproj" />
   <Project Path="Tripous.Data.Logging/Tripous.Data.Logging.csproj" />
@@ -7,7 +6,10 @@
   <Project Path="Tripous.RemoteOps/Tripous.RemoteOps.csproj" />
   <Project Path="Tripous.Web/Tripous.Web.csproj" />
   <Project Path="Tripous.Avalon.Desktop/Tripous.Avalon.Desktop.csproj" />
-  <Project Path="Tripous.Avalon.Desktop.Tests/Tripous.Avalon.Desktop.Tests.csproj" />
+  <Folder Name="/Tests/">
+    <Project Path="Tests/Tripous.Tests/Tripous.Tests.csproj" />
+    <Project Path="Tests/Tripous.Avalon.Desktop.Tests/Tripous.Avalon.Desktop.Tests.csproj" />
+  </Folder>
   <Folder Name="/Tripous.Avalon.Controls/">
     <Project Path="Tripous.Avalon.Controls/Tripous.Avalon.Controls/Tripous.Avalon.Controls.csproj" />
     <File Path="Tripous.Avalon.Controls/ReadMe.md" />

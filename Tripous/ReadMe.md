@@ -11,7 +11,7 @@ Core Tripous services and types shared by the data, desktop and web libraries.
 - [Localization](Localization/) and [TypeStore.cs](TypeStore.cs) provide localized text and runtime type discovery.
 - [Sys.cs](Sys.cs), [SysConfig.cs](SysConfig.cs) and [Json.cs](Json.cs) expose the common application helpers.
 
-See the [repository conventions](conventions.md) and [framework tests](../Tripous.Tests/ReadMe.md).
+See the [repository conventions](conventions.md) and [framework tests](../Tests/Tripous.Tests/ReadMe.md).
 
 ## Build
 
