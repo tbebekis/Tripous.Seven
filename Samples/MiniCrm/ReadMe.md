@@ -61,13 +61,23 @@ images served under `/_content/TripousJS/`.
    database and create the first account. Sign in with an existing
    account on later runs.
 
+### First installation
+
+Use the same steps in Development and Production. For a web installation,
+keep the host private and open its HTTPS address directly on localhost.
+For a Web API, run RemApp or WebRemApp on the API host. Confirm the
+connection, create the first God account when prompted and verify sign-in
+before enabling a reverse proxy or allowing external access. Once accounts
+exist, startup offers sign-in. An unavailable administrator requires account
+recovery. The first-run dialog does not reopen.
+
 ### Remote desktop and web
 
 1. Run **MiniCrm.WebApi**. Its Development launch profile listens at
    `https://localhost:7443/`. For a desktop-only run, **MiniCrm Remote**
    starts both the API and **MiniCrm.RemApp** in Rider.
 2. In **MiniCrm.RemApp**, accept the suggested API address or enter your
-   own. If the local Development API needs a database or its first
+   own. If the local API needs a database or its first
    account, follow the prompts. The desktop client saves the address
    after the first successful sign-in in its per-user `connection.json`.
    Use **Change Server** at login or **System → Application Settings →
@@ -75,7 +85,7 @@ images served under `/_content/TripousJS/`.
 3. For the browser client, leave the API running, launch
    **MiniCrm.WebRemApp**, and open `https://localhost:7452/`. Its
    `appsettings.json` sets `MiniCrmApi:BaseUrl` to the development API.
-   Update that key for a different endpoint. On a local Development API,
+   Update that key for a different endpoint. On a local API,
    the startup page can also prepare the database and create the first
    account. If the API starts after the page opens, click **Try Again**.
 

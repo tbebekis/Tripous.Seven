@@ -21,8 +21,10 @@ The Razor layout loads the shared scripts and styles from
 
 ## Database
 
+Complete [first installation](../ReadMe.md#first-installation) over local HTTPS before publishing the application.
+
 The host opens the configured database and applies the System and MiniCrm
-schemas. On local HTTPS in Development, when the database is missing and the
+schemas. On local HTTPS, when the database is missing and the
 provider supports creating it, the startup page opens **Database Connection**.
 If no connection is configured, **Properties** shows the fields supported by
 the selected provider and **Connection String** shows a read-only preview with
@@ -34,8 +36,7 @@ page shows progress. The host saves a newly selected connection under its
 The Rider profile suggests `[Data]/mini-crm-webapp.db3` and enables sample
 data. The SQLite provider resolves `[Data]` to the host application data folder. To use an
 existing database, set `ConnectionStrings__MiniCrm`. For a provider other
-than SQLite, also set `MiniCrm__DbServerType`. Outside Development, supply a
-connection string explicitly. Set `MiniCrm__LoadSampleData=false` when running
+than SQLite, also set `MiniCrm__DbServerType`. Set `MiniCrm__LoadSampleData=false` when running
 the Rider profile against an existing installation where demo data is unwanted.
 
 ## Sign in
@@ -44,8 +45,8 @@ Open `https://localhost:7450/` with the Rider profile. In a new installation,
 accept the **Database Connection** dialog, then create the first God account when prompted.
 Once the database has accounts, the startup page displays the login form.
 
-Outside Development, supply the first account through host configuration
-using these settings:
+For optional unattended installation, configure the connection and provide
+these settings securely on the host.
 
 - `MiniCrm:Bootstrap:UserName`
 - `MiniCrm:Bootstrap:FullName`

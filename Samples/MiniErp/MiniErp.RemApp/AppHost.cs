@@ -53,12 +53,68 @@ static internal partial class AppHost
     }
 
     /// <summary>
+    /// Collects database settings and sends them to the host for preparation.
+    /// </summary>
+    static async Task<bool> ConfirmDatabaseSetup(StartupMainWindow Owner, StartupInfo Info, CancellationToken Cancellation)
+    {
+        Owner.SetStatus("Database setup is required.");
+        DbConnectionInfo Connection = null;
+        if (Info.DefaultDatabasePath != null)
+        {
+            Connection = new()
+            {
+                Name = DbConfig.DefaultConnectionName,
+                DbServerType = DbServerType.Sqlite,
+                ConnectionString = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder
+                {
+                    DataSource = Info.DefaultDatabasePath,
+                    ForeignKeys = true,
+                }.ConnectionString,
+            };
+            if (!await DbConnectionEditDialog.ShowModal(Connection, Owner, AllowConnectionTest: false))
+            {
+                return false;
+            }
+        }
+        else if (!await MessageBox.YesNo("Do you want to set up the configured database?", Owner))
+        {
+            return false;
+        }
+
+        try
+        {
+            Owner.SetStatus("Preparing the demo database and schemas.");
+            await fApi.SetUpDatabase(Connection, Cancellation);
+        }
+        catch (OperationCanceledException) when (Cancellation.IsCancellationRequested)
+        {
+            return false;
+        }
+        catch (Exception Error) when (Error is HttpRequestException or OperationCanceledException)
+        {
+            await MessageBox.Error("Could not prepare the Mini ERP database on the API host.", Owner);
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// Signs in to the selected API or returns a different address selected before login.
     /// </summary>
     static async Task<Uri> SignInAsync(IClassicDesktopStyleApplicationLifetime Desktop, StartupMainWindow Owner,
         Uri Address, StartupInfo Info)
     {
         WebApiClient Api = fApi;
+        while (Info.Step == StartupStep.RequiresConnectionSetup && Info.CanSetUpDatabase && Address.IsLoopback)
+        {
+            if (!await ConfirmDatabaseSetup(Owner, Info, CancellationToken.None))
+            {
+                Owner.Close();
+                return null;
+            }
+            Info = await Api.GetStartupInfo(false, CancellationToken.None);
+        }
+
         LoginBoxData Login = new() { CanChangeServer = true };
         bool SignedIn = false;
         if (Info.Step == StartupStep.RequiresFirstRun && Info.CanCreateFirstAccount && Address.IsLoopback)

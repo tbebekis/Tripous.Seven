@@ -6,7 +6,7 @@ namespace MiniErp.WebApi;
 internal sealed class SessionCleanupWorker : BackgroundService
 {
     // ● private fields
-    readonly DbConnectionInfo fConnection;
+    readonly AppDb fDatabase;
     readonly ILogger<SessionCleanupWorker> fLogger;
 
     const int fBatchSize = 100;
@@ -16,9 +16,9 @@ internal sealed class SessionCleanupWorker : BackgroundService
     /// <summary>
     /// Stores the MiniErp database whose sessions are cleaned up.
     /// </summary>
-    public SessionCleanupWorker(DbConnectionInfo Connection, ILogger<SessionCleanupWorker> Logger)
+    public SessionCleanupWorker(AppDb Database, ILogger<SessionCleanupWorker> Logger)
     {
-        fConnection = Connection;
+        fDatabase = Database;
         fLogger = Logger;
     }
 
@@ -32,7 +32,12 @@ internal sealed class SessionCleanupWorker : BackgroundService
         {
             while (await Timer.WaitForNextTickAsync(StoppingToken))
             {
-                WebApiUserSessions Sessions = new(fConnection);
+                DbConnectionInfo Connection = fDatabase.GetReadyConnection();
+                if (Connection == null)
+                {
+                    continue;
+                }
+                WebApiUserSessions Sessions = new(Connection);
                 try
                 {
                     DateTime UtcNow = DateTime.UtcNow;

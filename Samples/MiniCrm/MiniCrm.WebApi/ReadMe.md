@@ -8,6 +8,8 @@ a server-created `UserContext`.
 
 ## Run locally
 
+Complete [first installation](../ReadMe.md#first-installation) and verify sign-in before publishing the API.
+
 Open [the API home page](https://localhost:7443/) with the development profile.
 The HTTPS root shows the next setup step or `Ready`. With a missing connection
 or an empty account table, ordinary API requests return HTTP 503. The startup
@@ -25,13 +27,13 @@ sample records and the `CUSTOMER` number series used to generate customer codes.
 For a database containing your own data, provision that number series in the
 desktop Number Series form.
 
-Outside Development, for an empty account table, supply `MiniCrm__Bootstrap__UserName`,
+For optional unattended installation, supply `MiniCrm__Bootstrap__UserName`,
 `MiniCrm__Bootstrap__FullName`, and `MiniCrm__Bootstrap__Password` through local
 configuration or a secret store. Startup creates the first account as God. Remove
 the bootstrap credentials from configuration after provisioning. On an existing
 database, sign in with an existing active account.
 
-On a local Development API over loopback HTTPS, RemApp guides the installer
+Over loopback HTTPS, RemApp or WebRemApp guides the installer
 through database setup and first-account creation. If no connection is
 configured, RemApp sends the selected connection to the API. The API prepares
 the database and persists the connection under the host's `bin` directory.
@@ -51,8 +53,8 @@ dotnet run --project "Samples/MiniCrm/MiniCrm.WebApi" --launch-profile MiniCrm.W
 | --- | --- | --- |
 | GET `/api/login/cultures` | HTTPS | Active login cultures, with the default first |
 | GET `/api/startup` | HTTPS and optional bearer access token | `StartupInfo` with the next step and login cultures when required |
-| POST `/api/startup/database` | Development loopback HTTPS, optional JSON `ServerType` and `ConnectionString` when a connection is already configured | HTTP 204 after preparing the database |
-| POST `/api/startup/first-account` | Development loopback HTTPS, JSON with `UserName`, `FullName` and `Password` | Token pair for the first God account, or HTTP 409 if an account already exists |
+| POST `/api/startup/database` | Loopback HTTPS, optional JSON `ServerType` and `ConnectionString` when a connection is already configured | HTTP 204 after preparing the database |
+| POST `/api/startup/first-account` | Loopback HTTPS, JSON with `UserName`, `FullName` and `Password` | Token pair for the first God account, or HTTP 409 if an account already exists |
 | POST `/api/login` | JSON with `UserName`, `Password` and optional `CultureCode` | `AccessToken`, `RefreshToken`, and `ExpiresIn` in seconds |
 | POST `/api/refresh` | JSON with the current `RefreshToken` | A new token pair and expiry |
 | POST `/api/operations` | Bearer access token and a JSON `RemoteRequest` | `RemoteResponse` |

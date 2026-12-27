@@ -10,26 +10,24 @@ internal sealed class AppDb : AppDbBase
 {
     // ● private fields
     readonly IConfiguration fConfiguration;
-    readonly bool fDevelopment;
     readonly string fConnectionFile;
     readonly string fSuggestedPath;
 
     // ● constructor
     /// <summary>
-    /// Stores the options for this host and its development database.
+    /// Stores the options for this host and its database.
     /// </summary>
     public AppDb(IConfiguration Configuration, IWebHostEnvironment Environment)
         : base(Configuration.GetValue("MiniCrm:LoadSampleData", false))
     {
         fConfiguration = Configuration;
-        fDevelopment = Environment.IsDevelopment();
         fConnectionFile = Path.Combine(Environment.ContentRootPath, "bin", "mini-crm-rider.db3.connections.json");
         fSuggestedPath = Path.Combine(Environment.ContentRootPath, "bin", "mini-crm-rider.db3");
     }
 
     // ● private
     /// <summary>
-    /// Builds the connection string for a suggested development SQLite file.
+    /// Builds the connection string for a suggested SQLite file.
     /// </summary>
     static DbConnectionInfo CreateSqliteConnection(string Path)
     {
@@ -46,17 +44,13 @@ internal sealed class AppDb : AppDbBase
     /// <inheritdoc />
     protected override void OnPrepared(AppUserAccounts Accounts)
     {
-        if (!fDevelopment)
-        {
-            WebApiSetup.Bootstrap(fConfiguration, "MiniCrm", Accounts);
-        }
-
+        FirstAccount.Bootstrap(fConfiguration, "MiniCrm", Accounts);
         Registry.RegisterDescriptors();
     }
 
     // ● public
     /// <summary>
-    /// Prepares a configured database or waits for local development setup.
+    /// Prepares a configured database or waits for local setup.
     /// </summary>
     public void Initialize()
     {
@@ -73,29 +67,24 @@ internal sealed class AppDb : AppDbBase
                 ConnectionString = ConnectionString,
             };
         }
-        else if (fDevelopment)
+        else
         {
             Connection = LoadSavedConnection(fConnectionFile, CreateSqliteConnection(fSuggestedPath),
                 null);
         }
-        else
-        {
-            Connection = null;
-        }
 
-        InitializeConnection(Connection, fConnectionFile, WaitForMissingDatabase: fDevelopment);
+        InitializeConnection(Connection, fConnectionFile,
+            WaitForMissingDatabase: !FirstAccount.HasCredentials(fConfiguration, "MiniCrm"));
     }
     /// <summary>
-    /// Allows setup forms for the local development operator.
+    /// Allows setup forms for the local operator.
     /// </summary>
     public bool CanRunSetup(HttpContext Context)
     {
-        return fDevelopment && Context.Request.IsHttps
-            && Context.Connection.RemoteIpAddress is { } Address
-            && IPAddress.IsLoopback(Address.IsIPv4MappedToIPv6 ? Address.MapToIPv4() : Address);
+        return LocalSetup.IsAllowed(Context);
     }
     /// <summary>
-    /// Adds the setup actions available to the current local development client.
+    /// Adds the setup actions available to the current local client.
     /// </summary>
     public StartupInfo GetSetupInfo(StartupInfo Info, HttpContext Context)
     {

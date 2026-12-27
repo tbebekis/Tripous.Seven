@@ -87,7 +87,7 @@ static internal class AppHost
             Context.Response.Headers.CacheControl = "no-store";
             await Next(Context);
         });
-        WebApiSetup.Map(App, "MiniCrm", "Mini CRM", Database.GetAccounts, App.Environment.IsDevelopment());
+        WebApiSetup.Map(App, "MiniCrm", "Mini CRM", Database.GetAccounts);
         App.MapGet("/health/ready", () =>
         {
             return Results.NoContent();

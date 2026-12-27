@@ -5,6 +5,8 @@
     <UserSecretsId>Tripous.Seven.MiniCrm.WebApi</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../Shared/LocalSetup.cs" Link="LocalSetup.cs" />
+    <Compile Include="../../Shared/FirstAccount.cs" Link="FirstAccount.cs" />
     <Compile Include="../../Shared/WebApiSetup.cs" Link="WebApiSetup.cs" />
     <ProjectReference Include="../../../Tripous.Logging/Tripous.Logging.csproj" />
     <ProjectReference Include="../MiniCrm.Lib/MiniCrm.Lib.csproj" />

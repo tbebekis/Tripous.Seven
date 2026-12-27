@@ -6,6 +6,8 @@
     <UserSecretsId>Tripous.Seven.MiniCrm.WebApp</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../Shared/LocalSetup.cs" Link="LocalSetup.cs" />
+    <Compile Include="../../Shared/FirstAccount.cs" Link="FirstAccount.cs" />
     <ProjectReference Include="../../../Tripous.Web/Tripous.Web.csproj" />
     <ProjectReference Include="../MiniCrm.Lib/MiniCrm.Lib.csproj" />
     <ProjectReference Include="../../../../TripousJS/TripousJS.Assets/TripousJS.Assets.csproj" />

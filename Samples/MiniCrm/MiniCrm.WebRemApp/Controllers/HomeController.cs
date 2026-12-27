@@ -1,3 +1,5 @@
+using Tripous.Samples;
+
 namespace MiniCrm.WebRemApp;
 
 /// <summary>
@@ -8,16 +10,14 @@ public sealed class HomeController : Controller
 {
     readonly IHttpClientFactory fClients;
     readonly WebSession fSession;
-    readonly IWebHostEnvironment fEnvironment;
 
     /// <summary>
     /// Receives the API HTTP client factory and browser session accessor.
     /// </summary>
-    public HomeController(IHttpClientFactory Clients, WebSession Session, IWebHostEnvironment Environment)
+    public HomeController(IHttpClientFactory Clients, WebSession Session)
     {
         fClients = Clients;
         fSession = Session;
-        fEnvironment = Environment;
     }
 
     /// <summary>
@@ -87,7 +87,7 @@ public sealed class HomeController : Controller
     }
 
     /// <summary>
-    /// Confirms preparation of the API's configured or suggested development database.
+    /// Confirms preparation of the API's configured or suggested database.
     /// </summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
@@ -183,13 +183,11 @@ public sealed class HomeController : Controller
     }
 
     /// <summary>
-    /// Permits development provisioning only for a local browser and local API over HTTPS.
+    /// Permits provisioning only for a local browser and local API over HTTPS.
     /// </summary>
     bool CanRunSetup(Uri ApiAddress)
     {
-        IPAddress Address = HttpContext.Connection.RemoteIpAddress;
-        return fEnvironment.IsDevelopment() && Request.IsHttps && ApiAddress.IsLoopback
-            && Address != null && IPAddress.IsLoopback(Address.IsIPv4MappedToIPv6 ? Address.MapToIPv4() : Address);
+        return ApiAddress.IsLoopback && LocalSetup.IsAllowed(HttpContext);
     }
 
     /// <summary>

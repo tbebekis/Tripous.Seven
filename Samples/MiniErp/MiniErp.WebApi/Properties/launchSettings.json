@@ -5,7 +5,7 @@
       "applicationUrl": "https://localhost:7543",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "MiniErp__UseLocalSampleDatabase": "true"
+        "MiniErp__LoadSampleData": "true"
       }
     }
   }

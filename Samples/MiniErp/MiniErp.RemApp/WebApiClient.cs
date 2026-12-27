@@ -146,6 +146,19 @@ public sealed class WebApiClient
         }
     }
     /// <summary>
+    /// Asks the API to prepare the configured or newly supplied database.
+    /// </summary>
+    public async Task SetUpDatabase(DbConnectionInfo Connection, CancellationToken Cancellation)
+    {
+        DbServerType? ServerType = Connection?.DbServerType;
+        string ConnectionString = Connection?.ConnectionString;
+        using (HttpResponseMessage Response = await fHttp.PostAsJsonAsync("api/startup/database",
+            new { ServerType, ConnectionString }, fJsonOptions, Cancellation))
+        {
+            Response.EnsureSuccessStatusCode();
+        }
+    }
+    /// <summary>
     /// Signs in with an active account and keeps its token pair in memory.
     /// </summary>
     public async Task<bool> SignInAsync(string UserName, string Password, CancellationToken Cancellation = default,

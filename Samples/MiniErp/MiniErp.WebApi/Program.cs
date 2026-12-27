@@ -1,5 +1,4 @@
 using Tripous.Samples;
-using Microsoft.Data.Sqlite;
 
 namespace MiniErp.WebApi;
 
@@ -9,20 +8,14 @@ namespace MiniErp.WebApi;
 static internal class Program
 {
     /// <summary>
-    /// Prepares the database before the API starts accepting requests.
+    /// Starts the API with a configured database or offers local setup.
     /// </summary>
     static public void Main(string[] Args)
     {
         WebApplicationBuilder Builder = WebApplication.CreateBuilder(Args);
-        bool UseLocalSample = Builder.Environment.IsDevelopment()
-            && Builder.Configuration.GetValue<bool>("MiniErp:UseLocalSampleDatabase")
-            && string.IsNullOrWhiteSpace(Builder.Configuration.GetConnectionString("MiniErp"));
-        DbConnectionInfo Connection = PrepareDatabase(Builder.Configuration, UseLocalSample);
-        AppUserAccounts Accounts = null;
-        if (Connection != null)
-        {
-            Accounts = ConfigureServices(Builder, Connection);
-        }
+        AppDb Database = new(Builder.Configuration);
+        Database.Initialize();
+        ConfigureServices(Builder, Database);
 
         WebApplication App = Builder.Build();
         App.Use(async (Context, Next) =>
@@ -37,26 +30,15 @@ static internal class Program
             await Next(Context);
         });
         App.MapGet("/health/ready", () => Results.NoContent());
-        WebApiSetup.Map(App, "MiniErp", "Mini ERP", () => Accounts, UseLocalSample);
-        if (Connection != null)
-        {
-            ApiEndpoints.Map(App, UseLocalSample);
-        }
-        else
-        {
-            App.MapGet("/api/startup", () =>
-            {
-                StartupInfo Info = StartupInfo.Resolve(true, null, false);
-                return Results.Json(Info, Json.CreateJsonOptions(Formatted: false));
-            });
-        }
+        WebApiSetup.Map(App, "MiniErp", "Mini ERP", Database.GetAccounts);
+        ApiEndpoints.Map(App);
         App.Run();
     }
 
     /// <summary>
     /// Configures authentication, key persistence, and remote operations.
     /// </summary>
-    static AppUserAccounts ConfigureServices(WebApplicationBuilder Builder, DbConnectionInfo Connection)
+    static void ConfigureServices(WebApplicationBuilder Builder, AppDb Database)
     {
         RemOp.Initialize();
         ReadModelOperation.Register();
@@ -76,11 +58,11 @@ static internal class Program
         RemoteOperations.Register(typeof(ResetPasswordOperation));
         RemoteOperations.Register(typeof(ChangePasswordOperation));
         AppSettings.RegisterDesktopPreferences();
-        AppUserAccounts Accounts = new(Connection);
-        WebApiSetup.Bootstrap(Builder.Configuration, "MiniErp", Accounts);
-
-        Builder.Services.AddSingleton(Connection);
-        Builder.Services.AddSingleton(Accounts);
+        Builder.Services.AddSingleton(Database);
+        Builder.Services.AddSingleton(_ => Database.GetReadyConnection()
+            ?? throw new InvalidOperationException("The Mini ERP database is not ready."));
+        Builder.Services.AddSingleton(_ => Database.GetAccounts()
+            ?? throw new InvalidOperationException("The Mini ERP database is not ready."));
         Builder.Services.AddSingleton<ApiSessions>();
         Builder.Services.AddHostedService<SessionCleanupWorker>();
         Builder.Services.ConfigureHttpJsonOptions(Options =>
@@ -89,59 +71,25 @@ static internal class Program
             Options.SerializerOptions.DictionaryKeyPolicy = null;
         });
         IDataProtectionBuilder Protection = Builder.Services.AddDataProtection().SetApplicationName("MiniErp.WebApi");
-        Builder.Services.Configure<KeyManagementOptions>(Options => Options.XmlRepository = new DatabaseKeyRepository(Connection));
+        Builder.Services.Configure<KeyManagementOptions>(Options => Options.XmlRepository = new DatabaseKeyRepository(Database));
+
+        if (Database.GetReadyConnection() == null)
+        {
+            // During first run, the first session loads the key ring after the database schema is ready.
+            ServiceDescriptor Preload = Builder.Services.FirstOrDefault(Service =>
+                Service.ServiceType == typeof(IHostedService)
+                && Service.ImplementationType?.FullName == "Microsoft.AspNetCore.DataProtection.Internal.DataProtectionHostedService");
+            if (Preload != null)
+            {
+                Builder.Services.Remove(Preload);
+            }
+        }
+
         string CertificatePath = Builder.Configuration["MiniErp:KeyCertificatePath"];
         if (!string.IsNullOrWhiteSpace(CertificatePath))
         {
             Protection.ProtectKeysWithCertificate(X509CertificateLoader.LoadPkcs12FromFile(
                 CertificatePath, Builder.Configuration["MiniErp:KeyCertificatePassword"]));
         }
-        return Accounts;
-    }
-
-    /// <summary>
-    /// Connects to the configured database and applies the system and MiniErp schemas.
-    /// </summary>
-    static DbConnectionInfo PrepareDatabase(IConfiguration Configuration, bool UseLocalSample)
-    {
-        string ConnectionString = Configuration.GetConnectionString("MiniErp");
-        if (UseLocalSample)
-        {
-            string LocalData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
-                Environment.SpecialFolderOption.DoNotVerify);
-            string Folder = Path.Combine(LocalData, "MiniErp.WebApi");
-            Directory.CreateDirectory(Folder);
-            ConnectionString = new SqliteConnectionStringBuilder
-            {
-                DataSource = Path.Combine(Folder, "mini-erp-sample.db3"),
-                ForeignKeys = true,
-            }.ToString();
-        }
-        else if (string.IsNullOrWhiteSpace(ConnectionString))
-        {
-            return null;
-        }
-
-        Sys.Initialize();
-        Db.Initialize();
-        MiniErpLib.Initialize();
-        DbConnectionInfo Connection = new()
-        {
-            Name = DbConfig.DefaultConnectionName,
-            DbServerType = UseLocalSample ? DbServerType.Sqlite : Configuration.GetValue("MiniErp:DbServerType", DbServerType.Sqlite),
-            ConnectionString = ConnectionString,
-        };
-        Db.Connections.Add(Connection);
-        SqlProvider Provider = Connection.GetSqlProvider();
-        if (Provider.CanCreateDatabases && !Provider.DatabaseExists(Connection))
-        {
-            Provider.CreateDatabase(Connection);
-        }
-
-        Provider.EnsureConnection(Connection);
-        SystemSchema.Register(Connection.Name).Execute();
-        Registry.RegisterSchemas(Connection.Name, IncludeWebApi: true).Execute();
-        Registry.RegisterDescriptors();
-        return Connection;
     }
 }

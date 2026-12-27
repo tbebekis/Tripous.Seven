@@ -6,6 +6,8 @@ Remote ASP.NET Core MVC browser host for MiniErp. It renders the WebDesk workspa
 
 Follow the [TripousJS setup](../ReadMe.md#tripousjs), start [MiniErp.WebApi](../MiniErp.WebApi/ReadMe.md), then start this host and open `https://localhost:7552/`. [appsettings.json](appsettings.json) sets `MiniErpApi:BaseUrl`. The browser host must trust the API certificate. The API owns the ERP database and the sign-in flow.
 
+On the API host, confirm the suggested or configured database and create the first God account when prompted. Verify sign-in before allowing external access.
+
 ## Run
 
 From the repository root with the .NET 10 SDK:

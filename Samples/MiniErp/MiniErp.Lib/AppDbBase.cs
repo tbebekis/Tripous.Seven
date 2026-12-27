@@ -1,4 +1,4 @@
-namespace MiniErp.WebApp;
+namespace MiniErp.Lib;
 
 /// <summary>
 /// Prepares the application database and provides its connection
@@ -24,7 +24,7 @@ public abstract class AppDbBase
 
     // ● private
     /// <summary>
-    /// Saves the selected development connection with access limited to the service user on Unix.
+    /// Saves the selected connection with access limited to the service user on Unix.
     /// </summary>
     void SaveConnection(DbConnectionInfo Connection)
     {
@@ -67,12 +67,20 @@ public abstract class AppDbBase
 
         Provider.EnsureConnection(Connection);
         SystemSchema.Register(Connection.Name).Execute();
-        Registry.RegisterSchemas(Connection.Name).Execute();
+        RegisterSchemas(Connection.Name);
 
         return new AppUserAccounts(Connection);
     }
 
     // ● protected
+    /// <summary>
+    /// Applies the application schemas required by this host.
+    /// </summary>
+    protected virtual void RegisterSchemas(string ConnectionName)
+    {
+        Registry.RegisterSchemas(ConnectionName).Execute();
+    }
+
     /// <summary>
     /// Loads a connection saved by setup, or uses an existing suggested database.
     /// </summary>

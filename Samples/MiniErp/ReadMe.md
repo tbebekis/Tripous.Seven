@@ -63,15 +63,25 @@ images served under `/_content/TripousJS/`.
    and create the first account. Load the sample data when prompted to try
    the demo workflows. Sign in with an existing account on later runs.
 
+### First installation
+
+Use the same steps in Development and Production. For a web installation,
+keep the host private and open its HTTPS address directly on localhost.
+For a Web API, run RemApp or WebRemApp on the API host. Confirm the
+connection, create the first God account when prompted and verify sign-in
+before enabling a reverse proxy or allowing external access. Once accounts
+exist, startup offers sign-in. An unavailable administrator requires account
+recovery. The first-run dialog does not reopen.
+
 ### Remote desktop and web
 
 1. Run **MiniErp.WebApi**. Its Development launch profile listens at
    `https://localhost:7543/`. For a desktop-only run, **MiniErp Remote**
    starts both the API and **MiniErp.RemApp** in Rider. When no connection
-   is configured, the API profile creates its own SQLite sample database
+   is configured, the API suggests a SQLite sample database
    in the API's local application data folder.
 2. In **MiniErp.RemApp**, accept the suggested API address or enter your
-   own. If the local sample database is empty, create the first account
+   own. Confirm the database connection if prompted. Create the first account
    in **First Application Run**. The API loads the demo data and signs you
    in. The desktop client saves the address after the first successful
    sign-in in its per-user `connection.json`. Use **Change Server** at
@@ -79,8 +89,8 @@ images served under `/_content/TripousJS/`.
 3. For the browser client, leave the API running, launch
    **MiniErp.WebRemApp**, and open `https://localhost:7552/`. Its
    `appsettings.json` sets `MiniErpApi:BaseUrl` to the development API.
-   Update that key for a different endpoint. On a local Development API,
-   the startup page can create the first account. If the API starts after
+   Update that key for a different endpoint. On a local API,
+   the startup page can prepare the database and create the first account. If the API starts after
    the page opens, click **Try Again**.
 
 Once signed in with the sample data loaded, open **Sales Orders** and use

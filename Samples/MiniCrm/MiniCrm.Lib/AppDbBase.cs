@@ -24,7 +24,7 @@ public abstract class AppDbBase
 
     // ● private
     /// <summary>
-    /// Saves the selected development connection with access limited to the service user on Unix.
+    /// Saves the selected connection with access limited to the service user on Unix.
     /// </summary>
     void SaveConnection(DbConnectionInfo Connection)
     {

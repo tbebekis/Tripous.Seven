@@ -1,3 +1,5 @@
+using Tripous.Samples;
+
 namespace MiniErp.WebRemApp;
 
 /// <summary>
@@ -8,16 +10,14 @@ public sealed class HomeController : Controller
 {
     readonly IHttpClientFactory fClients;
     readonly WebSession fSession;
-    readonly IWebHostEnvironment fEnvironment;
 
     /// <summary>
     /// Receives the API HTTP client factory and browser session accessor.
     /// </summary>
-    public HomeController(IHttpClientFactory Clients, WebSession Session, IWebHostEnvironment Environment)
+    public HomeController(IHttpClientFactory Clients, WebSession Session)
     {
         fClients = Clients;
         fSession = Session;
-        fEnvironment = Environment;
     }
 
     /// <summary>
@@ -87,6 +87,52 @@ public sealed class HomeController : Controller
     }
 
     /// <summary>
+    /// Confirms preparation of the API's configured or suggested database.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetUpDatabase(CancellationToken Cancellation)
+    {
+        using (HttpClient Http = fClients.CreateClient("MiniErp"))
+        {
+            if (!CanRunSetup(Http.BaseAddress))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden);
+            }
+
+            try
+            {
+                WebApiClient Api = new(Http);
+                StartupInfo Info = await Api.GetStartupInfo(false, Cancellation);
+                if (Info.Step != StartupStep.RequiresConnectionSetup || !Info.CanSetUpDatabase)
+                {
+                    return RedirectToAction(nameof(Startup));
+                }
+
+                DbConnectionInfo Connection = null;
+                if (!string.IsNullOrWhiteSpace(Info.DefaultDatabasePath))
+                {
+                    Connection = new DbConnectionInfo
+                    {
+                        DbServerType = DbServerType.Sqlite,
+                        ConnectionString = new SqliteConnectionStringBuilder
+                        {
+                            DataSource = Info.DefaultDatabasePath,
+                            ForeignKeys = true,
+                        }.ConnectionString,
+                    };
+                }
+                await Api.SetUpDatabase(Connection, Cancellation);
+                return RedirectToAction(nameof(Startup));
+            }
+            catch (HttpRequestException)
+            {
+                return await ShowSetupErrorAsync("Could not prepare the API database.", Cancellation);
+            }
+        }
+    }
+
+    /// <summary>
     /// Creates the first administrator and uses the API session issued on success.
     /// </summary>
     [HttpPost]
@@ -137,13 +183,11 @@ public sealed class HomeController : Controller
     }
 
     /// <summary>
-    /// Permits development provisioning only for a local browser and local API over HTTPS.
+    /// Permits provisioning only for a local browser and local API over HTTPS.
     /// </summary>
     bool CanRunSetup(Uri ApiAddress)
     {
-        IPAddress Address = HttpContext.Connection.RemoteIpAddress;
-        return fEnvironment.IsDevelopment() && Request.IsHttps && ApiAddress.IsLoopback
-            && Address != null && IPAddress.IsLoopback(Address.IsIPv4MappedToIPv6 ? Address.MapToIPv4() : Address);
+        return ApiAddress.IsLoopback && LocalSetup.IsAllowed(HttpContext);
     }
 
     /// <summary>

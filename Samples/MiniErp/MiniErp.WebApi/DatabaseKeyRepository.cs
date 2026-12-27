@@ -6,15 +6,15 @@ namespace MiniErp.WebApi;
 internal sealed class DatabaseKeyRepository : IXmlRepository
 {
     // ● private fields
-    readonly DbConnectionInfo fConnection;
+    readonly AppDb fDatabase;
 
     // ● constructor
     /// <summary>
     /// Stores the MiniErp database used by the key repository.
     /// </summary>
-    public DatabaseKeyRepository(DbConnectionInfo Connection)
+    public DatabaseKeyRepository(AppDb Database)
     {
-        fConnection = Connection;
+        fDatabase = Database;
     }
 
     // ● public
@@ -23,16 +23,24 @@ internal sealed class DatabaseKeyRepository : IXmlRepository
     /// </summary>
     public IReadOnlyCollection<XElement> GetAllElements()
     {
-        SqlStore Store = new(fConnection);
+        DbConnectionInfo Connection = fDatabase.GetReadyConnection()
+            ?? throw new InvalidOperationException("The Mini ERP database is not ready.");
+        SqlStore Store = new(Connection);
         using (SqlTransactionContext Context = Store.BeginTransactionContext())
-        using (DbCommand Command = fConnection.GetSqlProvider().CreateCommand(Context.Transaction,
-            "select Xml from DataProtectionKey", new SqlParams(), fConnection.CommandTimeoutSeconds))
-        using (DbDataReader Reader = Command.ExecuteReader())
         {
-            List<XElement> Elements = [];
-            while (Reader.Read())
-                Elements.Add(XElement.Parse(Reader.GetString(0)));
-            return Elements;
+            using (DbCommand Command = Connection.GetSqlProvider().CreateCommand(Context.Transaction,
+                "select Xml from DataProtectionKey", new SqlParams(), Connection.CommandTimeoutSeconds))
+            {
+                using (DbDataReader Reader = Command.ExecuteReader())
+                {
+                    List<XElement> Elements = [];
+                    while (Reader.Read())
+                    {
+                        Elements.Add(XElement.Parse(Reader.GetString(0)));
+                    }
+                    return Elements;
+                }
+            }
         }
     }
     /// <summary>
@@ -40,14 +48,16 @@ internal sealed class DatabaseKeyRepository : IXmlRepository
     /// </summary>
     public void StoreElement(XElement Element, string FriendlyName)
     {
-        SqlStore Store = new(fConnection);
+        DbConnectionInfo Connection = fDatabase.GetReadyConnection()
+            ?? throw new InvalidOperationException("The Mini ERP database is not ready.");
+        SqlStore Store = new(Connection);
         SqlParams Params = new SqlParams().Add("Id", Guid.NewGuid().ToString()).Add("FriendlyName", FriendlyName)
             .Add("Xml", Element.ToString(SaveOptions.DisableFormatting));
         using (SqlTransactionContext Context = Store.BeginTransactionContext())
         {
-            using (DbCommand Command = fConnection.GetSqlProvider().CreateCommand(Context.Transaction,
+            using (DbCommand Command = Connection.GetSqlProvider().CreateCommand(Context.Transaction,
                 "insert into DataProtectionKey (Id, FriendlyName, Xml) values (:Id, :FriendlyName, :Xml)",
-                Params, fConnection.CommandTimeoutSeconds))
+                Params, Connection.CommandTimeoutSeconds))
             {
                 Command.ExecuteNonQuery();
             }

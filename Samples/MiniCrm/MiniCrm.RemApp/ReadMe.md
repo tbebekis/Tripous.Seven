@@ -21,7 +21,7 @@ On first setup, the API profile suggests `MiniCrm.WebApi/bin/mini-crm-rider.db3`
 the SQLite file used by **MiniCrm.App (Shared Database)**, and installs the demo
 data in the selected database.
 
-With a local Development API, if the host needs a connection, RemApp opens
+With a local API, if the host needs a connection, RemApp opens
 the desktop database connection dialog directly and sends the selection to
 the API. If a connection is already configured and its database is missing,
 RemApp asks before preparing it. The SQLite path is on

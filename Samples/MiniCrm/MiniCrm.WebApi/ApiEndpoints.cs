@@ -48,7 +48,7 @@ static internal class ApiEndpoints
     }
 
     /// <summary>
-    /// Prepares the database after the local development operator confirms setup.
+    /// Prepares the database after the local operator confirms setup.
     /// </summary>
     static IResult SetUpDatabase(DatabaseSetupRequest Request, HttpContext Context, AppDb Database)
     {

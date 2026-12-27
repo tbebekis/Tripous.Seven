@@ -6,6 +6,8 @@
     <UserSecretsId>Tripous.Seven.MiniErp.WebApp</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../Shared/LocalSetup.cs" Link="LocalSetup.cs" />
+    <Compile Include="../../Shared/FirstAccount.cs" Link="FirstAccount.cs" />
     <Compile Include="../MiniErp.WebApi/DocumentCalculateOperation.cs" Link="DocumentCalculateOperation.cs" />
     <Compile Include="../MiniErp.WebApi/DocumentTransformOperation.cs" Link="DocumentTransformOperation.cs" />
     <Compile Include="../MiniErp.WebApi/DocumentPostOperation.cs" Link="DocumentPostOperation.cs" />

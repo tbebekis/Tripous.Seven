@@ -1,5 +1,3 @@
-using System.Net;
-
 namespace MiniErp.WebApi;
 
 /// <summary>
@@ -7,8 +5,6 @@ namespace MiniErp.WebApi;
 /// </summary>
 static internal class ApiEndpoints
 {
-    static readonly object fFirstAccountLock = new();
-
     /// <summary>
     /// Extracts the access token from the Authorization header.
     /// </summary>
@@ -69,78 +65,83 @@ order by case when IsDefault is not null and IsDefault <> 0 then 1 else 0 end de
     }
 
     /// <summary>
-    /// Permits first-account setup on the local HTTPS development listener.
+    /// Prepares the database after the local operator confirms setup.
     /// </summary>
-    static bool IsLocalRequest(HttpContext Context)
+    static IResult SetUpDatabase(DatabaseSetupRequest Request, HttpContext Context, AppDb Database)
     {
-        return Context.Request.IsHttps
-            && IsLoopback(Context.Connection.LocalIpAddress)
-            && IsLoopback(Context.Connection.RemoteIpAddress);
+        if (!Database.CanRunSetup(Context))
+        {
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        try
+        {
+            Database.CreateDatabase(Request.ServerType, Request.ConnectionString);
+            return Results.NoContent();
+        }
+        catch (Exception)
+        {
+            return Results.BadRequest();
+        }
     }
 
     /// <summary>
-    /// Recognizes both native and mapped loopback addresses.
+    /// Creates the first God account and issues its initial session.
     /// </summary>
-    static bool IsLoopback(IPAddress Address)
+    static IResult CreateFirstAccount(LoginRequest Request, HttpContext Context, AppDb Database)
     {
-        return Address != null && IPAddress.IsLoopback(Address.IsIPv4MappedToIPv6 ? Address.MapToIPv4() : Address);
+        if (!Database.CanRunSetup(Context))
+        {
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        if (string.IsNullOrWhiteSpace(Request.UserName) || Request.UserName.Trim().Length > 64
+            || string.IsNullOrWhiteSpace(Request.FullName) || Request.FullName.Trim().Length > 96
+            || string.IsNullOrWhiteSpace(Request.Password))
+        {
+            return Results.BadRequest();
+        }
+
+        AppUser User = Database.CreateFirstAccount(Request.UserName, Request.FullName, Request.Password);
+        if (User == null)
+        {
+            return Results.Conflict();
+        }
+
+        ApiSessions Sessions = Context.RequestServices.GetRequiredService<ApiSessions>();
+        return Results.Ok(Sessions.CreateSession(User));
     }
 
+    // ● static public
     /// <summary>
-    /// Registers the API routes.
+    /// Adds authentication and protected operation routes.
     /// </summary>
-    static public void Map(WebApplication App, bool UseLocalSample)
+    static public void Map(WebApplication App)
     {
         RouteGroupBuilder Api = App.MapGroup("/api");
-        Api.MapGet("/startup", (HttpContext Http, AppUserAccounts Accounts, ApiSessions Sessions) =>
+        Api.MapGet("/startup", (HttpContext Http, AppDb Database) =>
         {
             UserContext Context = null;
-            if (Http.Request.Headers.ContainsKey("Authorization") && Sessions.Authenticate(GetAccessToken(Http.Request), out Context) == null)
+            AppUserAccounts Accounts = Database.GetAccounts();
+            if (Http.Request.Headers.ContainsKey("Authorization"))
             {
-                return Results.Unauthorized();
+                if (Accounts == null || Http.RequestServices.GetRequiredService<ApiSessions>()
+                    .Authenticate(GetAccessToken(Http.Request), out Context) == null)
+                {
+                    return Results.Unauthorized();
+                }
             }
 
-            StartupInfo Info = StartupInfo.Resolve(false, Accounts.HasUsers(), Context != null);
+            StartupInfo Info = StartupInfo.Resolve(Accounts == null, Accounts?.HasUsers(), Context != null);
             if (Info.Step == StartupStep.RequiresLogin)
             {
                 Info = Info with { SupportedCultures = LoadLoginCultures() };
             }
-            if (Info.Step == StartupStep.RequiresFirstRun && UseLocalSample && IsLocalRequest(Http))
-            {
-                Info = Info with { CanCreateFirstAccount = true };
-            }
+            Info = Database.GetSetupInfo(Info, Http);
             return Results.Json(Info, Json.CreateJsonOptions(Formatted: false));
-        });
-        if (UseLocalSample)
-        {
-            Api.MapPost("/startup/first-account", (HttpContext Http, LoginRequest Request,
-                DbConnectionInfo Connection, AppUserAccounts Accounts, ApiSessions Sessions) =>
-            {
-                if (!IsLocalRequest(Http))
-                {
-                    return Results.StatusCode(StatusCodes.Status403Forbidden);
-                }
-
-                if (string.IsNullOrWhiteSpace(Request.UserName) || Request.UserName.Trim().Length > 64 ||
-                    string.IsNullOrWhiteSpace(Request.FullName) || Request.FullName.Trim().Length > 96 ||
-                    string.IsNullOrWhiteSpace(Request.Password))
-                {
-                    return Results.BadRequest();
-                }
-
-                lock (fFirstAccountLock)
-                {
-                    if (Accounts.HasUsers())
-                    {
-                        return Results.Conflict();
-                    }
-
-                    AppUser User = Accounts.CreateFirstAdministrator(Request.UserName, Request.FullName, Request.Password);
-                    SampleData.Load(Connection, User.Id);
-                    return Results.Ok(Sessions.CreateSession(User));
-                }
-            });
-        }
+        }).WithName("App.GetStartupInfo");
+        Api.MapPost("/startup/database", SetUpDatabase).WithName("App.SetUpDatabase");
+        Api.MapPost("/startup/first-account", CreateFirstAccount).WithName("App.CreateFirstAccount");
         Api.MapGet("/login/cultures", () => Results.Ok(LoadLoginCultures()));
         Api.MapPost("/login", (LoginRequest Request, AppUserAccounts Accounts, ApiSessions Sessions) =>
         {
@@ -208,6 +209,43 @@ order by case when IsDefault is not null and IsDefault <> 0 then 1 else 0 end de
         public string CultureCode { get; init; }
     }
 
+    /// <summary>
+    /// Supplies a new database connection when the host has none configured.
+    /// </summary>
+    internal sealed record DatabaseSetupRequest
+    {
+        // ● constructor
+        /// <summary>
+        /// Initializes a new DatabaseSetupRequest instance.
+        /// </summary>
+        public DatabaseSetupRequest(DbServerType? ServerType, string ConnectionString)
+        {
+            this.ServerType = ServerType;
+            this.ConnectionString = ConnectionString;
+        }
+
+        // ● public
+        /// <summary>
+        /// Returns the values in constructor order.
+        /// </summary>
+        public void Deconstruct(out DbServerType? ServerType, out string ConnectionString)
+        {
+            ServerType = this.ServerType;
+            ConnectionString = this.ConnectionString;
+        }
+
+        // ● properties
+        /// <summary>
+        /// Gets the server type.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonConverter(
+            typeof(System.Text.Json.Serialization.JsonStringEnumConverter<DbServerType>))]
+        public DbServerType? ServerType { get; init; }
+        /// <summary>
+        /// Gets the connection string.
+        /// </summary>
+        public string ConnectionString { get; init; }
+    }
     /// <summary>
     /// Carries the current refresh credential.
     /// </summary>

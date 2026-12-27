@@ -19,7 +19,34 @@
     <h1 id="AppStartupTitle">Mini ERP Remote</h1>
     <p id="StartupStatus" role="status">@Status</p>
 
-    @if (Model.Step == StartupStep.RequiresLogin || (Model.Step == StartupStep.RequiresFirstRun && Model.CanCreateFirstAccount))
+    @if (Model.Step == StartupStep.RequiresConnectionSetup && Model.CanSetUpDatabase)
+    {
+        <button id="OpenStartupDialog" type="button" hidden>Database Connection</button>
+        <div hidden>
+            <form id="StartupDialogForm" class="startup-dialog-form" asp-action="SetUpDatabase"
+                  method="post" data-title="Database Connection" data-width="500" data-height="255">
+                <h2>Database Connection</h2>
+                @if (Model.DefaultDatabasePath != null)
+                {
+                    <p>Select OK to prepare the suggested SQLite database on the API host.</p>
+                    <div class="startup-fields">
+                        <label for="StartupDatabasePath">Database</label>
+                        <input id="StartupDatabasePath" value="@Model.DefaultDatabasePath" readonly />
+                    </div>
+                }
+                else
+                {
+                    <p>Select OK to prepare the database configured on the API host.</p>
+                }
+                <p class="startup-message" data-message role="status">@ViewData["Message"]</p>
+                <footer class="startup-dialog-actions">
+                    <button type="submit">OK</button>
+                    <button type="button" data-cancel>Cancel</button>
+                </footer>
+            </form>
+        </div>
+    }
+    else if (Model.Step == StartupStep.RequiresLogin || (Model.Step == StartupStep.RequiresFirstRun && Model.CanCreateFirstAccount))
     {
         bool FirstRun = Model.Step == StartupStep.RequiresFirstRun;
         string Title = FirstRun ? "First Application Run" : "Login";
