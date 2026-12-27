@@ -9,46 +9,31 @@ public class CredentialDataModule : DataModule
     /// <summary>
     /// Decrypts secret fields in a data row.
     /// </summary>
-    private void DecryptRow(DataRow Row, bool AcceptChanges)
+    private void DecryptRow(DataRow Row)
     {
         if (Row == null || Row.RowState == DataRowState.Deleted)
             return;
         string Password = Row["Password"] == DBNull.Value ? string.Empty : Row["Password"].ToString();
         string Notes = Row["Notes"] == DBNull.Value ? string.Empty : Row["Notes"].ToString();
-        Row["Password"] = VaultService.Decrypt(Password);
-        Row["Notes"] = VaultService.Decrypt(Notes);
-        if (AcceptChanges)
-            Row.AcceptChanges();
-    }
-    /// <summary>
-    /// Encrypts secret fields in a data row.
-    /// </summary>
-    private void EncryptRow(DataRow Row)
-    {
-        if (Row == null || Row.RowState == DataRowState.Deleted)
-            return;
-        string Password = Row["Password"] == DBNull.Value ? string.Empty : Row["Password"].ToString();
-        string Notes = Row["Notes"] == DBNull.Value ? string.Empty : Row["Notes"].ToString();
-        Row["Password"] = VaultService.Encrypt(Password);
-        Row["Notes"] = VaultService.Encrypt(Notes);
+        string PlainPassword = VaultService.Decrypt(Password);
+        string PlainNotes = VaultService.Decrypt(Notes);
+        Row["Password"] = PlainPassword;
+        Row["Notes"] = PlainNotes;
+        Row.AcceptChanges();
     }
 
     // ● protected
     /// <summary>
     /// Sets default values for credential rows.
     /// </summary>
-    protected override void SetDefaultValues(MemTable Table, DataRow Row)
+    protected override void SetDefaultValues()
     {
-        base.SetDefaultValues(Table, Row);
-
-        if (Table.TableName == "Credential")
+        base.SetDefaultValues();
+        if (Sys.IsNull(CurrentRow["CategoryId"]))
         {
-            if (Sys.IsNull(Row["CategoryId"]))
-                Row["CategoryId"] = 1;
-            if (Sys.IsNull(Row["CreatedAt"]))
-                Row["CreatedAt"] = DateTime.Now;
-            Row["UpdatedAt"] = DateTime.Now;
+            CurrentRow["CategoryId"] = 1;
         }
+        CurrentRow["UpdatedAt"] = DateTime.UtcNow;
     }
     /// <summary>
     /// Decrypts the item row after it is loaded for editing.
@@ -56,7 +41,7 @@ public class CredentialDataModule : DataModule
     protected override void Edited(object RowId)
     {
         base.Edited(RowId);
-        DecryptRow(ItemTable.Rows.Count > 0 ? ItemTable.Rows[0] : null, AcceptChanges: true);
+        DecryptRow(CurrentRow);
     }
 
     // ● public
@@ -66,18 +51,31 @@ public class CredentialDataModule : DataModule
     public override object Commit(bool Reselect = false)
     {
         DataRow Row = ItemTable.Rows.Count > 0 ? ItemTable.Rows[0] : null;
-        object Result;
-        bool Succeeded = false;
-        EncryptRow(Row);
+        if (Row == null || Row.RowState == DataRowState.Deleted)
+        {
+            return base.Commit(Reselect);
+        }
+
+        object Password = Row["Password"];
+        object Notes = Row["Notes"];
+        string EncryptedPassword = VaultService.Encrypt(Password.ToString());
+        string EncryptedNotes = VaultService.Encrypt(Notes.ToString());
         try
         {
-            Result = base.Commit(Reselect);
-            Succeeded = true;
+            Row["Password"] = EncryptedPassword;
+            Row["Notes"] = EncryptedNotes;
+            object Result = base.Commit(Reselect);
+            DecryptRow(CurrentRow);
+            return Result;
         }
-        finally
+        catch
         {
-            DecryptRow(ItemTable.Rows.Count > 0 ? ItemTable.Rows[0] : null, AcceptChanges: Succeeded);
+            if (Row.RowState is not (DataRowState.Deleted or DataRowState.Detached))
+            {
+                Row["Password"] = Password;
+                Row["Notes"] = Notes;
+            }
+            throw;
         }
-        return Result;
     }
 }

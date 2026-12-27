@@ -1,3 +1,5 @@
+using System.Data.Common;
+
 namespace PasswordManager.Services;
 
 /// <summary>
@@ -49,31 +51,72 @@ static public class VaultService
         return int.TryParse(Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int Result) ? Result : DefaultValue;
     }
     /// <summary>
-    /// Returns true when the specified text contains a valid Base64 value with the expected byte length.
+    /// Reads all master settings together. Only an empty vault without settings may be initialized.
     /// </summary>
-    static bool IsValidBase64(string Text, int ByteLength)
+    static (byte[] Salt, byte[] Verifier, int Iterations)? ReadMaster(SqlStore Store, DbTransaction Transaction)
     {
-        if (string.IsNullOrWhiteSpace(Text))
-            return false;
-        try
+        string SqlText = $@"
+            select {DbConfig.SysDbIniEntryField}, {DbConfig.SysDbIniValueField}
+            from {DbConfig.SysDbIniTableName}
+            where {DbConfig.SysDbIniEntryField} in
+                ('PasswordManager.MasterSalt', 'PasswordManager.MasterHash', 'PasswordManager.KdfIterations')";
+        DataTable tblSettings = Store.Select(Transaction, SqlText);
+        if (tblSettings.Rows.Count == 0 &&
+            Store.SelectResult(Transaction, "select 1 from Credential", null) == null)
         {
-            return Convert.FromBase64String(Text).Length == ByteLength;
+            return null;
         }
-        catch (FormatException)
+
+        Dictionary<string, string> Settings = new();
+        foreach (DataRow Row in tblSettings.Rows)
         {
-            return false;
+            Settings.Add(Row[0].ToString(), Row[1].ToString());
+        }
+
+        byte[] Salt = new byte[16];
+        byte[] Verifier = new byte[32];
+        if (!Settings.TryGetValue("PasswordManager.MasterSalt", out string SaltText) ||
+            !Convert.TryFromBase64String(SaltText, Salt, out int SaltLength) || SaltLength != Salt.Length ||
+            !Settings.TryGetValue("PasswordManager.MasterHash", out string HashText) ||
+            !Convert.TryFromBase64String(HashText, Verifier, out int HashLength) || HashLength != Verifier.Length ||
+            !Settings.TryGetValue("PasswordManager.KdfIterations", out string Value) ||
+            !int.TryParse(Value, NumberStyles.None, CultureInfo.InvariantCulture, out int Iterations) || Iterations <= 0)
+        {
+            throw new InvalidDataException("Vault settings are missing or invalid. Restore a backup of this vault.");
+        }
+        return (Salt, Verifier, Iterations);
+    }
+    /// <summary>
+    /// Reads the default vault without falling back to configuration defaults.
+    /// </summary>
+    static (byte[] Salt, byte[] Verifier, int Iterations)? ReadMaster()
+    {
+        SqlStore Store = SqlStores.CreateDefaultSqlStore();
+        using (SqlTransactionContext Context = Store.BeginTransactionContext())
+        {
+            return ReadMaster(Store, Context.Transaction);
+        }
+    }
+    /// <summary>
+    /// Ensures a transfer uses the vault that is currently unlocked.
+    /// </summary>
+    internal static void RequireUnlockedVault(SqlStore Store, DbTransaction Transaction)
+    {
+        var Master = ReadMaster(Store, Transaction);
+        if (fKey == null || Master == null ||
+            !CryptographicOperations.FixedTimeEquals(CreateVerifier(fKey), Master.Value.Verifier))
+        {
+            throw new InvalidOperationException("Unlock the selected vault before transferring credentials.");
         }
     }
 
     // ● static public
     /// <summary>
-    /// Returns true when a master password verifier exists.
+    /// Returns false only for a new vault and refuses damaged settings.
     /// </summary>
     static public bool HasMasterPassword()
     {
-        string SaltText = new DbIni(Db.GetDefaultConnectionInfo()).ReadString("PasswordManager.MasterSalt", "");
-        string HashText = new DbIni(Db.GetDefaultConnectionInfo()).ReadString("PasswordManager.MasterHash", "");
-        return IsValidBase64(SaltText, 16) && IsValidBase64(HashText, 32);
+        return ReadMaster().HasValue;
     }
     /// <summary>
     /// Validates the sample master password policy and returns an error message.
@@ -110,18 +153,34 @@ static public class VaultService
     /// </summary>
     static public void CreateMasterPassword(string Password)
     {
-        int Iterations = GetConfigInteger("PasswordManager.KdfIterations", 100000);
-        byte[] Salt = RandomNumberGenerator.GetBytes(16);
-        byte[] Key = DeriveKey(Password, Salt, Iterations);
-        byte[] Verifier = CreateVerifier(Key);
+        if (!int.TryParse(Config.GetValue("PasswordManager.KdfIterations"), NumberStyles.None,
+            CultureInfo.InvariantCulture, out int Iterations) || Iterations <= 0)
+        {
+            throw new InvalidDataException("Invalid vault iteration count.");
+        }
         DbIni Ini = new(Db.GetDefaultConnectionInfo());
         SqlStore Store = SqlStores.CreateDefaultSqlStore();
-        Store.ExecSql(Transaction =>
+        byte[] Salt = RandomNumberGenerator.GetBytes(16);
+        byte[] Key = DeriveKey(Password, Salt, Iterations);
+        try
         {
-            Ini.WriteString(Transaction, "PasswordManager.MasterSalt", Convert.ToBase64String(Salt));
-            Ini.WriteString(Transaction, "PasswordManager.MasterHash", Convert.ToBase64String(Verifier));
-            Ini.WriteInteger(Transaction, "PasswordManager.KdfIterations", Iterations);
-        });
+            Store.ExecSql(Transaction =>
+            {
+                if (ReadMaster(Store, Transaction).HasValue)
+                {
+                    throw new InvalidOperationException("This vault already has a master password.");
+                }
+                Ini.WriteString(Transaction, "PasswordManager.MasterSalt", Convert.ToBase64String(Salt));
+                Ini.WriteString(Transaction, "PasswordManager.MasterHash", Convert.ToBase64String(CreateVerifier(Key)));
+                Ini.WriteInteger(Transaction, "PasswordManager.KdfIterations", Iterations);
+            });
+        }
+        catch
+        {
+            CryptographicOperations.ZeroMemory(Key);
+            throw;
+        }
+        Lock();
         fKey = Key;
     }
     /// <summary>
@@ -129,32 +188,20 @@ static public class VaultService
     /// </summary>
     static public bool Unlock(string Password)
     {
-        if (string.IsNullOrEmpty(Password))
-            return false;
-        string SaltText = new DbIni(Db.GetDefaultConnectionInfo()).ReadString("PasswordManager.MasterSalt", "");
-        string HashText = new DbIni(Db.GetDefaultConnectionInfo()).ReadString("PasswordManager.MasterHash", "");
-        int Iterations = GetConfigInteger("PasswordManager.KdfIterations", 100000);
-        if (string.IsNullOrWhiteSpace(SaltText) || string.IsNullOrWhiteSpace(HashText))
-            return false;
-        byte[] Salt;
-        byte[] StoredVerifier;
-        try
-        {
-            Salt = Convert.FromBase64String(SaltText);
-            StoredVerifier = Convert.FromBase64String(HashText);
-        }
-        catch (FormatException)
+        Lock();
+        var Master = ReadMaster();
+        if (string.IsNullOrEmpty(Password) || Master == null)
         {
             return false;
         }
-        byte[] Key = DeriveKey(Password, Salt, Iterations);
-        byte[] Verifier = CreateVerifier(Key);
-        bool Result = CryptographicOperations.FixedTimeEquals(Verifier, StoredVerifier);
-        if (Result)
-            fKey = Key;
-        else
+        byte[] Key = DeriveKey(Password, Master.Value.Salt, Master.Value.Iterations);
+        if (!CryptographicOperations.FixedTimeEquals(CreateVerifier(Key), Master.Value.Verifier))
+        {
             CryptographicOperations.ZeroMemory(Key);
-        return Result;
+            return false;
+        }
+        fKey = Key;
+        return true;
     }
     /// <summary>
     /// Locks the vault and forgets the runtime key.
@@ -172,8 +219,20 @@ static public class VaultService
     {
         if (string.IsNullOrEmpty(PlainText))
             return string.Empty;
-        if (PlainText.StartsWith(Prefix, StringComparison.Ordinal))
-            return PlainText;
+        return Encrypt(PlainText, default);
+    }
+    /// <summary>
+    /// Authenticates a complete export separately from individual credential fields.
+    /// </summary>
+    internal static string EncryptExport(string Json)
+    {
+        return Encrypt(Json, "PasswordManager.Export.v1"u8);
+    }
+    /// <summary>
+    /// Encrypts a value with its intended use as authenticated data.
+    /// </summary>
+    static string Encrypt(string PlainText, ReadOnlySpan<byte> Purpose)
+    {
         if (fKey == null)
             throw new InvalidOperationException("The vault is locked.");
         byte[] Nonce = RandomNumberGenerator.GetBytes(12);
@@ -182,7 +241,7 @@ static public class VaultService
         byte[] Tag = new byte[16];
         using (AesGcm Aes = new(fKey, 16))
         {
-            Aes.Encrypt(Nonce, PlainBytes, CipherBytes, Tag);
+            Aes.Encrypt(Nonce, PlainBytes, CipherBytes, Tag, Purpose);
         }
         byte[] Payload = new byte[Nonce.Length + Tag.Length + CipherBytes.Length];
         Buffer.BlockCopy(Nonce, 0, Payload, 0, Nonce.Length);
@@ -197,18 +256,38 @@ static public class VaultService
     {
         if (string.IsNullOrEmpty(CipherText))
             return string.Empty;
-        if (!CipherText.StartsWith(Prefix, StringComparison.Ordinal))
-            return CipherText;
+        return Decrypt(CipherText, default);
+    }
+    /// <summary>
+    /// Opens an authenticated export from the unlocked vault.
+    /// </summary>
+    internal static string DecryptExport(string CipherText)
+    {
+        return Decrypt(CipherText, "PasswordManager.Export.v1"u8);
+    }
+    /// <summary>
+    /// Requires a complete authenticated payload before returning any plaintext.
+    /// </summary>
+    static string Decrypt(string CipherText, ReadOnlySpan<byte> Purpose)
+    {
+        if (CipherText == null || !CipherText.StartsWith(Prefix, StringComparison.Ordinal))
+        {
+            throw new InvalidDataException("Missing encrypted vault data.");
+        }
         if (fKey == null)
             throw new InvalidOperationException("The vault is locked.");
         byte[] Payload = Convert.FromBase64String(CipherText[Prefix.Length..]);
+        if (Payload.Length < 28)
+        {
+            throw new InvalidDataException("Incomplete encrypted vault data.");
+        }
         byte[] Nonce = Payload[..12];
         byte[] Tag = Payload[12..28];
         byte[] CipherBytes = Payload[28..];
         byte[] PlainBytes = new byte[CipherBytes.Length];
         using (AesGcm Aes = new(fKey, 16))
         {
-            Aes.Decrypt(Nonce, CipherBytes, Tag, PlainBytes);
+            Aes.Decrypt(Nonce, CipherBytes, Tag, PlainBytes, Purpose);
         }
         return Encoding.UTF8.GetString(PlainBytes);
     }

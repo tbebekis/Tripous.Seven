@@ -63,6 +63,41 @@ static public class CredentialTransferService
         Store.ExecSql(Transaction, SqlText, Params);
     }
 
+    /// <summary>
+    /// Checks the complete snapshot before writing a file or replacing any rows.
+    /// </summary>
+    static void Validate(CredentialTransferFile File)
+    {
+        if (File?.Categories == null || File.Credentials == null)
+        {
+            throw new InvalidDataException("Missing vault export data.");
+        }
+
+        HashSet<int> Categories = new();
+        HashSet<string> Names = new();
+        foreach (CredentialTransferCategoryRow Category in File.Categories)
+        {
+            if (Category == null || string.IsNullOrWhiteSpace(Category.Name) ||
+                !Categories.Add(Category.Id) || !Names.Add(Category.Name))
+            {
+                throw new InvalidDataException("Invalid category in vault export.");
+            }
+        }
+
+        HashSet<string> Credentials = new();
+        foreach (CredentialTransferRow Item in File.Credentials)
+        {
+            if (Item == null || string.IsNullOrWhiteSpace(Item.Id) || !Credentials.Add(Item.Id) ||
+                !Categories.Contains(Item.CategoryId) || string.IsNullOrWhiteSpace(Item.Title) ||
+                Item.CreatedAt == default || Item.UpdatedAt == default || Item.Password == null || Item.Notes == null)
+            {
+                throw new InvalidDataException("Invalid credential in vault export.");
+            }
+            VaultService.Decrypt(Item.Password);
+            VaultService.Decrypt(Item.Notes);
+        }
+    }
+
     // ● static public
     /// <summary>
     /// Returns the fixed export file path used by this sample.
@@ -76,7 +111,11 @@ static public class CredentialTransferService
     /// </summary>
     static public string Export(SqlStore Store)
     {
-        DataTable CategoryTable = Store.Select(@"
+        CredentialTransferFile TransferFile = new();
+        using (SqlTransactionContext Context = Store.BeginTransactionContext())
+        {
+            VaultService.RequireUnlockedVault(Store, Context.Transaction);
+            DataTable tblCategories = Store.Select(Context.Transaction, @"
                                              select
                                                  Id,
                                                  Name,
@@ -84,7 +123,7 @@ static public class CredentialTransferService
                                              from Category
                                              order by DisplayOrder
                                              ");
-        DataTable CredentialTable = Store.Select(@"
+            DataTable tblCredentials = Store.Select(Context.Transaction, @"
                                                select
                                                    Id,
                                                    CategoryId,
@@ -98,16 +137,22 @@ static public class CredentialTransferService
                                                from Credential
                                                order by Title
                                                ");
-        CredentialTransferFile TransferFile = new();
-        foreach (DataRow Row in CategoryTable.Rows)
-            TransferFile.Categories.Add(CreateCategoryRow(Row));
-        foreach (DataRow Row in CredentialTable.Rows)
-            TransferFile.Credentials.Add(CreateCredentialRow(Row));
+            foreach (DataRow Row in tblCategories.Rows)
+            {
+                TransferFile.Categories.Add(CreateCategoryRow(Row));
+            }
+            foreach (DataRow Row in tblCredentials.Rows)
+            {
+                TransferFile.Credentials.Add(CreateCredentialRow(Row));
+            }
+            Context.Commit();
+        }
 
+        Validate(TransferFile);
+        string Payload = VaultService.EncryptExport(JsonSerializer.Serialize(TransferFile));
         string FilePath = GetExportFilePath();
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(FilePath));
-        JsonSerializerOptions Options = new() { WriteIndented = true };
-        File.WriteAllText(FilePath, JsonSerializer.Serialize(TransferFile, Options), Encoding.UTF8);
+        File.WriteAllText(FilePath, JsonSerializer.Serialize(Payload), Encoding.UTF8);
         return FilePath;
     }
     /// <summary>
@@ -119,15 +164,30 @@ static public class CredentialTransferService
         if (!File.Exists(FilePath))
             throw new InvalidOperationException($"Export file not found: {FilePath}");
         string JsonText = File.ReadAllText(FilePath, Encoding.UTF8);
-        CredentialTransferFile TransferFile = JsonSerializer.Deserialize<CredentialTransferFile>(JsonText) ?? new();
+        CredentialTransferFile TransferFile;
+        try
+        {
+            string Payload = VaultService.DecryptExport(JsonSerializer.Deserialize<string>(JsonText));
+            TransferFile = JsonSerializer.Deserialize<CredentialTransferFile>(Payload);
+            Validate(TransferFile);
+        }
+        catch (Exception Error) when (Error is JsonException or CryptographicException or FormatException)
+        {
+            throw new InvalidDataException("Invalid export. Select an authenticated export from this vault.", Error);
+        }
         using (SqlTransactionContext Context = Store.BeginTransactionContext())
         {
+            VaultService.RequireUnlockedVault(Store, Context.Transaction);
             Store.ExecSql(Context.Transaction, "delete from Credential");
             Store.ExecSql(Context.Transaction, "delete from Category");
             foreach (CredentialTransferCategoryRow Item in TransferFile.Categories)
+            {
                 InsertCategory(Store, Context.Transaction, Item);
+            }
             foreach (CredentialTransferRow Item in TransferFile.Credentials)
+            {
                 InsertCredential(Store, Context.Transaction, Item);
+            }
             Context.Commit();
         }
         return TransferFile.Credentials.Count;

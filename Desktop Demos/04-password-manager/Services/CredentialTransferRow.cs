@@ -53,10 +53,12 @@ public class CredentialTransferFile
     /// <summary>
     /// Gets or sets the exported category rows.
     /// </summary>
+    [System.Text.Json.Serialization.JsonRequired]
     public List<CredentialTransferCategoryRow> Categories { get; set; } = [];
     /// <summary>
     /// Gets or sets the exported credential rows.
     /// </summary>
+    [System.Text.Json.Serialization.JsonRequired]
     public List<CredentialTransferRow> Credentials { get; set; } = [];
 }
 
