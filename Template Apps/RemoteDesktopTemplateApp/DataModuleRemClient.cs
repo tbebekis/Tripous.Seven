@@ -184,10 +184,7 @@ public sealed class DataModuleRemClient
     public async Task<LocatorResult> SearchLocatorAsync(FieldDef Field, LocatorRequest Search, CancellationToken Cancellation = default)
     {
         RemoteRequest Request = CreateReferenceRequest("Locator.Execute", Field);
-        Request["KeyValue"] = Search.KeyValue;
-        Request["SearchTerm"] = Search.SearchTerm;
-        Request["SearchField"] = Search.SearchField;
-        Request["IsMultiRow"] = Search.IsMultiRow;
+        LocatorExecute.SetSearchParams(Request, Search);
         JsonObject Response = await fApi.ExecuteAsync(Request, Cancellation);
         if (Response["IsSuccess"]?.GetValue<bool>() != true)
         {

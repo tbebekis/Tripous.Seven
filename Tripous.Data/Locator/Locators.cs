@@ -34,6 +34,22 @@ static public class Locators
             return new LocatorResult { Status = LocatorResultStatus.InvalidContext, Message = "A registered locator name is required." };
 
         Definition.CheckDescriptor();
+        if (Definition.Parameters.Count > 0)
+        {
+            LocatorContext Bound = Request.Context.Bind(Definition);
+            if (Bound.Parameters.Values.Any(Value => Value == null))
+            {
+                return new LocatorResult { Status = LocatorResultStatus.NoResult };
+            }
+            Request = new LocatorRequest
+            {
+                Context = Bound,
+                KeyValue = Request.KeyValue,
+                SearchTerm = Request.SearchTerm,
+                SearchField = Request.SearchField,
+                IsMultiRow = Request.IsMultiRow
+            };
+        }
         Locator Engine = TypeStore.CreateInstance<Locator>(Definition.ClassName);
         return Engine.Execute(Definition, Request);
     }

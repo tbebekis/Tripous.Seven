@@ -78,11 +78,22 @@ public class Locator
         }
 
         SqlStore Store = CreateStore(Request.Context);
+        if (SqlParamScanner.Scan(Definition.Source, SqlProvider.GlobalPrefix, Store.Provider.ServerType)
+            .Any(Item => Item.Name.IsSameText("TripousLocatorValue")))
+        {
+            throw new InvalidOperationException("TripousLocatorValue is reserved for locator searches.");
+        }
         SqlParams Params = new();
         foreach (var Item in Request.Context.Params)
         {
-            if (!string.Equals(Item.Key, "ConnectionName", StringComparison.OrdinalIgnoreCase))
+            if (Item.Key.IsSameText("TripousLocatorValue"))
+            {
+                throw new InvalidOperationException("TripousLocatorValue is reserved for locator searches.");
+            }
+            if (!Item.Key.IsSameText("ConnectionName") && !Item.Key.IsSameText("Row") && !Item.Key.IsSameText("DataRow"))
+            {
                 Params.Add(Item.Key, Item.Value);
+            }
         }
 
         string Sql = GetSql(Definition, Store, SearchFields, "TripousLocatorValue", ByKey);

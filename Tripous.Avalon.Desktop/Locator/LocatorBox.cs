@@ -261,20 +261,13 @@ public class LocatorBox: UserControl
     protected virtual LocatorRequest CreateRequest(TextBox TextBox)
     {
         string FieldName = TextBox?.Tag as string;
-        LocatorRequest Result = new()
+        return new LocatorRequest
         {
-            Context = new LocatorContext(LocatorDef?.Name),
+            Context = LocatorContext.FromRow(LocatorDef, ContextRowProvider?.CurrentRow),
             SearchField = FieldName,
             SearchTerm = GetLogSearchTerm(TextBox?.Text),
             IsMultiRow = true,
         };
-        DataRow Row = ContextRowProvider?.CurrentRow;
-        if (Row != null)
-        {
-            Result.Context.Params["Row"] = Row;
-            Result.Context.Params["DataRow"] = Row;
-        }
-        return Result;
     }
     /// <summary>
     /// Assigns a selected source row.
@@ -357,12 +350,12 @@ public class LocatorBox: UserControl
     {
         int Version = fRemoteSearchVersion;
         DataRow Row = ContextRowProvider?.CurrentRow;
-        LocatorRequest Request = CreateRequest(TextBox);
         try
         {
+            LocatorRequest Request = CreateRequest(TextBox);
             LocatorResult Result = await RemoteSearchAsync(Request);
             if (Version != fRemoteSearchVersion || !ReferenceEquals(Row, ContextRowProvider?.CurrentRow)
-                || TopLevel.GetTopLevel(this) == null)
+                || TopLevel.GetTopLevel(this) == null || !Request.Context.Matches(LocatorDef, Row))
             {
                 Result.Table?.Dispose();
                 return;

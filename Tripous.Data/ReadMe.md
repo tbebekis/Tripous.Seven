@@ -14,6 +14,20 @@ The only Tripous project this library references is [Tripous](../Tripous/ReadMe.
 
 Use [MiniCrm.Lib](../Samples/MiniCrm/MiniCrm.Lib/ReadMe.md) as a small example and [Tripous.Tests](../Tests/Tripous.Tests/ReadMe.md) for framework regression checks.
 
+## Locator parameters
+
+Declare each input on the locator. The last argument names a field on the edited row.
+
+```csharp
+Locator.Source = @"
+    select Id, CustomerId, FirstName, LastName
+    from Contact
+    where CustomerId = :CustomerId";
+Locator.AddParameter("CustomerId", DataFieldType.String, "CustomerId");
+```
+
+The desktop editor and grid use `LocatorContext.FromRow` for each search and key resolution. Missing, null or blank inputs yield `NoResult`. A specialized locator still receives the local row and can supply its own SQL parameters. The names `Row`, `DataRow`, `ConnectionName` and `TripousLocatorValue` are reserved.
+
 ## SELECT result columns
 
 `SqlStore.Select`, `SelectTo` and list queries load column names, types and rows without inferring primary keys or uniqueness from the source tables. A join can repeat an identifier, a projection can omit part of a key, and `UNION ALL` can return identical rows. All of these rows belong in the result.

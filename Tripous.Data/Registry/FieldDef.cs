@@ -139,6 +139,13 @@ public class FieldDef : BaseDef
             LocatorDef Definition = DataRegistry.Locators.Find(Locator)
                 ?? throw new InvalidOperationException($"Field '{Name}' refers to unregistered locator '{Locator}'.");
             Definition.CheckDescriptor();
+            foreach (LocatorParameterDef Parameter in Definition.Parameters)
+            {
+                if (TableDef != null && !TableDef.Fields.Contains(Parameter.SourceField))
+                {
+                    throw new InvalidOperationException($"Missing locator source field '{Parameter.SourceField}' for '{Name}'.");
+                }
+            }
         }
         if (!string.IsNullOrWhiteSpace(SnapshotOf))
         {

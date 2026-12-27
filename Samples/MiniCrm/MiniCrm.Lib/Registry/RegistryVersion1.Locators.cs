@@ -19,7 +19,11 @@ public partial class RegistryVersion1
         Locator.AddSearchFields("Code", "Name");
 
         Locator = DataRegistry.AddLocator("Contact");
-        Locator.Source = "Contact";
+        Locator.Source = @"
+            select Id, CustomerId, FirstName, LastName
+            from Contact
+            where CustomerId = :CustomerId";
+        Locator.AddParameter("CustomerId", DataFieldType.String, "CustomerId");
         Locator.KeyField = "Id";
         Locator.Form = "Contact";
         Locator.Add("Id", DataFieldType.String);

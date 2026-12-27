@@ -48,22 +48,13 @@ public class GroupGridLocatorInplaceEditor: GroupGridDropDownInplaceEditorBase
     }
     LocatorRequest CreateRequest(string SearchTerm)
     {
-        LocatorRequest Result = new()
+        return new LocatorRequest
         {
-            Context = new LocatorContext(fLocatorDef?.Name),
+            Context = LocatorContext.FromRow(fLocatorDef, fTargetRowView?.Row),
             SearchField = fSearchField,
             SearchTerm = SearchTerm,
             IsMultiRow = true,
         };
-
-        DataRow Row = fTargetRowView?.Row;
-        if (Row != null)
-        {
-            Result.Context.Params["Row"] = Row;
-            Result.Context.Params["DataRow"] = Row;
-        }
-
-        return Result;
     }
     void SetText(string Text)
     {
@@ -149,7 +140,7 @@ public class GroupGridLocatorInplaceEditor: GroupGridDropDownInplaceEditorBase
             LocatorResult Result = fSearchAsync != null
                 ? await fSearchAsync(Request)
                 : Locators.Execute(fLocatorDef, Request);
-            if (Version != fSearchVersion)
+            if (Version != fSearchVersion || !Request.Context.Matches(fLocatorDef, fTargetRowView?.Row))
             {
                 Result.Table?.Dispose();
                 return;

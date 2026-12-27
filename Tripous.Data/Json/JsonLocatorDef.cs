@@ -41,6 +41,16 @@ public class JsonLocatorDef
                 ResultFields.Insert(0, KeyField);
             ListVisibleFields.AddRange(Source.GetListVisibleFields());
 
+            foreach (LocatorParameterDef Parameter in Source.Parameters)
+            {
+                Parameters.Add(new JsonLocatorParameter
+                {
+                    Name = Parameter.Name,
+                    DataType = Parameter.DataType,
+                    SourceField = Parameter.SourceField
+                });
+            }
+
             foreach (LocatorFieldDef FieldDef in Source.Fields)
                 Fields.Add(new JsonLocatorField(FieldDef));
         }
@@ -55,6 +65,11 @@ public class JsonLocatorDef
     }
 
     // ● properties
+    /// <summary>
+    /// Gets or sets the row bindings without exposing SQL or runtime values.
+    /// </summary>
+    public List<JsonLocatorParameter> Parameters { get; set; } = [];
+
     /// <summary>
     /// The locator name.
     /// </summary>
@@ -107,4 +122,25 @@ public class JsonLocatorDef
     /// The fields displayed by locator list UIs.
     /// </summary>
     public List<string> ListVisibleFields { get; set; } = [];
+}
+
+/// <summary>
+/// Describes one locator input for remote editors.
+/// </summary>
+public class JsonLocatorParameter
+{
+    /// <summary>
+    /// Gets or sets the declared parameter name.
+    /// </summary>
+    public string Name { get; set; }
+
+    /// <summary>
+    /// Gets or sets the declared DataFieldType.
+    /// </summary>
+    public DataFieldType DataType { get; set; }
+
+    /// <summary>
+    /// Gets or sets the source field on the edited row.
+    /// </summary>
+    public string SourceField { get; set; }
 }

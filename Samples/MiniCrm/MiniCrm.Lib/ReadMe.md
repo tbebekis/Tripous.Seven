@@ -12,6 +12,8 @@ MiniCrm.Lib is the shared data library for the Mini CRM sample. [MiniCrm.App](..
 
 The Customer module owns Contact and Activity detail rows. Both details also have standalone data modules. Activity Type is a lookup, while Customer and Contact are locators that return IDs and display fields. The desktop host uses these registrations to build its forms and supplies the session's `UserContext` when opening a module.
 
+[The Contact locator](Registry/RegistryVersion1.Locators.cs) reads `CustomerId` from the current Activity row, both in the standalone editor and in the Customer detail grid. It offers only that customer’s contacts. Without a customer it returns no matches, even for an exact contact ID.
+
 ## Build and use
 
 ```bash

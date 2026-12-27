@@ -817,17 +817,26 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
             {
                 LocatorRequest Request = new()
                 {
-                    Context = new LocatorContext(Context.Binding.LocatorDef.Name),
+                    Context = LocatorContext.FromRow(Context.Binding.LocatorDef, Context.Binding.Table.CurrentRow),
                     KeyValue = Value,
                     IsMultiRow = false,
                 };
-                Request.Context.Params["Row"] = Context.Binding.Table.CurrentRow;
-                Request.Context.Params["DataRow"] = Context.Binding.Table.CurrentRow;
                 LocatorResult Result = Locators.Execute(Context.Binding.LocatorDef, Request);
-                if (Result.HasSingleResult)
-                    Mapper.Apply(Context.Binding.LocatorMapPlan, Result.Table.Rows[0], Context.Binding.Table.CurrentRow);
-                else
-                    Context.Binding.Table.CurrentRow[Context.Binding.FieldName] = Value;
+                using (MemTable tblMatches = Result.Table)
+                {
+                    if (Result.HasSingleResult)
+                    {
+                        Mapper.Apply(Context.Binding.LocatorMapPlan, tblMatches.Rows[0], Context.Binding.Table.CurrentRow);
+                    }
+                    else if (Context.Binding.LocatorDef.Parameters.Count == 0)
+                    {
+                        Context.Binding.Table.CurrentRow[Context.Binding.FieldName] = Value;
+                    }
+                    else
+                    {
+                        throw new InvalidOperationException(Result.Message ?? "The selected reference was not found.");
+                    }
+                }
             }
 
             RefreshReferenceBinding(Context);
@@ -1500,11 +1509,15 @@ public class ItemPage : UserControl, IReferenceContextMenuHost, IGridHandler
 
         try
         {
-            LocatorRequest Request = new() { KeyValue = Value };
+            LocatorRequest Request = new()
+            {
+                Context = LocatorContext.FromRow(Command.Binding.LocatorDef, Target),
+                KeyValue = Value
+            };
             LocatorResult Result = await LoadReferenceAsync(() => Context.DetailReferences.SearchLocatorAsync(Command.Binding.FieldDef, Request));
             using (MemTable tblMatches = Result.Table)
             {
-                if (!CanApply())
+                if (!CanApply() || !Request.Context.Matches(Command.Binding.LocatorDef, Target))
                 {
                     return;
                 }

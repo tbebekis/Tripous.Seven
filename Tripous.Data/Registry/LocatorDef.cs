@@ -98,6 +98,15 @@ public class LocatorDef : BaseDef
         if (ResultFields.Count == 0)
             throw new InvalidOperationException($"{nameof(LocatorDef)} {Name} has no {nameof(ResultFields)}.");
 
+        Parameters.CheckDescriptors();
+        HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase);
+        foreach (LocatorParameterDef Parameter in Parameters)
+        {
+            if (!Names.Add(Parameter.Name))
+            {
+                throw new InvalidOperationException($"Duplicate locator parameter '{Parameter.Name}'.");
+            }
+        }
         Fields.CheckDescriptors();
         CheckFieldExists(KeyField, nameof(KeyField));
         CheckFieldsExist(GetSearchFields(IsMultiRow: false), nameof(SingleRowSearchFields));
@@ -114,6 +123,17 @@ public class LocatorDef : BaseDef
 
         foreach (LocatorFieldDef FieldDef in Fields)
             FieldDef.LocatorDef = this;
+    }
+    /// <summary>
+    /// Declares a scalar parameter supplied by the edited row.
+    /// </summary>
+    public LocatorParameterDef AddParameter(string Name, DataFieldType DataType, string SourceField)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(Name);
+        LocatorParameterDef Parameter = Parameters.FindOrAdd(Name);
+        Parameter.DataType = DataType;
+        Parameter.SourceField = SourceField;
+        return Parameter;
     }
     /// <summary>
     /// Adds a field to the locator.
@@ -219,6 +239,11 @@ public class LocatorDef : BaseDef
     }
 
     // ● properties
+    /// <summary>
+    /// Gets or sets the declared inputs for this locator.
+    /// </summary>
+    public DefList<LocatorParameterDef> Parameters { get; set; } = new();
+
     /// <summary>
     /// Gets or sets the class name of the locator implementation.
     /// </summary>
