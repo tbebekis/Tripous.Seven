@@ -252,14 +252,23 @@ internal sealed class RemoteFormDataModule : IDataModule, IDetailReferenceSource
     public async Task<DataRow> AddDetailAsync(MemTable Table)
     {
         MemTable Master = Table.Master;
-        if (Master?.CurrentRow == null)
+        DataRow Parent = Master?.CurrentRow;
+        if (Parent == null)
         {
             throw new InvalidOperationException("Select the parent row before adding a detail.");
         }
 
-        string ParentId = Convert.ToString(Master.CurrentRow[Master.KeyField], System.Globalization.CultureInfo.InvariantCulture);
+        object ParentKey = Parent[Master.KeyField];
+        string ParentId = Convert.ToString(ParentKey, System.Globalization.CultureInfo.InvariantCulture);
         JsonDataModule Working = BuildWorkingPacket(Empty: false);
         JsonDataTable Prepared = await fClient.GetRowDefaultsAsync(Table.TableName, ParentId, Working);
+        if (Table.Master != Master || Master.CurrentRow != Parent
+            || Parent.RowState is DataRowState.Deleted or DataRowState.Detached
+            || !Equals(ParentKey, Parent[Master.KeyField]))
+        {
+            throw new InvalidOperationException("The parent row changed. Select the intended parent and add the detail again.");
+        }
+
         using (DataTable tblDefaults = Table.Clone())
         {
             Prepared.RowsTo(tblDefaults);

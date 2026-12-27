@@ -129,7 +129,7 @@ static internal class AppHost
             Login.CultureCode = ReadLastLoginCulture(Info.SupportedCultures);
             SignedIn = await TryDevelopmentSignInAsync(ApiAddress, Login, Cancellation);
         }
-        while (!Cancellation.IsCancellationRequested)
+        while (SignedIn || !Cancellation.IsCancellationRequested)
         {
             if (!SignedIn)
             {
@@ -169,16 +169,12 @@ static internal class AppHost
                 }
             }
 
-            if (Cancellation.IsCancellationRequested)
-            {
-                return null;
-            }
-
             if (SignedIn)
             {
-                string UserLevel;
                 try
                 {
+                    Cancellation.ThrowIfCancellationRequested();
+                    string UserLevel;
                     Info = await Api.GetStartupInfo(true, Cancellation);
                     if (Info.Step != StartupStep.Ready)
                     {
@@ -189,36 +185,55 @@ static internal class AppHost
                     ApplyStartupSettings(Settings);
                     (Login.CultureCode, UserLevel) = await LoadStringResourcesAsync(Cancellation);
                     await LoadRegistryAsync(Cancellation);
+
+                    ConnectionSettings.Remember(ApiAddress);
+                    MainWindow Main = new()
+                    {
+                        Title = $"Mini CRM — {Login.UserName}",
+                    };
+                    Main.UpdateSessionStatus(Sys.GetAssemblyReleaseVersion(typeof(AppHost).Assembly),
+                        ApiAddress.GetLeftPart(UriPartial.Authority), Login.UserName, UserLevel, Login.CultureCode);
+                    RegisterCommands(Main, Login.UserName, UserLevel);
+                    Main.Closing += MainWindowClosing;
+                    Desktop.MainWindow = Main;
+                    Ui.MainWindow = Main;
+                    Main.Show();
+                    fSignedIn = true;
                 }
                 catch (OperationCanceledException) when (Cancellation.IsCancellationRequested)
                 {
+                    await SignOutAfterStartupFailureAsync(Api);
                     return null;
                 }
                 catch (Exception Error)
                 {
+                    await SignOutAfterStartupFailureAsync(Api);
                     await MessageBox.Error(Error, Owner);
-                    Owner.Close();
-                    return null;
                 }
 
-                ConnectionSettings.Remember(ApiAddress);
-                fSignedIn = true;
-                MainWindow Main = new()
-                {
-                    Title = $"Mini CRM — {Login.UserName}",
-                };
-                Main.UpdateSessionStatus(Sys.GetAssemblyReleaseVersion(typeof(AppHost).Assembly),
-                    ApiAddress.GetLeftPart(UriPartial.Authority), Login.UserName, UserLevel, Login.CultureCode);
-                RegisterCommands(Main, Login.UserName, UserLevel);
-                Main.Closing += MainWindowClosing;
-                Desktop.MainWindow = Main;
-                Ui.MainWindow = Main;
-                Main.Show();
                 Owner.Close();
                 return null;
             }
         }
         return null;
+    }
+
+    /// <summary>
+    /// Attempts to revoke the session without hiding the startup failure.
+    /// </summary>
+    static async Task SignOutAfterStartupFailureAsync(WebApiClient Api)
+    {
+        try
+        {
+            using (CancellationTokenSource Timeout = new(TimeSpan.FromSeconds(3)))
+            {
+                await Api.SignOutAsync(Timeout.Token);
+            }
+        }
+        catch (Exception Error)
+        {
+            Sys.LogError(Error);
+        }
     }
 
     /// <summary>
@@ -682,12 +697,27 @@ static internal class AppHost
     static async Task ShowApplicationSettingsAsync(MainWindow Main)
     {
         string Text = await LoadSettingsJsonAsync();
+        bool Saved = false;
         await ConfigDialog.ShowJsonModal(Text, async Changes =>
         {
             await SaveSettingsJsonAsync(Changes);
+            Saved = true;
+        }, Main, Dialog => ConnectionSettings.EditAsync(Dialog, fHttp.BaseAddress));
+        if (!Saved)
+        {
+            return;
+        }
+
+        try
+        {
             ApplyStartupSettings(await LoadSettingsJsonAsync());
             Main.SetThemeSelection(fTheme);
-        }, Main, Dialog => ConnectionSettings.EditAsync(Dialog, fHttp.BaseAddress));
+        }
+        catch (Exception Error)
+        {
+            Sys.LogError(Error);
+            await MessageBox.Info("Settings were saved, but could not be refreshed. Sign in again to reload them.", Main);
+        }
     }
 
     /// <summary>

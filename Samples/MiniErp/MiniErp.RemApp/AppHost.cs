@@ -187,20 +187,47 @@ static internal partial class AppHost
             Login.Message = "Invalid user name or password.";
         }
 
-        Owner.SetStatus("Loading the Mini ERP workspace…");
-        ConnectionSettings.Remember(Address);
-        await LoadStringResourcesAsync(Api);
-        string Theme = ApplyTheme(await LoadSettingsAsync(Api));
-        var (Registry, Commands, Level, Culture, Views, OpenDashboard) = await LoadRegistryAsync(Api);
-        MainWindow Main = new() { Title = "Mini ERP Remote" };
-        Main.UpdateSessionStatus(Sys.GetAssemblyReleaseVersion(typeof(AppHost).Assembly),
-            Address.Authority, Login.UserName, Level.ToString(), Culture);
-        ConfigureWorkspace(Main, Api, Registry, Commands, Level, Login.UserName, Theme, Address, Views, OpenDashboard);
-        Ui.MainWindow = Main;
-        Desktop.MainWindow = Main;
-        Main.Show();
+        try
+        {
+            Owner.SetStatus("Loading the Mini ERP workspace…");
+            ConnectionSettings.Remember(Address);
+            await LoadStringResourcesAsync(Api);
+            string Theme = ApplyTheme(await LoadSettingsAsync(Api));
+            var (Registry, Commands, Level, Culture, Views, OpenDashboard) = await LoadRegistryAsync(Api);
+            MainWindow Main = new() { Title = "Mini ERP Remote" };
+            Main.UpdateSessionStatus(Sys.GetAssemblyReleaseVersion(typeof(AppHost).Assembly),
+                Address.Authority, Login.UserName, Level.ToString(), Culture);
+            ConfigureWorkspace(Main, Api, Registry, Commands, Level, Login.UserName, Theme, Address, Views, OpenDashboard);
+            Ui.MainWindow = Main;
+            Desktop.MainWindow = Main;
+            Main.Show();
+        }
+        catch
+        {
+            await SignOutAfterStartupFailureAsync(Api);
+            throw;
+        }
+
         Owner.Close();
         return null;
+    }
+
+    /// <summary>
+    /// Attempts to revoke the session without hiding the startup failure.
+    /// </summary>
+    static async Task SignOutAfterStartupFailureAsync(WebApiClient Api)
+    {
+        try
+        {
+            using (CancellationTokenSource Timeout = new(TimeSpan.FromSeconds(3)))
+            {
+                await Api.SignOutAsync(Timeout.Token);
+            }
+        }
+        catch (Exception Error)
+        {
+            Sys.LogError(Error);
+        }
     }
 
     /// <summary>

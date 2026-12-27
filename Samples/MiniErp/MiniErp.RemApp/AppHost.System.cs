@@ -45,11 +45,26 @@ static internal partial class AppHost
     /// </summary>
     static async Task ShowSettingsAsync(Window Owner, WebApiClient Api, Action<string> SelectTheme, Uri Address)
     {
+        bool Saved = false;
         await ConfigDialog.ShowJsonModal(await LoadSettingsAsync(Api), async Changes =>
         {
             await SaveSettingsAsync(Api, Changes);
-            SelectTheme(ApplyTheme(await LoadSettingsAsync(Api)));
+            Saved = true;
         }, Owner, Dialog => ConnectionSettings.EditAsync(Dialog, Address));
+        if (!Saved)
+        {
+            return;
+        }
+
+        try
+        {
+            SelectTheme(ApplyTheme(await LoadSettingsAsync(Api)));
+        }
+        catch (Exception Error)
+        {
+            Sys.LogError(Error);
+            await MessageBox.Info("Settings were saved, but could not be refreshed. Sign in again to reload them.", Owner);
+        }
     }
 
     /// <summary>
