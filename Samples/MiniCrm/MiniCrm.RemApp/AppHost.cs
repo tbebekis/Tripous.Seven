@@ -497,8 +497,34 @@ static internal class AppHost
         JsonObject Response = await Api.ExecuteAsync(Request, Cancellation);
         CheckOperationResponse(Response, "Could not load the string resources.");
         Dictionary<string, string> Resources = Json.Deserialize<Dictionary<string, string>>(Response["StringResources"].ToJsonString());
+        string CultureCode = Response["CultureCode"]?.GetValue<string>();
+        string UserLevel = Response["UserLevel"]?.GetValue<string>();
         Texts.Current = new SessionLocalizer(Resources);
-        return (Response["CultureCode"]?.GetValue<string>(), Response["UserLevel"]?.GetValue<string>());
+        return (CultureCode, UserLevel);
+    }
+
+    /// <summary>
+    /// Keeps a committed change successful if reloading the session dictionary fails.
+    /// </summary>
+    static async Task RefreshAfterTranslationChangeAsync()
+    {
+        try
+        {
+            await LoadStringResourcesAsync();
+        }
+        catch (Exception Error)
+        {
+            Sys.LogError(Error);
+            // Let the grid accept the change and the editor close before showing the warning.
+            Window Owner = Ui.MainWindow;
+            Ui.Post(async () =>
+            {
+                if (Owner?.IsVisible == true)
+                {
+                    await MessageBox.Info("The translation change was saved, but the session could not reload the translations. Sign in again to refresh them.", Owner);
+                }
+            });
+        }
     }
 
     /// <summary>
@@ -549,7 +575,7 @@ static internal class AppHost
         Request["ResKey"] = Key;
         Request["ResValue"] = Value;
         CheckOperationResponse(await Api.ExecuteAsync(Request), "Could not save the translation.");
-        await LoadStringResourcesAsync();
+        await RefreshAfterTranslationChangeAsync();
     }
 
     /// <summary>
@@ -560,7 +586,7 @@ static internal class AppHost
         RemoteRequest Request = new() { Id = Guid.NewGuid().ToString(), OperationName = "App.ResourceTranslations.Delete" };
         Request["ResKey"] = Key;
         CheckOperationResponse(await Api.ExecuteAsync(Request), "Could not delete the translations.");
-        await LoadStringResourcesAsync();
+        await RefreshAfterTranslationChangeAsync();
     }
 
     /// <summary>

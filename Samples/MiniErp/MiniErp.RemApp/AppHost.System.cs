@@ -111,6 +111,30 @@ static internal partial class AppHost
     }
 
     /// <summary>
+    /// Keeps a committed change successful if reloading the session dictionary fails.
+    /// </summary>
+    static async Task RefreshAfterTranslationChangeAsync(WebApiClient Api)
+    {
+        try
+        {
+            await LoadStringResourcesAsync(Api);
+        }
+        catch (Exception Error)
+        {
+            Sys.LogError(Error);
+            // Let the grid accept the change and the editor close before showing the warning.
+            Window Owner = Ui.MainWindow;
+            Ui.Post(async () =>
+            {
+                if (Owner?.IsVisible == true)
+                {
+                    await MessageBox.Info("The translation change was saved, but the session could not reload the translations. Sign in again to refresh them.", Owner);
+                }
+            });
+        }
+    }
+
+    /// <summary>
     /// Opens the shared translations form with the API as its source.
     /// </summary>
     static void OpenTranslations(Window Owner, AppFormPagerHandler Pager, WebApiClient Api)
@@ -123,11 +147,11 @@ static internal partial class AppHost
                 Request["ResKey"] = Key;
                 Request["ResValue"] = Value;
             });
-            await LoadStringResourcesAsync(Api);
+            await RefreshAfterTranslationChangeAsync(Api);
         }, async Key =>
         {
             await ExecuteSystemAsync(Api, "App.ResourceTranslations.Delete", Request => Request["ResKey"] = Key);
-            await LoadStringResourcesAsync(Api);
+            await RefreshAfterTranslationChangeAsync(Api);
         });
 
         FormContext Context = FormContext.Create(typeof(ResourceTranslationsForm), FormDisplayMode.TabItem, Caller: Owner, Tag: Source);
