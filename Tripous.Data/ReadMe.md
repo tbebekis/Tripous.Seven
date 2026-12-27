@@ -14,6 +14,10 @@ The only Tripous project this library references is [Tripous](../Tripous/ReadMe.
 
 Use [MiniCrm.Lib](../Samples/MiniCrm/MiniCrm.Lib/ReadMe.md) as a small example and [Tripous.Tests](../Tests/Tripous.Tests/ReadMe.md) for framework regression checks.
 
+## SQLite foreign keys
+
+The SQLite provider enables foreign keys when a connection string omits the option. This also applies to previously saved connections. Set `Foreign Keys=False` to disable enforcement for a connection. The provider leaves the saved settings unchanged.
+
 ## TableSet posting order
 
 `Delete`, `Commit` and `CommitBatch` use the same table order for deletions. Updates and inserts run in ascending `Level`, preserving declaration order within each level. Default deletes reverse the entire sequence. With `NoCascadeDeletes`, deletes follow the ascending order instead. The order of rows inside each table is unchanged.

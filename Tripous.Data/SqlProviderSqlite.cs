@@ -99,6 +99,7 @@ public class SqlProviderSqlite : SqlProvider
     }
     /// <summary>
     /// Resolves a SQLite file path while retaining connection options such as Pooling and Mode.
+    /// Enables foreign keys unless the connection string explicitly disables them.
     /// AppPath and Data resolve to the Seven application folder. BackUp is its BackUp subfolder.
     /// Relative paths follow the driver's DataDirectory setting when configured.
     /// In-memory, temporary and URI data sources are passed through to the driver.
@@ -106,6 +107,7 @@ public class SqlProviderSqlite : SqlProvider
     public override string NormalizeConnectionString(string ConnectionString)
     {
         SqliteConnectionStringBuilder Builder = new(ConnectionString);
+        Builder.ForeignKeys ??= true;
         if (HasFilePath(Builder))
         {
             string AppFolder = SysConfig.AppFolderPath;

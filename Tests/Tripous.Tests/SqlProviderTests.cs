@@ -347,6 +347,57 @@ public class SqlProviderTests
         Assert.DoesNotContain("@", Result);
     }
     /// <summary>
+    /// Checks the provider default and explicit choices on fresh connections from saved settings.
+    /// </summary>
+    [Theory]
+    [InlineData("", true)]
+    [InlineData(";Foreign Keys=True", true)]
+    [InlineData(";Foreign Keys=False", false)]
+    public void SqliteHonorsForeignKeySettings(string Option, bool Enabled)
+    {
+        string FilePath = Path.Combine(Path.GetTempPath(), $"tripous-connections-{Guid.NewGuid():N}.json");
+        string Settings = "Data Source=:memory:;Pooling=False" + Option;
+        try
+        {
+            DbConnections Saved = new();
+            Saved.Add(new DbConnectionInfo { Name = "Test", ConnectionString = Settings });
+            Saved.Save(FilePath);
+            DbConnections Loaded = new();
+            Loaded.Load(FilePath);
+            DbConnectionInfo Info = Loaded.Get("Test");
+            using (DbConnection Connection = Info.GetSqlProvider().CreateConnection(Info.NativeConnectionString))
+            {
+                // Some SQLite builds already enforce foreign keys even without a provider default.
+                Assert.Equal(Enabled, new SqliteConnectionStringBuilder(Connection.ConnectionString).ForeignKeys);
+                Connection.Open();
+                using (DbCommand Command = Connection.CreateCommand())
+                {
+                    Command.CommandText = "PRAGMA foreign_keys";
+                    Assert.Equal(Enabled ? 1L : 0L, Command.ExecuteScalar());
+                    Command.CommandText = @"
+                        CREATE TABLE Parent (Id INTEGER PRIMARY KEY);
+                        CREATE TABLE Child (ParentId INTEGER NOT NULL REFERENCES Parent(Id));";
+                    Command.ExecuteNonQuery();
+                    Command.CommandText = "INSERT INTO Child (ParentId) VALUES (42)";
+                    if (Enabled)
+                    {
+                        SqliteException Error = Assert.Throws<SqliteException>(() => Command.ExecuteNonQuery());
+                        Assert.Equal(787, Error.SqliteExtendedErrorCode);
+                    }
+                    else
+                    {
+                        Assert.Equal(1, Command.ExecuteNonQuery());
+                    }
+                }
+            }
+            Assert.Equal(Settings, Info.ConnectionString);
+        }
+        finally
+        {
+            File.Delete(FilePath);
+        }
+    }
+    /// <summary>
     /// Creates a file database once and leaves an existing database intact.
     /// </summary>
     [Fact]
