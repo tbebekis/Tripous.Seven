@@ -5,6 +5,7 @@
     <UserSecretsId>Tripous.Seven.MiniErp.WebApi</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../Shared/WebApiSetup.cs" Link="WebApiSetup.cs" />
     <InternalsVisibleTo Include="MiniErp.Tests" />
     <ProjectReference Include="../MiniErp.Lib/MiniErp.Lib.csproj" />
     <ProjectReference Include="../../../Tripous.RemoteOps/Tripous.RemoteOps.csproj" />

@@ -1,3 +1,4 @@
+using Tripous.Samples;
 using Microsoft.Data.Sqlite;
 
 namespace MiniErp.WebApi;
@@ -17,12 +18,16 @@ static internal class Program
             && Builder.Configuration.GetValue<bool>("MiniErp:UseLocalSampleDatabase")
             && string.IsNullOrWhiteSpace(Builder.Configuration.GetConnectionString("MiniErp"));
         DbConnectionInfo Connection = PrepareDatabase(Builder.Configuration, UseLocalSample);
-        ConfigureServices(Builder, Connection);
+        AppUserAccounts Accounts = null;
+        if (Connection != null)
+        {
+            Accounts = ConfigureServices(Builder, Connection);
+        }
 
         WebApplication App = Builder.Build();
         App.Use(async (Context, Next) =>
         {
-            if (Context.Request.Path.StartsWithSegments("/api") && !Context.Request.IsHttps)
+            if (!Context.Request.IsHttps && Context.Request.Path != "/health/ready")
             {
                 Context.Response.StatusCode = StatusCodes.Status400BadRequest;
                 return;
@@ -32,14 +37,26 @@ static internal class Program
             await Next(Context);
         });
         App.MapGet("/health/ready", () => Results.NoContent());
-        ApiEndpoints.Map(App, UseLocalSample);
+        WebApiSetup.Map(App, "MiniErp", "Mini ERP", () => Accounts, UseLocalSample);
+        if (Connection != null)
+        {
+            ApiEndpoints.Map(App, UseLocalSample);
+        }
+        else
+        {
+            App.MapGet("/api/startup", () =>
+            {
+                StartupInfo Info = StartupInfo.Resolve(true, null, false);
+                return Results.Json(Info, Json.CreateJsonOptions(Formatted: false));
+            });
+        }
         App.Run();
     }
 
     /// <summary>
     /// Configures authentication, key persistence, and remote operations.
     /// </summary>
-    static void ConfigureServices(WebApplicationBuilder Builder, DbConnectionInfo Connection)
+    static AppUserAccounts ConfigureServices(WebApplicationBuilder Builder, DbConnectionInfo Connection)
     {
         RemOp.Initialize();
         ReadModelOperation.Register();
@@ -60,12 +77,7 @@ static internal class Program
         RemoteOperations.Register(typeof(ChangePasswordOperation));
         AppSettings.RegisterDesktopPreferences();
         AppUserAccounts Accounts = new(Connection);
-        string Password = Builder.Configuration["MiniErp:Bootstrap:Password"];
-        if (!string.IsNullOrEmpty(Password) && !Accounts.HasUsers())
-        {
-            Accounts.CreateFirstAdministrator(Builder.Configuration["MiniErp:Bootstrap:UserName"],
-                Builder.Configuration["MiniErp:Bootstrap:FullName"], Password);
-        }
+        WebApiSetup.Bootstrap(Builder.Configuration, "MiniErp", Accounts);
 
         Builder.Services.AddSingleton(Connection);
         Builder.Services.AddSingleton(Accounts);
@@ -84,6 +96,7 @@ static internal class Program
             Protection.ProtectKeysWithCertificate(X509CertificateLoader.LoadPkcs12FromFile(
                 CertificatePath, Builder.Configuration["MiniErp:KeyCertificatePassword"]));
         }
+        return Accounts;
     }
 
     /// <summary>
@@ -106,7 +119,7 @@ static internal class Program
         }
         else if (string.IsNullOrWhiteSpace(ConnectionString))
         {
-            throw new InvalidOperationException("Configure ConnectionStrings:MiniErp or use the MiniErp.WebApi development launch profile.");
+            return null;
         }
 
         Sys.Initialize();

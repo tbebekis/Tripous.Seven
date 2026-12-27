@@ -1,3 +1,5 @@
+using Tripous.Samples;
+
 namespace MiniCrm.WebApi;
 
 /// <summary>
@@ -83,17 +85,9 @@ static internal class AppHost
             }
 
             Context.Response.Headers.CacheControl = "no-store";
-            PathString Path = Context.Request.Path;
-            if (Path.StartsWithSegments("/api") && !Path.StartsWithSegments("/api/startup")
-                && Database.GetReadyConnection() == null)
-            {
-                Context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-                return;
-            }
-
             await Next(Context);
         });
-        App.MapGet("/", ApiHomePage.Show);
+        WebApiSetup.Map(App, "MiniCrm", "Mini CRM", Database.GetAccounts, App.Environment.IsDevelopment());
         App.MapGet("/health/ready", () =>
         {
             return Results.NoContent();

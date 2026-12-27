@@ -8,6 +8,12 @@ a server-created `UserContext`.
 
 ## Run locally
 
+Open [the API home page](https://localhost:7443/) with the development profile.
+The HTTPS root shows the next setup step or `Ready`. With a missing connection
+or an empty account table, ordinary API requests return HTTP 503. The startup
+routes remain available under their existing access rules. The clients use
+`/health/ready` to detect the running host even during setup.
+
 Set `ConnectionStrings__MiniCrm` to a connection string and
 `MiniCrm__DbServerType` to the Tripous provider name if using a provider other
 than SQLite. For SQLite, an example value is

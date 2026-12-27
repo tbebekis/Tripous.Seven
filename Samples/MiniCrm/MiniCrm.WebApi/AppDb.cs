@@ -1,3 +1,4 @@
+using Tripous.Samples;
 using Microsoft.Data.Sqlite;
 
 namespace MiniCrm.WebApi;
@@ -45,11 +46,9 @@ internal sealed class AppDb : AppDbBase
     /// <inheritdoc />
     protected override void OnPrepared(AppUserAccounts Accounts)
     {
-        string Password = fConfiguration["MiniCrm:Bootstrap:Password"];
-        if (!fDevelopment && !string.IsNullOrEmpty(Password) && !Accounts.HasUsers())
+        if (!fDevelopment)
         {
-            Accounts.CreateFirstAdministrator(fConfiguration["MiniCrm:Bootstrap:UserName"],
-                fConfiguration["MiniCrm:Bootstrap:FullName"], Password);
+            WebApiSetup.Bootstrap(fConfiguration, "MiniCrm", Accounts);
         }
 
         Registry.RegisterDescriptors();
@@ -81,7 +80,7 @@ internal sealed class AppDb : AppDbBase
         }
         else
         {
-            throw new InvalidOperationException("Configure the MiniCrm database in ConnectionStrings:MiniCrm.");
+            Connection = null;
         }
 
         InitializeConnection(Connection, fConnectionFile, WaitForMissingDatabase: fDevelopment);
