@@ -14,6 +14,12 @@ The only Tripous project this library references is [Tripous](../Tripous/ReadMe.
 
 Use [MiniCrm.Lib](../Samples/MiniCrm/MiniCrm.Lib/ReadMe.md) as a small example and [Tripous.Tests](../Tests/Tripous.Tests/ReadMe.md) for framework regression checks.
 
+## TableSet posting order
+
+`Delete`, `Commit` and `CommitBatch` use the same table order for deletions. Updates and inserts run in ascending `Level`, preserving declaration order within each level. Default deletes reverse the entire sequence. With `NoCascadeDeletes`, deletes follow the ascending order instead. The order of rows inside each table is unchanged.
+
+Declare a referenced table before any dependent table at the same level. In MiniCrm, `Contact` and `Activity` are both details of `Customer`. Since `Activity.ContactId` references `Contact.Id`, declare `Contact` first. The default delete order is then `Activity`, `Contact`, `Customer`. The framework does not inspect foreign keys or enable SQL `ON DELETE CASCADE`.
+
 ## Locator parameters
 
 Declare each input on the locator. The last argument names a field on the edited row.

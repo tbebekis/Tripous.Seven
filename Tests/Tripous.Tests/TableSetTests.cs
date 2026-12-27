@@ -811,51 +811,83 @@ public class TableSetTests
         }
     }
     /// <summary>
-    /// Delete order follows the cascade flag for item delete and commit.
+    /// A second detail references the first at the same level. Default deletes must satisfy
+    /// the foreign keys. Disable enforcement only to observe the full NoCascadeDeletes order.
     /// </summary>
     [Theory]
-    [InlineData(true, true)]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    [InlineData(false, false)]
-    public void DeleteOrderFollowsCascadeFlag(bool CascadeDeletes, bool DeleteItem)
+    [InlineData(true, "Delete")]
+    [InlineData(false, "Delete")]
+    [InlineData(true, "Commit")]
+    [InlineData(false, "Commit")]
+    [InlineData(true, "CommitBatch")]
+    [InlineData(false, "CommitBatch")]
+    public void DeleteOrderFollowsCascadeFlag(bool CascadeDeletes, string Operation)
     {
         string FilePath = Path.Combine(Path.GetTempPath(), $"tripous-delete-order-{Guid.NewGuid():N}.db");
         try
         {
-            SqlStore Store = new(new DbConnectionInfo { Name = "DeleteOrder", ConnectionString = $"Data Source={FilePath};Pooling=False;Foreign Keys=False" });
+            SqlStore Store = new(new DbConnectionInfo { Name = "DeleteOrder", ConnectionString = $"Data Source={FilePath};Pooling=False;Foreign Keys={CascadeDeletes}" });
             CreateIntegerTreeTables(Store);
+            Store.ExecSql(@"
+                CREATE TABLE Sibling (
+                    Id INTEGER PRIMARY KEY,
+                    ItemId INTEGER NOT NULL REFERENCES Item(Id),
+                    DetailId INTEGER NOT NULL REFERENCES Detail(Id)
+                );
+                CREATE TRIGGER AuditSibling AFTER DELETE ON Sibling
+                BEGIN
+                    INSERT INTO Audit (Message) VALUES ('Sibling');
+                END");
             Store.ExecSql("CREATE TRIGGER AuditItem AFTER DELETE ON Item BEGIN INSERT INTO Audit (Message) VALUES ('Item'); END");
             Store.ExecSql("CREATE TRIGGER AuditDetail AFTER DELETE ON Detail BEGIN INSERT INTO Audit (Message) VALUES ('Detail'); END");
             Store.ExecSql("CREATE TRIGGER AuditSubDetail AFTER DELETE ON SubDetail BEGIN INSERT INTO Audit (Message) VALUES ('SubDetail'); END");
             Store.ExecSql("INSERT INTO Item VALUES (1, 'Item')");
             Store.ExecSql("INSERT INTO Detail VALUES (11, 1, 'Detail')");
             Store.ExecSql("INSERT INTO SubDetail VALUES (111, 11, 'Sub')");
-            var (Item, Detail, SubDetail) = CreateIntegerItemTree();
+            Store.ExecSql("INSERT INTO Sibling VALUES (12, 1, 11)");
+            var (tblItem, tblDetail, tblSubDetail) = CreateIntegerItemTree();
+            MemTable tblSibling = new("Sibling") { DetailFields = ["ItemId"] };
+            tblSibling.Columns.Add("Id", typeof(int));
+            tblSibling.Columns.Add("ItemId", typeof(int));
+            tblSibling.Columns.Add("DetailId", typeof(int));
+            tblSibling.Sqls.SelectSql = "SELECT Id, ItemId, DetailId FROM Sibling";
+            tblSibling.Sqls.DeleteRowSql = "DELETE FROM Sibling WHERE Id = :Id";
+            tblItem.AddDetail(tblSibling);
             TableSetFlags Flags = CascadeDeletes ? TableSetFlags.None : TableSetFlags.NoCascadeDeletes;
-            TableSet Set = new(Store, new MemTable("List"), Item, Flags);
-            TableSetResult Result;
-            if (DeleteItem)
+            TableSet Set = new(Store, new MemTable("List"), tblItem, Flags);
+            if (Operation == "Delete")
             {
-                Result = Set.Delete(1);
+                Assert.Equal(TableSetResultStatus.Success, Set.Delete(1).Status);
             }
             else
             {
                 Assert.Equal(TableSetResultStatus.Success, Set.Load(1).Status);
-                SubDetail.Rows[0].Delete();
-                Detail.Rows[0].Delete();
-                Result = Set.Commit(false);
+                tblSubDetail.Rows[0].Delete();
+                tblDetail.Rows[0].Delete();
+                tblSibling.Rows[0].Delete();
+                if (Operation == "CommitBatch")
+                {
+                    BatchCommitResult Result = Set.CommitBatch(new BatchCommitArgs(() => true, Id => false));
+                    Assert.Equal(BatchCommitStatus.Success, Result.Status);
+                    Assert.Equal(1, Result.CommittedCount);
+                }
+                else
+                {
+                    Assert.Equal(TableSetResultStatus.Success, Set.Commit(false).Status);
+                }
             }
-            Assert.Equal(TableSetResultStatus.Success, Result.Status);
-            string[] Actual = Store.Select("SELECT Message FROM Audit ORDER BY rowid").Rows.Cast<DataRow>().Select(Row => (string)Row["Message"]).ToArray();
-            string[] Expected = (CascadeDeletes, DeleteItem) switch
+
+            string[] Expected = (CascadeDeletes, Operation) switch
             {
-                (true, true) => new[] { "SubDetail", "Detail", "Item" },
-                (false, true) => new[] { "Item", "Detail", "SubDetail" },
-                (true, false) => new[] { "SubDetail", "Detail" },
-                _ => new[] { "Detail", "SubDetail" },
+                (true, "Delete") => ["SubDetail", "Sibling", "Detail", "Item"],
+                (false, "Delete") => ["Item", "Detail", "Sibling", "SubDetail"],
+                (true, _) => ["SubDetail", "Sibling", "Detail"],
+                _ => ["Detail", "Sibling", "SubDetail"],
             };
-            Assert.Equal(Expected, Actual);
+            using (DataTable tblAudit = Store.Select("SELECT Message FROM Audit ORDER BY rowid"))
+            {
+                Assert.Equal(Expected, tblAudit.Rows.Cast<DataRow>().Select(Row => (string)Row["Message"]));
+            }
         }
         finally
         {

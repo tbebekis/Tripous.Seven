@@ -25,7 +25,8 @@ public enum TableSetFlags
     GenerateSql = 1,
     /// <summary>
     /// Posts deletes from top to bottom, allowing foreign key constraints to reject them.
-    /// Without this flag deletes are posted from the deepest details upward.
+    /// Within a level, tables keep their declaration order. Without this flag,
+    /// deletes reverse the entire sequence, including tables at the same level.
     /// </summary>
     NoCascadeDeletes = 4,
 }

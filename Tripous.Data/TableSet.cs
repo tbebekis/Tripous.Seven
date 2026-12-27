@@ -72,12 +72,14 @@ public class TableSet
     /// </summary>
     static bool IsIntegerType(Type Type) => Type == typeof(int) || Type == typeof(long);
     /// <summary>
-    /// Returns tables in the configured delete order.
+    /// Stable level ordering preserves declaration order within each level.
+    /// Default deletes reverse both so that dependent siblings are removed first.
     /// </summary>
     IEnumerable<MemTable> GetDeleteOrder(IEnumerable<MemTable> Tables)
-        => (fFlags & TableSetFlags.NoCascadeDeletes) != 0
-            ? Tables.OrderBy(Table => Table.Level)
-            : Tables.OrderByDescending(Table => Table.Level);
+    {
+        var Order = Tables.OrderBy(Table => Table.Level);
+        return (fFlags & TableSetFlags.NoCascadeDeletes) != 0 ? Order : Order.Reverse();
+    }
     /// <summary>
     /// Posts deleted rows of one table using their original values.
     /// The caller owns the transaction and controls the order of tables.

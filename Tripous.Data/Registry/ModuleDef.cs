@@ -376,6 +376,8 @@ public class ModuleDef : BaseDef
     }
     /// <summary>
     /// Gets or sets whether deletes are posted from details toward the top table.
+    /// At the same level, declare referenced tables before their dependents.
+    /// Default deletes reverse that order, while inserts and updates retain it.
     /// When false, deletes are posted from the top down and constraints can reject them.
     /// This setting does not indicate database ON DELETE CASCADE behavior.
     /// </summary>
