@@ -5,7 +5,7 @@
     <NoWarn>$(NoWarn);NU1900</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../Shared/LocalSetup.cs" Link="LocalSetup.cs" />
+    <ProjectReference Include="../../Samples.SharedLib/Samples.SharedLib.csproj" />
     <Compile Include="../MiniErp.RemApp/WebApiClient.cs" Link="WebApiClient.cs" />
     <ProjectReference Include="../../../Tripous.Web/Tripous.Web.csproj" />
     <ProjectReference Include="../../../../TripousJS/TripousJS.Assets/TripousJS.Assets.csproj" />

@@ -1,11 +1,12 @@
 using System.Net;
+using Microsoft.AspNetCore.Http;
 
-namespace Tripous.Samples;
+namespace Samples.SharedLib;
 
 /// <summary>
 /// Limits interactive installation to direct HTTPS requests on the host.
 /// </summary>
-static internal class LocalSetup
+static public class LocalSetup
 {
     /// <summary>
     /// Checks the listener, peer and requested host before offering installation.

@@ -1,4 +1,4 @@
-using Tripous.Samples;
+using Samples.SharedLib;
 
 namespace MiniCrm.WebApp;
 

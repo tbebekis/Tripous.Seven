@@ -1,11 +1,15 @@
 using System.Net;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Tripous;
+using Tripous.Data;
 
-namespace Tripous.Samples;
+namespace Samples.SharedLib;
 
 /// <summary>
 /// Coordinates first administrator setup and the public status page of the sample APIs.
 /// </summary>
-static internal class WebApiSetup
+static public class WebApiSetup
 {
     /// <summary>
     /// Keeps startup routes accessible while ordinary requests wait for the first account.

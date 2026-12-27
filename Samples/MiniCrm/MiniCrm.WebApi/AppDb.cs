@@ -1,4 +1,4 @@
-using Tripous.Samples;
+using Samples.SharedLib;
 using Microsoft.Data.Sqlite;
 
 namespace MiniCrm.WebApi;

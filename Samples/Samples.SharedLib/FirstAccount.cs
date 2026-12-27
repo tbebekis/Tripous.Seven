@@ -1,9 +1,12 @@
-namespace Tripous.Samples;
+using Microsoft.Extensions.Configuration;
+using Tripous.Data;
+
+namespace Samples.SharedLib;
 
 /// <summary>
 /// Supports optional unattended installation for the sample hosts.
 /// </summary>
-static internal class FirstAccount
+static public class FirstAccount
 {
     /// <summary>
     /// Allows unattended database creation when all first-account settings are supplied.
