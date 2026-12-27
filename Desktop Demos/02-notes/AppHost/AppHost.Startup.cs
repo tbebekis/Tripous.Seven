@@ -53,7 +53,7 @@ static public partial class AppHost
         if (!Provider.DatabaseExists(ConnectionInfo) && Provider.CanCreateDatabases)
         {
             Provider.CreateDatabase(ConnectionInfo);
-            await MessageBox.Info($"An empty SQLite database has been created.{Environment.NewLine}{Environment.NewLine}{Provider.GetDatabaseName(ConnectionInfo.NativeConnectionString)}", StartupMainWindow);
+            await MessageBox.Info($"An empty database has been created.{Environment.NewLine}{Environment.NewLine}{Provider.GetDatabaseName(ConnectionInfo.NativeConnectionString)}", StartupMainWindow);
         }
     }
     /// <summary>
