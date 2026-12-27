@@ -5,5 +5,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../../Tripous.Data/Tripous.Data.csproj" />
+    <ProjectReference Include="../../Samples.SharedLib/Samples.SharedLib.csproj" />
   </ItemGroup>
 </Project>

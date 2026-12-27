@@ -28,17 +28,13 @@ static public partial class Registry
 
     // ● static public
     /// <summary>
-    /// Registers the application schemas and, for the API host, its session schema.
+    /// Registers the same application and session tables for every host.
     /// </summary>
-    static public Schema RegisterSchemas(string ConnectionName, bool IncludeWebApi = false)
+    static public Schema RegisterSchemas(string ConnectionName)
     {
         Schema Schema = Schemas.FindOrAdd(SchemaDomain, ConnectionName);
         new SchemaVersion1().Register(Schema);
         new SchemaVersion2(Db.GetConnectionInfo(ConnectionName).GetSqlProvider()).Register(Schema);
-        if (IncludeWebApi)
-        {
-            new SchemaVersion3().Register(Schema);
-        }
         return Schema;
     }
     /// <summary>

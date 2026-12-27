@@ -1,7 +1,7 @@
 using System.Net;
 using Microsoft.AspNetCore.Http;
 
-namespace Samples.SharedLib;
+namespace Samples.SharedWebLib;
 
 /// <summary>
 /// Limits interactive installation to direct HTTPS requests on the host.

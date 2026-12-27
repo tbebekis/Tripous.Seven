@@ -5,7 +5,7 @@
     <UserSecretsId>Tripous.Seven.MiniErp.WebApi</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Samples.SharedLib/Samples.SharedLib.csproj" />
+    <ProjectReference Include="../../Samples.SharedWebLib/Samples.SharedWebLib.csproj" />
     <InternalsVisibleTo Include="MiniErp.Tests" />
     <ProjectReference Include="../MiniErp.Lib/MiniErp.Lib.csproj" />
     <ProjectReference Include="../../../Tripous.RemoteOps/Tripous.RemoteOps.csproj" />

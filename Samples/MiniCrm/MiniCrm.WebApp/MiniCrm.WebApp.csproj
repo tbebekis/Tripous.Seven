@@ -6,7 +6,7 @@
     <UserSecretsId>Tripous.Seven.MiniCrm.WebApp</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Samples.SharedLib/Samples.SharedLib.csproj" />
+    <ProjectReference Include="../../Samples.SharedWebLib/Samples.SharedWebLib.csproj" />
     <ProjectReference Include="../../../Tripous.Web/Tripous.Web.csproj" />
     <ProjectReference Include="../MiniCrm.Lib/MiniCrm.Lib.csproj" />
     <ProjectReference Include="../../../../TripousJS/TripousJS.Assets/TripousJS.Assets.csproj" />

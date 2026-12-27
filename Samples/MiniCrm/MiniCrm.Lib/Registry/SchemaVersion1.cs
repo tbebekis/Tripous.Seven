@@ -1,3 +1,5 @@
+using Samples.SharedLib;
+
 namespace MiniCrm.Lib;
 
 /// <summary>
@@ -94,6 +96,7 @@ CREATE TABLE Activity (
         RegisterTable_Contact(Version);
         RegisterTable_ActivityType(Version);
         RegisterTable_Activity(Version);
+        SessionSchema.RegisterSessionTables(Version);
     }
 
     // ● properties

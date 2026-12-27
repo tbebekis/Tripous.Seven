@@ -1,4 +1,4 @@
-using Samples.SharedLib;
+using Samples.SharedWebLib;
 
 namespace MiniErp.WebApi;
 
@@ -63,7 +63,9 @@ static internal class Program
             ?? throw new InvalidOperationException("The Mini ERP database is not ready."));
         Builder.Services.AddSingleton(_ => Database.GetAccounts()
             ?? throw new InvalidOperationException("The Mini ERP database is not ready."));
-        Builder.Services.AddSingleton<ApiSessions>();
+        Builder.Services.AddSingleton(Services => new ApiSessions(
+            Services.GetRequiredService<DbConnectionInfo>(),
+            Services.GetRequiredService<IDataProtectionProvider>(), "MiniErp"));
         Builder.Services.AddHostedService<SessionCleanupWorker>();
         Builder.Services.ConfigureHttpJsonOptions(Options =>
         {
@@ -71,7 +73,7 @@ static internal class Program
             Options.SerializerOptions.DictionaryKeyPolicy = null;
         });
         IDataProtectionBuilder Protection = Builder.Services.AddDataProtection().SetApplicationName("MiniErp.WebApi");
-        Builder.Services.Configure<KeyManagementOptions>(Options => Options.XmlRepository = new DatabaseKeyRepository(Database));
+        Builder.Services.Configure<KeyManagementOptions>(Options => Options.XmlRepository = new DatabaseKeyRepository(Database.GetReadyConnection));
 
         if (Database.GetReadyConnection() == null)
         {

@@ -1,4 +1,4 @@
-using Samples.SharedLib;
+using Samples.SharedWebLib;
 
 namespace MiniCrm.WebApi;
 
@@ -41,7 +41,9 @@ static internal class AppHost
             ?? throw new InvalidOperationException("The Mini CRM database is not ready."));
         Builder.Services.AddSingleton(_ => Database.GetAccounts()
             ?? throw new InvalidOperationException("The Mini CRM database is not ready."));
-        Builder.Services.AddSingleton<ApiSessions>();
+        Builder.Services.AddSingleton(Services => new ApiSessions(
+            Services.GetRequiredService<DbConnectionInfo>(),
+            Services.GetRequiredService<IDataProtectionProvider>(), "MiniCrm"));
         Builder.Services.AddHostedService<SessionCleanupWorker>();
         Builder.Services.ConfigureHttpJsonOptions(Options =>
         {
@@ -49,7 +51,7 @@ static internal class AppHost
             Options.SerializerOptions.DictionaryKeyPolicy = null;
         });
         IDataProtectionBuilder Protection = Builder.Services.AddDataProtection().SetApplicationName("MiniCrm.WebApi");
-        Builder.Services.Configure<KeyManagementOptions>(Options => Options.XmlRepository = new DatabaseKeyRepository(Database));
+        Builder.Services.Configure<KeyManagementOptions>(Options => Options.XmlRepository = new DatabaseKeyRepository(Database.GetReadyConnection));
 
         if (Database.GetReadyConnection() == null)
         {

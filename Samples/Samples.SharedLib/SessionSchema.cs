@@ -1,15 +1,17 @@
-namespace MiniCrm.Lib;
+using Tripous.Data;
+
+namespace Samples.SharedLib;
 
 /// <summary>
 /// Adds API sessions and the shared Data Protection key ring.
 /// </summary>
-public class SchemaVersion2 : SchemaVersionDef
+static public class SessionSchema
 {
-    // ● overridables
+    // ● static public
     /// <summary>
     /// Registers authentication storage and indexes for account lookup and session cleanup.
     /// </summary>
-    protected override void RegisterInternal(SchemaVersion Version)
+    static public void RegisterSessionTables(SchemaVersion Version)
     {
         string UserTableName = DbConfig.SysAppUserTableName;
         DataTableDef.ValidateIdentifier(UserTableName);
@@ -35,10 +37,4 @@ CREATE TABLE DataProtectionKey (
         Version.StatementsAfter.Add("CREATE INDEX IX_AppUserSession_ExpiresAt ON AppUserSession (ExpiresAt)");
         Version.StatementsAfter.Add("CREATE INDEX IX_AppUserSession_RevokedAt ON AppUserSession (RevokedAt)");
     }
-
-    // ● properties
-    /// <summary>
-    /// Gets the schema version number.
-    /// </summary>
-    public override int VersionNumber => 2;
 }

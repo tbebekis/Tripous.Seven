@@ -1,3 +1,5 @@
+using Samples.SharedWebLib;
+
 namespace MiniCrm.WebApi;
 
 /// <summary>

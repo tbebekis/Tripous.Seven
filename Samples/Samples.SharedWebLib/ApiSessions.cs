@@ -1,9 +1,17 @@
-namespace MiniCrm.WebApi;
+using System.Data;
+using System.Data.Common;
+using System.Security.Cryptography;
+using System.Text.Json;
+using Microsoft.AspNetCore.DataProtection;
+using Tripous;
+using Tripous.Data;
+
+namespace Samples.SharedWebLib;
 
 /// <summary>
 /// Issues protected tokens and checks session state against the shared database.
 /// </summary>
-internal sealed class ApiSessions
+public sealed class ApiSessions
 {
     // ● private fields
     static readonly TimeSpan fAccessLifetime = TimeSpan.FromMinutes(15);
@@ -18,10 +26,11 @@ internal sealed class ApiSessions
     /// <summary>
     /// Creates the token protectors and the session store.
     /// </summary>
-    public ApiSessions(DbConnectionInfo Connection, IDataProtectionProvider Protection)
+    public ApiSessions(DbConnectionInfo Connection, IDataProtectionProvider Protection, string ApplicationName)
     {
-        fAccess = Protection.CreateProtector("MiniCrm.Access.v1");
-        fRefresh = Protection.CreateProtector("MiniCrm.Refresh.v1");
+        ArgumentException.ThrowIfNullOrWhiteSpace(ApplicationName);
+        fAccess = Protection.CreateProtector($"{ApplicationName}.Access.v1");
+        fRefresh = Protection.CreateProtector($"{ApplicationName}.Refresh.v1");
         fStore = new(Connection);
     }
 
@@ -285,7 +294,7 @@ where Id = :Id
     /// <summary>
     /// Identifies the session represented by a protected token.
     /// </summary>
-    internal sealed record SessionToken
+    public sealed record SessionToken
     {
         // ● constructor
         /// <summary>
@@ -333,46 +342,4 @@ where Id = :Id
         /// </summary>
         public long Version { get; init; }
     }
-}
-
-/// <summary>
-/// Returns the current access and refresh credentials to the client.
-/// </summary>
-internal sealed record TokenResponse
-{
-    // ● constructor
-    /// <summary>
-    /// Initializes a new TokenResponse instance.
-    /// </summary>
-    public TokenResponse(string AccessToken, string RefreshToken, int ExpiresIn)
-    {
-        this.AccessToken = AccessToken;
-        this.RefreshToken = RefreshToken;
-        this.ExpiresIn = ExpiresIn;
-    }
-
-    // ● public
-    /// <summary>
-    /// Returns the values in constructor order.
-    /// </summary>
-    public void Deconstruct(out string AccessToken, out string RefreshToken, out int ExpiresIn)
-    {
-        AccessToken = this.AccessToken;
-        RefreshToken = this.RefreshToken;
-        ExpiresIn = this.ExpiresIn;
-    }
-
-    // ● properties
-    /// <summary>
-    /// Gets the access token.
-    /// </summary>
-    public string AccessToken { get; init; }
-    /// <summary>
-    /// Gets the refresh token.
-    /// </summary>
-    public string RefreshToken { get; init; }
-    /// <summary>
-    /// Gets the expires in.
-    /// </summary>
-    public int ExpiresIn { get; init; }
 }

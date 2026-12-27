@@ -1,3 +1,5 @@
+using Samples.SharedLib;
+
 namespace MiniErp.Lib;
 
 /// <summary>
@@ -1043,6 +1045,7 @@ CREATE TABLE {TableName} (
         RegisterTable_AssetDepreciationLine(Version);
         RegisterTable_TradeLineTax(Version);
         RegisterTable_StockTradeLine(Version);
+        SessionSchema.RegisterSessionTables(Version);
         DataTableDef.ValidateIdentifier(DbConfig.SysNumberSeriesTableName);
         DataTableDef.ValidateIdentifier(DbConfig.SysAppUserTableName);
         RegisterNumberSeries(Version);

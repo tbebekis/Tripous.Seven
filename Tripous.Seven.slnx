@@ -75,6 +75,7 @@
   </Folder>
   <Folder Name="/Samples/">
     <Project Path="Samples/Samples.SharedLib/Samples.SharedLib.csproj" />
+    <Project Path="Samples/Samples.SharedWebLib/Samples.SharedWebLib.csproj" />
   </Folder>
   <Folder Name="/Samples/MiniCrm/">
     <Project Path="Samples/MiniCrm/MiniCrm.Lib/MiniCrm.Lib.csproj" />

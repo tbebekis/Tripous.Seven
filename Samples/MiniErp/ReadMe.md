@@ -16,6 +16,17 @@ a remote version.
 | [MiniErp.WebRemApp](MiniErp.WebRemApp/ReadMe.md) | ASP.NET Core MVC client that connects to MiniErp.WebApi and uses the WebApp workspace assets. |
 | [MiniErp.Tests](MiniErp.Tests/ReadMe.md) | Tests for the schema and business workflows. |
 
+## Shared session storage
+
+All hosts use the same MiniErp database schema. Version 2 includes
+`AppUserSession`, `DataProtectionKey` and the session indexes registered by
+[SessionSchema](../Samples.SharedLib/SessionSchema.cs).
+[Samples.SharedWebLib](../Samples.SharedWebLib) handles API sessions, key
+storage and web setup. Desktop clients do not require ASP.NET Core.
+
+Use a fresh sample database for this schema revision. A database already
+marked version 2 without the session tables will skip their creation.
+
 ## TripousJS
 
 Clone [TripousJS](https://github.com/tbebekis/TripousJS) into the same

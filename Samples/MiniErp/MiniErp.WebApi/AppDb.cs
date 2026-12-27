@@ -1,4 +1,4 @@
-using Samples.SharedLib;
+using Samples.SharedWebLib;
 using Microsoft.Data.Sqlite;
 
 namespace MiniErp.WebApi;
@@ -43,13 +43,6 @@ internal sealed class AppDb : AppDbBase
     }
 
     // ● protected
-    /// <summary>
-    /// Includes API session and key storage in the application schema.
-    /// </summary>
-    protected override void RegisterSchemas(string ConnectionName)
-    {
-        Registry.RegisterSchemas(ConnectionName, IncludeWebApi: true).Execute();
-    }
     /// <inheritdoc />
     protected override void OnPrepared(AppUserAccounts Accounts)
     {

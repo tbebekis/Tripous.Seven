@@ -1,4 +1,4 @@
-using Samples.SharedLib;
+using Samples.SharedWebLib;
 
 namespace MiniErp.WebRemApp;
 

@@ -14,6 +14,17 @@ It has desktop and browser clients, each with a direct and a remote version.
 | [MiniCrm.RemApp](MiniCrm.RemApp/ReadMe.md) | Avalonia desktop client that connects to MiniCrm.WebApi. |
 | [MiniCrm.WebRemApp](MiniCrm.WebRemApp/ReadMe.md) | ASP.NET Core MVC client that connects to MiniCrm.WebApi and uses the WebApp workspace assets. |
 
+## Shared session storage
+
+All hosts use the same MiniCrm database schema. Version 1 includes
+`AppUserSession`, `DataProtectionKey` and the session indexes registered by
+[SessionSchema](../Samples.SharedLib/SessionSchema.cs).
+[Samples.SharedWebLib](../Samples.SharedWebLib) handles API sessions, key
+storage and web setup. Desktop clients do not require ASP.NET Core.
+
+Use a fresh sample database for this schema revision. A database already
+marked version 1 without the session tables will skip their creation.
+
 ## TripousJS
 
 Clone [TripousJS](https://github.com/tbebekis/TripousJS) into the same

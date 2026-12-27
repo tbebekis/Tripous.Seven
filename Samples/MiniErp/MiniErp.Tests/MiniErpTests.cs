@@ -1,3 +1,6 @@
+using Microsoft.AspNetCore.DataProtection;
+using Samples.SharedWebLib;
+
 namespace MiniErp.Tests;
 
 /// <summary>
@@ -472,7 +475,26 @@ where name in ('IsSalesDefault', 'IsPurchaseDefault')")));
         Assert.True(fStore.TableExists("TradeLine"));
         Assert.Equal(1, Convert.ToInt32(fStore.SelectResult("select count(*) from DocumentType where ModuleName = 'SalesOrder'")));
         Assert.Null(Schema.Find(3));
-        Assert.False(fStore.TableExists("AppUserSession"));
+        Assert.True(fStore.TableExists("AppUserSession"));
+        Assert.True(fStore.TableExists("DataProtectionKey"));
+    }
+
+    /// <summary>
+    /// Keeps tokens scoped to their application even with a shared provider and database.
+    /// </summary>
+    [Fact]
+    public void SessionTokensAreSpecificToTheApplication()
+    {
+        AppUser User = CreateFirstUser();
+        EphemeralDataProtectionProvider Protection = new();
+        ApiSessions Erp = new(fConnection, Protection, "MiniErp");
+        ApiSessions Crm = new(fConnection, Protection, "MiniCrm");
+        TokenResponse Tokens = Erp.CreateSession(User);
+
+        Assert.Null(Crm.Authenticate(Tokens.AccessToken, out _));
+        Assert.Null(Crm.Refresh(Tokens.RefreshToken));
+        Assert.NotNull(Erp.Authenticate(Tokens.AccessToken, out _));
+        Assert.NotNull(Erp.Refresh(Tokens.RefreshToken));
     }
 
     /// <summary>
@@ -482,9 +504,8 @@ where name in ('IsSalesDefault', 'IsPurchaseDefault')")));
     public void SessionRejectsCombinedLevel()
     {
         AppUser User = CreateFirstUser();
-        Registry.RegisterSchemas(fConnection.Name, IncludeWebApi: true).Execute();
-        WebApi.ApiSessions Sessions = new(fConnection, new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider());
-        WebApi.TokenResponse Tokens = Sessions.CreateSession(User);
+        ApiSessions Sessions = new(fConnection, new EphemeralDataProtectionProvider(), "MiniErp");
+        TokenResponse Tokens = Sessions.CreateSession(User);
         Assert.NotNull(Sessions.Authenticate(Tokens.AccessToken, out _));
         fStore.ExecSql("update SYS_APP_USER set UserLevelId = 4100");
         Assert.Null(Sessions.Authenticate(Tokens.AccessToken, out _));
@@ -498,9 +519,8 @@ where name in ('IsSalesDefault', 'IsPurchaseDefault')")));
     public void PasswordLoginCommitsWithSessionAndResetRevokesIt()
     {
         UserContext Admin = new(CreateFirstUser());
-        Registry.RegisterSchemas(fConnection.Name, IncludeWebApi: true).Execute();
         AppUserAccounts Accounts = new(fConnection);
-        WebApi.ApiSessions Sessions = new(fConnection, new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider());
+        ApiSessions Sessions = new(fConnection, new EphemeralDataProtectionProvider(), "MiniErp");
         const string Password = "Staff test password";
         Accounts.CreateUser(Admin, "staff", "Staff", Password);
         fStore.ExecSql(@"
@@ -515,7 +535,7 @@ select count(*) from SYS_APP_USER
 where UserName = 'staff' and LastLoginAt is not null")));
         fStore.ExecSql("drop trigger RejectSession");
 
-        WebApi.TokenResponse Tokens = Sessions.Login(Accounts, "staff", Password, null);
+        TokenResponse Tokens = Sessions.Login(Accounts, "staff", Password, null);
         Assert.NotNull(Sessions.Authenticate(Tokens.AccessToken, out UserContext Staff));
         WebApi.WebApiUserSessions Manager = new(fConnection);
         Accounts.ResetPassword(Admin, Staff.CurrentUser.Id, "Replacement password", Manager.RevokeForUser);
@@ -531,12 +551,11 @@ where UserName = 'staff' and LastLoginAt is not null")));
     public void SessionCulturesSurviveProfileChangesAndTokenRefresh()
     {
         AppUser User = CreateFirstUser();
-        Registry.RegisterSchemas(fConnection.Name, IncludeWebApi: true).Execute();
         AppUserAccounts Accounts = new(fConnection);
         const string Password = "MiniErp test password";
-        WebApi.ApiSessions Sessions = new(fConnection, new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider());
-        WebApi.TokenResponse English = Sessions.Login(Accounts, User.UserName, Password, null);
-        WebApi.TokenResponse Greek = Sessions.Login(Accounts, User.UserName, Password, "el-GR");
+        ApiSessions Sessions = new(fConnection, new EphemeralDataProtectionProvider(), "MiniErp");
+        TokenResponse English = Sessions.Login(Accounts, User.UserName, Password, null);
+        TokenResponse Greek = Sessions.Login(Accounts, User.UserName, Password, "el-GR");
         Assert.NotNull(Sessions.Authenticate(English.AccessToken, out UserContext First));
         Assert.NotNull(Sessions.Authenticate(Greek.AccessToken, out UserContext Second));
         Assert.Equal("en-US", First.CurrentUser.CultureCode);
@@ -561,17 +580,22 @@ where UserName = 'staff' and LastLoginAt is not null")));
     }
 
     /// <summary>
-    /// Upgrades a desktop database with the API session schema and preserves its data.
+    /// Verifies that version two includes session storage and repeated registration preserves data.
     /// </summary>
     [Fact]
-    public void AddsWebApiSchemaToAnExistingDesktopDatabase()
+    public void IncludesSessionTablesInTheStandardSchema()
     {
         DataModule Order = OpenSampleOrder();
         object OrderId = Order.Id;
-        Assert.False(fStore.TableExists("AppUserSession"));
-        Assert.False(fStore.TableExists("DataProtectionKey"));
+        Assert.True(fStore.TableExists("AppUserSession"));
+        Assert.True(fStore.TableExists("DataProtectionKey"));
+        Assert.Equal(3, Convert.ToInt32(fStore.SelectResult(@"
+select count(*) from sqlite_master
+where type = 'index' and tbl_name = 'AppUserSession'
+    and name in ('IX_AppUserSession_AppUserId', 'IX_AppUserSession_ExpiresAt', 'IX_AppUserSession_RevokedAt')")));
 
-        Schema Schema = Registry.RegisterSchemas(fConnection.Name, IncludeWebApi: true);
+        Schema Schema = Registry.RegisterSchemas(fConnection.Name);
+        Assert.Null(Schema.Find(3));
         Schema.Execute();
         Schema.Execute();
 

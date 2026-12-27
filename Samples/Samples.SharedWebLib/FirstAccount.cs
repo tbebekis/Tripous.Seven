@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Tripous.Data;
 
-namespace Samples.SharedLib;
+namespace Samples.SharedWebLib;
 
 /// <summary>
 /// Supports optional unattended installation for the sample hosts.

@@ -1,3 +1,5 @@
+using Samples.SharedWebLib;
+
 namespace MiniErp.WebApi;
 
 /// <summary>

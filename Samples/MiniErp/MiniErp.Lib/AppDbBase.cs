@@ -67,20 +67,12 @@ public abstract class AppDbBase
 
         Provider.EnsureConnection(Connection);
         SystemSchema.Register(Connection.Name).Execute();
-        RegisterSchemas(Connection.Name);
+        Registry.RegisterSchemas(Connection.Name).Execute();
 
         return new AppUserAccounts(Connection);
     }
 
     // ● protected
-    /// <summary>
-    /// Applies the application schemas required by this host.
-    /// </summary>
-    protected virtual void RegisterSchemas(string ConnectionName)
-    {
-        Registry.RegisterSchemas(ConnectionName).Execute();
-    }
-
     /// <summary>
     /// Loads a connection saved by setup, or uses an existing suggested database.
     /// </summary>

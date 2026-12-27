@@ -6,7 +6,7 @@
     <UserSecretsId>Tripous.Seven.MiniErp.WebApp</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Samples.SharedLib/Samples.SharedLib.csproj" />
+    <ProjectReference Include="../../Samples.SharedWebLib/Samples.SharedWebLib.csproj" />
     <Compile Include="../MiniErp.WebApi/DocumentCalculateOperation.cs" Link="DocumentCalculateOperation.cs" />
     <Compile Include="../MiniErp.WebApi/DocumentTransformOperation.cs" Link="DocumentTransformOperation.cs" />
     <Compile Include="../MiniErp.WebApi/DocumentPostOperation.cs" Link="DocumentPostOperation.cs" />

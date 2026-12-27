@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Tripous;
 using Tripous.Data;
 
-namespace Samples.SharedLib;
+namespace Samples.SharedWebLib;
 
 /// <summary>
 /// Coordinates first administrator setup and the public status page of the sample APIs.

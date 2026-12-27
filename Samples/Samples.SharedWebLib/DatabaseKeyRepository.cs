@@ -1,20 +1,26 @@
-namespace MiniErp.WebApi;
+using System.Data.Common;
+using System.Xml.Linq;
+using Microsoft.AspNetCore.DataProtection.Repositories;
+using Tripous.Data;
+
+namespace Samples.SharedWebLib;
 
 /// <summary>
-/// Stores the Data Protection key ring in the MiniErp database.
+/// Stores the Data Protection key ring in the application database.
 /// </summary>
-internal sealed class DatabaseKeyRepository : IXmlRepository
+public sealed class DatabaseKeyRepository : IXmlRepository
 {
     // ● private fields
-    readonly AppDb fDatabase;
+    readonly Func<DbConnectionInfo> fGetReadyConnection;
 
     // ● constructor
     /// <summary>
-    /// Stores the MiniErp database used by the key repository.
+    /// Resolves the host connection lazily so initial setup can finish before the first key is read.
     /// </summary>
-    public DatabaseKeyRepository(AppDb Database)
+    public DatabaseKeyRepository(Func<DbConnectionInfo> GetReadyConnection)
     {
-        fDatabase = Database;
+        ArgumentNullException.ThrowIfNull(GetReadyConnection);
+        fGetReadyConnection = GetReadyConnection;
     }
 
     // ● public
@@ -23,8 +29,8 @@ internal sealed class DatabaseKeyRepository : IXmlRepository
     /// </summary>
     public IReadOnlyCollection<XElement> GetAllElements()
     {
-        DbConnectionInfo Connection = fDatabase.GetReadyConnection()
-            ?? throw new InvalidOperationException("The Mini ERP database is not ready.");
+        DbConnectionInfo Connection = fGetReadyConnection()
+            ?? throw new InvalidOperationException("The application database is not ready.");
         SqlStore Store = new(Connection);
         using (SqlTransactionContext Context = Store.BeginTransactionContext())
         {
@@ -48,8 +54,8 @@ internal sealed class DatabaseKeyRepository : IXmlRepository
     /// </summary>
     public void StoreElement(XElement Element, string FriendlyName)
     {
-        DbConnectionInfo Connection = fDatabase.GetReadyConnection()
-            ?? throw new InvalidOperationException("The Mini ERP database is not ready.");
+        DbConnectionInfo Connection = fGetReadyConnection()
+            ?? throw new InvalidOperationException("The application database is not ready.");
         SqlStore Store = new(Connection);
         SqlParams Params = new SqlParams().Add("Id", Guid.NewGuid().ToString()).Add("FriendlyName", FriendlyName)
             .Add("Xml", Element.ToString(SaveOptions.DisableFormatting));

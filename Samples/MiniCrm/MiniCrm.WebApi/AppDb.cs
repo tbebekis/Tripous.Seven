@@ -1,4 +1,4 @@
-using Samples.SharedLib;
+using Samples.SharedWebLib;
 using Microsoft.Data.Sqlite;
 
 namespace MiniCrm.WebApi;

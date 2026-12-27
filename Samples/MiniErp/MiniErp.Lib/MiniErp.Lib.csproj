@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../../Tripous.Data/Tripous.Data.csproj" />
+    <ProjectReference Include="../../Samples.SharedLib/Samples.SharedLib.csproj" />
     <ProjectReference Include="../MiniErp.Common/MiniErp.Common.csproj" />
     <EmbeddedResource Include="SampleData/TinyErp.Version1.json" />
     <EmbeddedResource Include="SampleData/TinyErp.Version2.json" />
