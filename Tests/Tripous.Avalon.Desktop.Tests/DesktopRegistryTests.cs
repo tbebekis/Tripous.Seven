@@ -9,6 +9,78 @@ namespace Tripous.Avalon.Desktop.Tests;
 public class DesktopRegistryTests
 {
     /// <summary>
+    /// Translates only the original resource key.
+    /// </summary>
+    sealed class FormLocalizer : ILocalizer
+    {
+        /// <inheritdoc />
+        public string GetText(string Key)
+        {
+            return GetText(Key, null);
+        }
+        /// <inheritdoc />
+        public string GetText(string Key, string Default)
+        {
+            return GetText(null, Key, Default);
+        }
+        /// <inheritdoc />
+        public string GetText(string LangId, string Key, string Default)
+        {
+            return Key == "ToDo" ? "Εργασίες" : Default;
+        }
+    }
+
+    /// <summary>
+    /// Keeps explicit keys intact and formats only names without a key.
+    /// </summary>
+    [Theory]
+    [InlineData("Person", "People", "People")]
+    [InlineData("SalesPerson", "Salespeople", "Salespeople")]
+    [InlineData("UnitOfMeasure", "Units of Measure", "Units of Measure")]
+    [InlineData("SysLog", "System log", "System log")]
+    [InlineData("TodoTask", "ToDo", "ToDo")]
+    [InlineData("SalesOrder", "SalesOrder", "SalesOrder")]
+    [InlineData("SalesOrder", "  SalesOrder  ", "  SalesOrder  ")]
+    [InlineData("SalesOrder", null, "Sales Orders")]
+    [InlineData("ProductCategory", "", "Product Categories")]
+    [InlineData("TaskStatus", "  ", "Task Statuses")]
+    public void ResolvesFormTitleKey(string Name, string Key, string Expected)
+    {
+        FormDef Form = new() { Name = Name, TitleKey = Key };
+        Assert.Equal(Expected, Form.TitleKey);
+        Assert.Equal(Expected, Form.CreateShowCommand().TitleKey);
+        FormDef Copy = Json.Deserialize<FormDef>(Json.Serialize(Form));
+        Assert.Equal(Expected, Copy.TitleKey);
+    }
+
+    /// <summary>
+    /// Looks up the original key after JSON transfer even when display fallback splits words.
+    /// </summary>
+    [Fact]
+    public void LocalizesOriginalFormKey()
+    {
+        ILocalizer Previous = Texts.Current;
+        bool PreviousSplit = Texts.SplitKeys;
+        try
+        {
+            Texts.SplitKeys = true;
+            FormDef Form = new() { Name = "TodoTask", TitleKey = "ToDo" };
+            FormDef Copy = Json.Deserialize<FormDef>(Json.Serialize(Form));
+            Texts.Current = new FormLocalizer();
+            Assert.Equal("Εργασίες", Copy.Title);
+            Assert.Equal("Εργασίες", Copy.CreateShowCommand().Title);
+            Texts.Current = null;
+            Assert.Equal("To Do", Copy.Title);
+            Assert.Equal("ToDo", Copy.TitleKey);
+        }
+        finally
+        {
+            Texts.Current = Previous;
+            Texts.SplitKeys = PreviousSplit;
+        }
+    }
+
+    /// <summary>
     /// Verifies argument order, defaults, duplicate detection and desktop packet serialization.
     /// </summary>
     [Theory]

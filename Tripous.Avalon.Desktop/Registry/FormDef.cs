@@ -25,12 +25,17 @@ public class FormDef: BaseDef
 
     // ● protected methods
     /// <summary>
-    /// Pluralizes the title and separates words without adding spaces to existing separators.
+    /// Preserves an explicit resource key. Otherwise, pluralizes the form name and separates its words.
     /// </summary>
     protected override string GetTitleKey()
     {
+        if (!IsTitleKeyEmpty)
+        {
+            return fTitleKey;
+        }
+
         StringBuilder Title = new();
-        foreach (string Word in base.GetTitleKey().ToPlural().SplitToWordList())
+        foreach (string Word in Name.ToPlural().SplitToWordList())
         {
             if (Title.Length > 0 && !char.IsWhiteSpace(Title[^1]))
             {
