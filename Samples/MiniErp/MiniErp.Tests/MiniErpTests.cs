@@ -431,6 +431,156 @@ select TotalDebit, TotalCredit from JournalEntry where DocumentCode = :Code", ne
     }
 
     /// <summary>
+    /// Uses the primary unit only when the caller supplied no meaningful unit.
+    /// </summary>
+    [Fact]
+    public void ResolvesSalesPriceUnit()
+    {
+        AppUser User = CreateFirstUser();
+        SampleData.Load(fConnection, User.Id);
+        DataRow Price = fStore.SelectResults(@"
+            select P.ProductId, P.UnitOfMeasureId, P.PriceListTypeId, T.CurrencyId
+            from PriceList P
+            join PriceListType T on T.Id = P.PriceListTypeId
+            join Product A on A.Id = P.ProductId and A.PrimaryUnitOfMeasureId = P.UnitOfMeasureId
+            where P.IsActive <> 0 and T.IsActive <> 0 and P.CustomerId is null
+                and P.MinQuantity = 1 and P.ValidTo is null
+            order by P.Id");
+        PriceResolveArgs Args = new()
+        {
+            TradeType = TradeType.Sales,
+            ProductId = Price.Field<string>("ProductId"),
+            PriceListTypeId = Price.Field<string>("PriceListTypeId"),
+            CurrencyId = Price.Field<string>("CurrencyId"),
+            TradeDate = new DateTime(2026, 12, 1),
+            Quantity = 1m,
+        };
+        SalesPriceResolver Resolver = new(fStore);
+        string Unit = Price.Field<string>("UnitOfMeasureId");
+        List<bool> Found = [Resolver.Resolve(Args).IsFound];
+        foreach (string UnitId in new[] { null, "", "  ", Unit, "unknown", " " + Unit })
+        {
+            Args.UnitOfMeasureId = UnitId;
+            Found.Add(Resolver.Resolve(Args).IsFound);
+        }
+        Assert.Equal(new[] { true, true, true, true, true, false, false }, Found);
+    }
+    /// <summary>
+    /// Checks numeric comparison below, at and above the same invoice total.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FiltersInvoiceMinimum(bool Sales)
+    {
+        DataModule Invoice = Sales
+            ? OpenPostedInvoice(OpenPostedDelivery())
+            : OpenPostedPurchaseInvoice(OpenPostedPurchaseDelivery());
+        fStore.ExecSql("update Trade set TotalAmount = 5780.88 where Id = :Id", new SqlParams().Add("Id", Invoice.Id));
+        SelectViewDef View = DataRegistry.SelectViews.Get(Sales ? "SalesByCustomer" : "PurchasesBySupplier");
+        List<int> Counts = [];
+        foreach (string Minimum in new[] { "5780.8799", "5780.8800", "5780.8801" })
+        {
+            using (DataTable tbl = View.Create().Execute(new Dictionary<string, string> { ["TotalAmount"] = Minimum }))
+            {
+                Counts.Add(tbl.Rows.Count);
+            }
+        }
+        Assert.Equal(new[] { 1, 1, 0 }, Counts);
+    }
+    /// <summary>
+    /// Checks the raw amounts before converting dashboard values to decimal for display.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SumsFractionalInvoices(bool Sales)
+    {
+        DataModule Delivery = Sales ? OpenPostedDelivery() : OpenPostedPurchaseDelivery();
+        DataModule Invoice = Sales
+            ? OpenPostedInvoice((SalesDeliveryNoteDataModule)Delivery)
+            : OpenPostedPurchaseInvoice((PurchaseDeliveryNoteDataModule)Delivery);
+        // Reuse the delivery header as a second posted invoice for this read-only report.
+        fStore.ExecSql(@"
+            update Trade set DocumentTypeId = :TypeId,
+                NetAmount = case when Id = :InvoiceId then 0.07 else 0.14 end,
+                TaxAmount = case when Id = :InvoiceId then 0.03 else 0.06 end,
+                TotalAmount = case when Id = :InvoiceId then 0.1 else 0.2 end
+            where Id in (:InvoiceId, :DeliveryId)", new SqlParams()
+            .Add("TypeId", Invoice.CurrentRow["DocumentTypeId"]).Add("InvoiceId", Invoice.Id).Add("DeliveryId", Delivery.Id));
+        SelectViewDef View = DataRegistry.SelectViews.Get(Sales ? "SalesByCustomer" : "PurchasesBySupplier");
+        List<double> Amounts = [];
+        using (DataTable tbl = View.Create().Execute())
+        {
+            DataRow Row = Assert.Single(tbl.Rows.Cast<DataRow>());
+            Assert.Equal(2, Convert.ToInt32(Row["DocumentCount"]));
+            Amounts.Add(Convert.ToDouble(Row["NetAmount"]));
+            Amounts.Add(Convert.ToDouble(Row["TaxAmount"]));
+            Amounts.Add(Convert.ToDouble(Row["TotalAmount"]));
+        }
+        IReadOnlyList<DataTable> Tables = new AppDashboard().Load();
+        try
+        {
+            foreach (string Name in new[] { "InvoiceTotals", Sales ? "TopCustomers" : "TopSuppliers" })
+            {
+                DataTable tbl = Tables.Single(Item => Item.TableName == Name);
+                Amounts.Add(Convert.ToDouble(Assert.Single(tbl.Rows.Cast<DataRow>())["TotalAmount"]));
+            }
+        }
+        finally
+        {
+            foreach (DataTable tbl in Tables)
+            {
+                tbl.Dispose();
+            }
+        }
+        Assert.Equal(new[] { 0.21, 0.09, 0.3, 0.3, 0.3 }, Amounts);
+    }
+
+    /// <summary>
+    /// Keeps warehouse and receivables sums at the monetary scale in the dashboard.
+    /// </summary>
+    [Fact]
+    public void SumsFractionalDashboardBalances()
+    {
+        AppUser User = CreateFirstUser();
+        SampleData.Load(fConnection, User.Id);
+        fStore.ExecSql(@"
+            update StockBalance set TotalCostAmount = case
+                when Id in (select min(Id) from StockBalance group by WarehouseId) then 0.1
+                when Id in (select max(Id) from StockBalance group by WarehouseId) then 0.2
+                else 0 end");
+        fStore.ExecSql($@"
+            insert into FinanceBalance (Id, TradeTypeId, CurrencyId, PersonId, Balance)
+            select P.Id, {(int)TradeType.Sales}, C.Id, P.Id,
+                case when P.Id = (select min(Id) from Person) then 0.1 else 0.2 end
+            from Person P cross join Currency C
+            where C.Code = 'EUR' and P.Id in ((select min(Id) from Person), (select max(Id) from Person))");
+
+        IReadOnlyList<DataTable> Tables = new AppDashboard().Load();
+        try
+        {
+            DataTable tblStock = Tables.Single(Item => Item.TableName == "StockValue");
+            Assert.NotEmpty(tblStock.Rows);
+            foreach (DataRow Row in tblStock.Rows)
+            {
+                Assert.Equal(0.3, Convert.ToDouble(Row["StockValue"]));
+            }
+            DataTable tblFinance = Tables.Single(Item => Item.TableName == "FinanceBalances");
+            Assert.Equal(0.3, Convert.ToDouble(Assert.Single(tblFinance.Rows.Cast<DataRow>())["Balance"]));
+            DataTable tblMetrics = Tables.Single(Item => Item.TableName == "Metrics");
+            Assert.Equal(0.3m, Assert.Single(tblMetrics.Select("Metric = 'Receivables'")).Field<decimal>("Amount"));
+        }
+        finally
+        {
+            foreach (DataTable tbl in Tables)
+            {
+                tbl.Dispose();
+            }
+        }
+    }
+
+    /// <summary>
     /// Checks the four views and dashboard, including empty aggregate result packets.
     /// </summary>
     [Theory]

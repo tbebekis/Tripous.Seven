@@ -46,7 +46,8 @@ where (P.IsActive is not null and P.IsActive <> 0) and (T.IsActive is not null a
 order by case when P.CustomerId = :CustomerId then 0 else 1 end,
          P.MinQuantity desc, case when P.ValidFrom is null then 1 else 0 end, P.ValidFrom desc, P.Id",
             new SqlParams().Add("TypeId", Args.PriceListTypeId).Add("ProductId", Args.ProductId)
-                .Add("CurrencyId", Args.CurrencyId).Add("UnitId", Args.UnitOfMeasureId)
+                .Add("CurrencyId", Args.CurrencyId)
+                .Add("UnitId", string.IsNullOrWhiteSpace(Args.UnitOfMeasureId) ? null : Args.UnitOfMeasureId)
                 .Add("Quantity", Math.Abs(Args.Quantity)).Add("CustomerId", Args.PersonId)
                 .Add("Date", Args.TradeDate == default ? DateTime.Today : Args.TradeDate.Date));
         if (Price == null)

@@ -58,7 +58,7 @@ public sealed class AppDashboard : DashboardBase
         {
             AddTable(Store, Tables, "InvoiceTotals", $@"
                 select D.ModuleName as DocumentType, C.Code as CurrencyCode,
-                    count(*) as DocumentCount, sum(T.TotalAmount) as TotalAmount
+                    count(*) as DocumentCount, round(sum(T.TotalAmount), 4) as TotalAmount
                 from Trade T
                 join DocumentType D on D.Id = T.DocumentTypeId
                 join Currency C on C.Id = T.CurrencyId
@@ -68,13 +68,13 @@ public sealed class AppDashboard : DashboardBase
                 order by D.ModuleName, C.Code");
             AddTable(Store, Tables, "StockValue", @"
                 select W.Code as WarehouseCode, W.Name as WarehouseName,
-                    sum(B.TotalCostAmount) as StockValue
+                    round(sum(B.TotalCostAmount), 4) as StockValue
                 from StockBalance B
                 join Warehouse W on W.Id = B.WarehouseId
                 group by W.Code, W.Name
                 order by W.Code");
             AddTable(Store, Tables, "FinanceBalances", @"
-                select B.TradeTypeId, C.Code as CurrencyCode, sum(B.Balance) as Balance
+                select B.TradeTypeId, C.Code as CurrencyCode, round(sum(B.Balance), 4) as Balance
                 from FinanceBalance B
                 join Currency C on C.Id = B.CurrencyId
                 group by B.TradeTypeId, C.Code
@@ -100,7 +100,7 @@ public sealed class AppDashboard : DashboardBase
                 .Sum(Row => Convert.ToDecimal(Row["StockValue"], CultureInfo.InvariantCulture)));
 
             using (DataTable tblFinance = Store.Select($@"
-                select X.Metric, X.CurrencyCode, sum(X.Balance) as Balance
+                select X.Metric, X.CurrencyCode, round(sum(X.Balance), 4) as Balance
                 from (
                     select case
                         when B.PersonId is not null and B.TradeTypeId = {(int)TradeType.Sales} then 'Receivables'

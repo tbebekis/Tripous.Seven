@@ -27,8 +27,9 @@ static public partial class Registry
         string Columns = ByMonth
             ? "T.TradeDate as InvoiceDate, C.Code as CurrencyCode, T.NetAmount, T.TaxAmount, T.TotalAmount"
             : @"P.Code as PartnerCode, P.Name as PartnerName, C.Code as CurrencyCode,
-                count(*) as DocumentCount, sum(T.NetAmount) as NetAmount,
-                sum(T.TaxAmount) as TaxAmount, sum(T.TotalAmount) as TotalAmount";
+                count(*) as DocumentCount, round(sum(T.NetAmount), 4) as NetAmount,
+                round(sum(T.TaxAmount), 4) as TaxAmount,
+                cast(round(sum(T.TotalAmount), 4) as decimal(28, 4)) as TotalAmount";
         string GroupBy = ByMonth ? "" : "group by P.Code, P.Name, C.Code";
         string SqlText = $@"
                 select {Columns}
