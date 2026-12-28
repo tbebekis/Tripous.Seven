@@ -5,7 +5,7 @@ public partial class RegistryVersion2
     /// <summary>Registers manual and generated journal entries and their lines.</summary>
     static void RegisterJournalEntry()
     {
-        string SqlText = @"
+        string SqlText = $@"
 select
    JournalEntry.Id,
    JournalEntry.Code,
@@ -54,10 +54,10 @@ select
 from
   JournalEntry
     left join DocumentType DocumentType on DocumentType.Id = JournalEntry.DocumentTypeId
-    left join SYS_APP_USER CreatedBy on CreatedBy.Id = JournalEntry.CreatedBy
-    left join SYS_APP_USER ModifiedBy on ModifiedBy.Id = JournalEntry.ModifiedBy
-    left join SYS_APP_USER PostedBy on PostedBy.Id = JournalEntry.PostedBy
-    left join SYS_APP_USER CancelledBy on CancelledBy.Id = JournalEntry.CancelledBy
+    left join {DbConfig.SysAppUserTableName} CreatedBy on CreatedBy.Id = JournalEntry.CreatedBy
+    left join {DbConfig.SysAppUserTableName} ModifiedBy on ModifiedBy.Id = JournalEntry.ModifiedBy
+    left join {DbConfig.SysAppUserTableName} PostedBy on PostedBy.Id = JournalEntry.PostedBy
+    left join {DbConfig.SysAppUserTableName} CancelledBy on CancelledBy.Id = JournalEntry.CancelledBy
 ";
         ModuleDef Module = DataRegistry.AddModule("JournalEntry", TitleKey: "Journal Entries",
             ClassName: typeof(JournalEntryDataModule).FullName, ListSelectSql: SqlText);
