@@ -201,6 +201,10 @@ where Id = :Id
         {
             Args.Row["DestinationTaxJurisdictionId"] = DBNull.Value;
         }
+        if (Table.TableName == "TradeLine" && Field == "UnitOfMeasureId" && !Args.Row.IsNull("UnitOfMeasureId"))
+        {
+            RefreshCommercialUnit(Args.Row);
+        }
         bool LineChanged = Table.TableName == "TradeLine" && Field is "ProductId" or "Quantity" or "UnitPrice"
             or "DiscountPercent" or "DiscountAmount" or "TaxProductGroupId";
         bool HeaderChanged = AddressChanged || Table == ItemTable && Field is "DiscountPercent" or "DiscountAmount"
@@ -210,7 +214,12 @@ where Id = :Id
         {
             if (LineChanged && Field == "ProductId")
             {
-                ApplyDefaultCommercialUnit(Args.Row);
+                if (Args.Row.HasVersion(DataRowVersion.Proposed) &&
+                    Equals(Args.Row["ProductId", DataRowVersion.Current], Args.ProposedValue))
+                {
+                    return;
+                }
+                RefreshCommercialUnit(Args.Row, ProductChanged: true);
                 if (Args.Row.IsNull("ProductId"))
                 {
                     Args.Row["ProductCode"] = DBNull.Value;
@@ -251,7 +260,7 @@ where Id = :Id
         {
             if (!Args.Row.IsNull("ProductId") && Args.Row.IsNull("SourceTradeLineId"))
             {
-                ApplyDefaultCommercialUnit(Args.Row);
+                RefreshCommercialUnit(Args.Row);
                 Args.Row["TaxProductGroupId"] = Store.SelectResult("select TaxProductGroupId from Product where Id = :Id", DBNull.Value,
                     new SqlParams().Add("Id", Args.Row["ProductId"])) ?? DBNull.Value;
             }
@@ -328,6 +337,47 @@ where Id = :Id
         RecalculateAmounts(SaveTaxes: true);
     }
 
+    /// <summary>
+    /// Recovers a product change saved without a calculation request. Restored rows
+    /// have the incoming values in both versions, so compare with the stored draft.
+    /// </summary>
+    void PrepareRestoredProductChanges()
+    {
+        DataRow[] Lines = GetTable("TradeLine").Rows.Cast<DataRow>()
+            .Where(Line => Line.RowState == DataRowState.Modified && Line.IsNull("SourceTradeLineId")
+                && Equals(Line["ProductId"], Line["ProductId", DataRowVersion.Original])).ToArray();
+        if (Lines.Length == 0)
+        {
+            return;
+        }
+
+        using (DataTable tblStored = Store.Select(@"
+select Id, ProductId, ProductCode, UnitOfMeasureId, UnitPrice
+from TradeLine
+where TradeId = :TradeId", new SqlParams().Add("TradeId", Id)))
+        {
+            Dictionary<string, DataRow> Stored = tblStored.Rows.Cast<DataRow>().ToDictionary(Row => Row.Field<string>("Id"));
+            foreach (DataRow Line in Lines)
+            {
+                if (!Stored.TryGetValue(Line.Field<string>("Id"), out DataRow Previous)
+                    || Equals(Line["ProductId"], Previous["ProductId"])
+                    || !Equals(Line["ProductCode"], Previous["ProductCode"]))
+                {
+                    continue;
+                }
+
+                decimal Price = Line.Field<decimal>("UnitPrice");
+                bool ManualPrice = Price != Convert.ToDecimal(Previous["UnitPrice"]);
+                if (Line.IsNull("UnitOfMeasureId") || Equals(Line["UnitOfMeasureId"], Previous["UnitOfMeasureId"]))
+                {
+                    RefreshCommercialUnit(Line, ProductChanged: true);
+                }
+                SetProductSnapshot(Line, ReplaceName: true);
+                Line["UnitPrice"] = ManualPrice ? Price : ResolveCommercialPrice(Line, Line["UnitOfMeasureId"]) ?? 0m;
+            }
+        }
+    }
+
     // ● public
     /// <summary>
     /// Connects the line-deletion notification after the order tables are initialized.
@@ -355,6 +405,7 @@ where Id = :Id
         ValidateDocumentAddresses();
         ValidateTaxBusinessGroup();
         ValidateCurrency();
+        PrepareRestoredProductChanges();
         ValidateZeroUnitPrices();
     }
 

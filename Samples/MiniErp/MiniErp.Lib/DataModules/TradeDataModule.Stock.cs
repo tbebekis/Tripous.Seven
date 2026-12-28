@@ -160,22 +160,30 @@ where P.Id = :Product",
     }
 
     /// <summary>
-    /// Populates the unit for an independent draft line whose product has been selected.
+    /// Keeps an explicit unit on a new line, but replaces the previous product's unit on a product change.
     /// </summary>
-    void ApplyDefaultCommercialUnit(DataRow Line)
+    void RefreshCommercialUnit(DataRow Line, bool ProductChanged = false)
     {
-        if (IsCommitting || !Line.IsNull("SourceTradeLineId") || !Line.IsNull("UnitOfMeasureId") || Line.IsNull("ProductId"))
+        if (IsCommitting || !Line.IsNull("SourceTradeLineId"))
         {
             return;
         }
 
-        DataRow Unit = LoadCommercialUnit(Line, Line["UnitOfMeasureId"]);
-        if (Unit != null)
+        if (ProductChanged && !Line.IsNull("UnitOfMeasureId"))
         {
-            Line["UnitOfMeasureId"] = Unit["Id"];
-            Line["UnitOfMeasureName"] = Unit["Name"];
-            Line["UnitRatio"] = GetCommercialUnitRatio(Unit);
+            // A missing price for the new product must not leave the old price in place.
+            Line["UnitPrice"] = 0m;
         }
+        object RequestedUnit = ProductChanged ? DBNull.Value : Line["UnitOfMeasureId"];
+        DataRow Unit = Line.IsNull("ProductId") ? null : LoadCommercialUnit(Line, RequestedUnit);
+        if (RequestedUnit == DBNull.Value && !Equals(Line["UnitOfMeasureId"], Unit?["Id"] ?? DBNull.Value))
+        {
+            Line["UnitOfMeasureId"] = Unit?["Id"] ?? DBNull.Value;
+        }
+        Line["UnitOfMeasureName"] = Unit?["Name"] ?? DBNull.Value;
+        decimal Ratio = Unit == null ? 1m : GetCommercialUnitRatio(Unit);
+        Line["UnitRatio"] = Ratio;
+        Line["PrimaryUnitQuantity"] = Unit == null ? 0m : RoundAmount((Line.Field<decimal?>("Quantity") ?? 0m) * Ratio);
     }
 
     /// <summary>

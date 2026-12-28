@@ -660,9 +660,13 @@ where type = 'index' and tbl_name = 'AppUserSession'
         Assert.Equal(24m, Defaulted.Field<decimal>("UnitPrice"));
         Defaulted["UnitOfMeasureId"] = BaseUnit;
         Assert.Equal(2m, Defaulted.Field<decimal>("UnitPrice"));
+        Assert.Equal(1m, Defaulted.Field<decimal>("UnitRatio"));
+        Assert.Equal("Piece", Defaulted["UnitOfMeasureName"]);
         Defaulted["UnitPrice"] = 3m;
         Defaulted["UnitOfMeasureId"] = CaseUnit;
         Assert.Equal(3m, Defaulted.Field<decimal>("UnitPrice"));
+        Assert.Equal(12m, Defaulted.Field<decimal>("UnitRatio"));
+        Assert.Equal("Box", Defaulted["UnitOfMeasureName"]);
 
         DataRow Explicit = tblPurchases.NewRow();
         Explicit["ProductId"] = ProductId;
@@ -670,6 +674,8 @@ where type = 'index' and tbl_name = 'AppUserSession'
         tblPurchases.Rows.Add(Explicit);
         Assert.Equal(BaseUnit, Explicit["UnitOfMeasureId"]);
         Assert.Equal(2m, Explicit.Field<decimal>("UnitPrice"));
+        Assert.Equal(1m, Explicit.Field<decimal>("UnitRatio"));
+        Assert.Equal("Piece", Explicit["UnitOfMeasureName"]);
 
         Item.CurrentRow["PurchaseUnitOfMeasureId"] = "unrelated-unit";
         Assert.Throws<InvalidOperationException>(() => Item.Commit(true));
@@ -680,6 +686,98 @@ where type = 'index' and tbl_name = 'AppUserSession'
         tblPurchases.Rows.Add(Fallback);
         Assert.Equal(BaseUnit, Fallback["UnitOfMeasureId"]);
     }
+    /// <summary>
+    /// Switches from pieces to a box and then to a product for which that box is invalid.
+    /// </summary>
+    [Theory]
+    [InlineData("SalesOrder", "local")]
+    [InlineData("PurchaseOrder", "local")]
+    [InlineData("SalesOrder", "calculate")]
+    [InlineData("PurchaseOrder", "calculate")]
+    [InlineData("SalesOrder", "commit")]
+    [InlineData("PurchaseOrder", "commit")]
+    public void ReplacesCommercialUnitOnProductChange(string ModuleName, string Path)
+    {
+        AppUser User = CreateFirstUser();
+        SampleData.Load(fConnection, User.Id);
+        UserContext Context = new(User);
+        bool Sale = ModuleName == "SalesOrder";
+        object Machine = fStore.SelectResult("select Id from Product where Name = 'Coffee Machine'");
+        object Beans = fStore.SelectResult("select Id from Product where Name = 'Espresso Beans'");
+        object Box = GetCaseUnit(Machine);
+        object Kilogram = fStore.SelectResult("select PrimaryUnitOfMeasureId from Product where Id = :Id", null,
+            new SqlParams().Add("Id", Beans));
+        fStore.ExecSql(@"
+update Product
+set SalesUnitOfMeasureId = :Unit, PurchaseUnitOfMeasureId = :Unit
+where Id = :Product", new SqlParams().Add("Unit", Box).Add("Product", Machine));
+        fStore.ExecSql("update ProductSupplier set LastCost = 2 where ProductId = :Id", new SqlParams().Add("Id", Machine));
+        fStore.ExecSql(@"
+insert into PriceList (Id, ProductId, PriceListTypeId, UnitOfMeasureId, MinQuantity, UnitPrice, IsActive)
+select 'case-price', :Product, Id, :Unit, 1, 124, 1 from PriceListType where Code = 'RETAIL'",
+            new SqlParams().Add("Product", Machine).Add("Unit", Box));
+
+        TradeDataModule Order = (TradeDataModule)DataRegistry.CreateModule(ModuleName, Context);
+        Order.Insert();
+        Order.CurrentRow["PersonId"] = fStore.SelectResult("select Id from Person where Code = :Code", null,
+            new SqlParams().Add("Code", Sale ? "CUST-ACME" : "SUP-HELIOS"));
+        if (Sale)
+        {
+            Order.CurrentRow["PriceListTypeId"] = fStore.SelectResult("select Id from PriceListType where Code = 'RETAIL'");
+        }
+        MemTable tblLines = Order.GetTable("TradeLine");
+        DataRow Line = tblLines.NewRow();
+        Line["ProductId"] = fStore.SelectResult("select Id from Product where Name = 'Laptop Computer 14'");
+        Line["Quantity"] = 2m;
+        tblLines.Rows.Add(Line);
+        Line["UnitPrice"] = 777m;
+        Order.Commit(true);
+
+        foreach (object Product in new[] { Machine, Beans })
+        {
+            bool IsMachine = Equals(Product, Machine);
+            object Unit = IsMachine ? Box : Kilogram;
+            decimal Ratio = IsMachine ? 12m : 1m;
+            decimal Price = IsMachine ? (Sale ? 100m : 24m) : (Sale ? 16.3717m : 11.2m);
+            Line = Assert.Single(Order.GetTable("TradeLine").Rows.Cast<DataRow>());
+            if (Path == "local")
+            {
+                Line["ProductId"] = Product;
+                Assert.Equal(Unit, Line["UnitOfMeasureId"]);
+                Assert.Equal(Ratio, Line["UnitRatio"]);
+                Assert.Equal(Price, Line["UnitPrice"]);
+                Order.Commit(true);
+            }
+            else
+            {
+                JsonDataModule Draft = Order.JsonInitialize();
+                JsonDataTable Lines = Draft.Tables.Single(Table => Table.Name == "TradeLine");
+                JsonDataRow Changed = Assert.Single(Lines.Rows);
+                Changed.Data[Lines.Columns.FindIndex(Column => Column.Name == "ProductId")] = Product;
+                Changed.State = (int)DataRowState.Modified;
+                if (Path == "calculate")
+                {
+                    TradeDataModule Preview = (TradeDataModule)DataRegistry.CreateModule(ModuleName, Context);
+                    Draft = Preview.JsonCalculate(Draft, "TradeLine", "ProductId", Line.Field<string>("Id"));
+                    DataRow Calculated = Assert.Single(Preview.GetTable("TradeLine").Rows.Cast<DataRow>());
+                    Assert.Equal(Unit, Calculated["UnitOfMeasureId"]);
+                    Assert.Equal(Ratio, Calculated["UnitRatio"]);
+                    Assert.Equal(Price, Calculated["UnitPrice"]);
+                }
+                Order = (TradeDataModule)DataRegistry.CreateModule(ModuleName, Context);
+                Order.JsonCommit(Json.Deserialize<JsonDataModule>(Json.Serialize(Draft)));
+            }
+
+            DataRow Saved = fStore.SelectResults("select * from TradeLine where TradeId = :Id", new SqlParams().Add("Id", Order.Id));
+            Assert.Equal(Product, Saved["ProductId"]);
+            Assert.Equal(Unit, Saved["UnitOfMeasureId"]);
+            Assert.Equal(IsMachine ? "Box" : "Kilogram", Saved["UnitOfMeasureName"]);
+            Assert.Equal(Ratio, Convert.ToDecimal(Saved["UnitRatio"]));
+            Assert.Equal(2m * Ratio, Convert.ToDecimal(Saved["PrimaryUnitQuantity"]));
+            Assert.Equal(Price, Convert.ToDecimal(Saved["UnitPrice"]));
+        }
+    }
+
     /// <summary>
     /// Checks the common item layout and read-only status across sales and purchase documents.
     /// </summary>
