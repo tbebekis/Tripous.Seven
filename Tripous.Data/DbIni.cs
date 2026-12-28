@@ -42,13 +42,23 @@ public class DbIni
     /// Creates a settings store and ensures that the system table exists.
     /// </summary>
     public DbIni(DbConnectionInfo ConnectionInfo)
+        : this(ConnectionInfo, EnsureTable: true)
+    {
+    }
+    /// <summary>
+    /// Skips the separate schema check when the caller has already prepared the system table.
+    /// </summary>
+    public DbIni(DbConnectionInfo ConnectionInfo, bool EnsureTable)
     {
         fTableName = ValidateName(DbConfig.SysDbIniTableName);
         fEntryField = ValidateName(DbConfig.SysDbIniEntryField);
         fValueField = ValidateName(DbConfig.SysDbIniValueField);
         fBlobField = ValidateName(DbConfig.SysDbIniBlobField);
         fStore = new SqlStore(ConnectionInfo);
-        EnsureTableExists();
+        if (EnsureTable)
+        {
+            EnsureTableExists();
+        }
     }
 
     // ● public
@@ -68,6 +78,18 @@ public class DbIni
     {
         string Value = ReadString(Entry, null);
         return int.TryParse(Value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int Result) ? Result : Default;
+    }
+    /// <summary>
+    /// Reads an integer including uncommitted changes made in the supplied transaction.
+    /// </summary>
+    public int ReadInteger(DbTransaction Transaction, string Entry, int Default)
+    {
+        ArgumentNullException.ThrowIfNull(Transaction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(Entry);
+        object Value = fStore.SelectResult(Transaction,
+            $"SELECT {fValueField} FROM {fTableName} WHERE {fEntryField} = :Entry", null, new SqlParams().Add("Entry", Entry));
+        return int.TryParse(Convert.ToString(Value), System.Globalization.NumberStyles.Integer,
+            System.Globalization.CultureInfo.InvariantCulture, out int Result) ? Result : Default;
     }
     /// <summary>
     /// Writes a string value within the caller's transaction.

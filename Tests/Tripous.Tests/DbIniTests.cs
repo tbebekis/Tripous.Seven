@@ -34,6 +34,7 @@ public class DbIniTests
             using (var Context = new SqlStore(Info).BeginTransactionContext())
             {
                 Ini.WriteInteger(Context.Transaction, "Version", 4);
+                Assert.Equal(4, Ini.ReadInteger(Context.Transaction, "Version", 0));
                 Context.Rollback();
             }
             Assert.Equal(3, Ini.ReadInteger("Version", -1));

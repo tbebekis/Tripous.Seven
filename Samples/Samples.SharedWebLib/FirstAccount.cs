@@ -24,10 +24,23 @@ static public class FirstAccount
     /// </summary>
     static public void Bootstrap(IConfiguration Configuration, string Name, AppUserAccounts Accounts)
     {
-        IConfigurationSection Settings = Configuration.GetSection($"{Name}:Bootstrap");
-        if (HasCredentials(Configuration, Name) && !Accounts.HasUsers())
+        Bootstrap(Configuration, Name, (UserName, FullName, Password) =>
         {
-            Accounts.CreateFirstAdministrator(Settings["UserName"], Settings["FullName"], Settings["Password"]);
+            if (!Accounts.HasUsers())
+            {
+                Accounts.CreateFirstAdministrator(UserName, FullName, Password);
+            }
+        });
+    }
+    /// <summary>
+    /// Passes valid credentials to the application's first-account setup routine.
+    /// </summary>
+    static public void Bootstrap(IConfiguration Configuration, string Name, Action<string, string, string> CreateAccount)
+    {
+        IConfigurationSection Settings = Configuration.GetSection($"{Name}:Bootstrap");
+        if (HasCredentials(Configuration, Name))
+        {
+            CreateAccount(Settings["UserName"], Settings["FullName"], Settings["Password"]);
         }
     }
 }

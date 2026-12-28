@@ -26,8 +26,17 @@ public class AppUserAccounts
     /// Creates a provider command in the supplied transaction without using SqlStore diagnostics.
     /// </summary>
     DbCommand CreateCommand(SqlTransactionContext Context, string Sql, SqlParams Params = null)
+    {
+        return CreateCommand(Context.Transaction, Sql, Params);
+    }
+    /// <summary>
+    /// Creates a private account command for a caller-owned transaction.
+    /// </summary>
+    DbCommand CreateCommand(DbTransaction Transaction, string Sql, SqlParams Params = null)
+    {
         // Credential parameters must stay out of SqlStore diagnostic logs and exception metadata.
-        => fStore.Provider.CreateCommand(Context.Transaction, Sql, Params ?? new(), fCommandTimeout);
+        return fStore.Provider.CreateCommand(Transaction, Sql, Params ?? new(), fCommandTimeout);
+    }
     /// <summary>
     /// Reads the active account, verifies the password when requested, and records a successful sign-in.
     /// Returns null when the account cannot be signed in.
@@ -172,6 +181,19 @@ where Id = :Id and UserLevelId = :LevelId
     /// </summary>
     public AppUser CreateFirstAdministrator(string UserName, string FullName, string Password)
     {
+        using (SqlTransactionContext Context = fStore.BeginTransactionContext())
+        {
+            AppUser User = CreateFirstAdministrator(Context.Transaction, UserName, FullName, Password);
+            Context.Commit();
+            return User;
+        }
+    }
+    /// <summary>
+    /// Creates the first administrator without committing the caller's transaction.
+    /// </summary>
+    public AppUser CreateFirstAdministrator(DbTransaction Transaction, string UserName, string FullName, string Password)
+    {
+        ArgumentNullException.ThrowIfNull(Transaction);
         ArgumentException.ThrowIfNullOrWhiteSpace(UserName);
         ArgumentException.ThrowIfNullOrWhiteSpace(FullName);
         ArgumentException.ThrowIfNullOrWhiteSpace(Password);
@@ -193,28 +215,26 @@ where Id = :Id and UserLevelId = :LevelId
             LastLoginAt = DateTime.UtcNow,
         };
 
-        using (SqlTransactionContext Context = fStore.BeginTransactionContext())
+        using (DbCommand Check = CreateCommand(Transaction, $"select count(*) from {fTableName}"))
         {
-            using (DbCommand Check = CreateCommand(Context, $"select count(*) from {fTableName}"))
+            if (Convert.ToInt64(Check.ExecuteScalar()) != 0)
             {
-                if (Convert.ToInt64(Check.ExecuteScalar()) != 0)
-                    throw new InvalidOperationException("The first administrator can only be created in an empty account table.");
+                throw new InvalidOperationException("The first administrator can only be created in an empty account table.");
             }
+        }
 
-            SqlParams Params = new SqlParams().Add("Id", User.Id).Add("UserName", User.UserName).Add("FullName", User.FullName)
-                .Add("Password", Hash).Add("Salt", Salt).Add("UserLevelId", (int)User.UserLevel)
-                .Add("CultureCode", User.CultureCode).Add("LastLoginAt", User.LastLoginAt)
-                .Add("PasswordChangedAt", User.LastLoginAt);
-            using (DbCommand Insert = CreateCommand(Context,
-                $@"
+        SqlParams Params = new SqlParams().Add("Id", User.Id).Add("UserName", User.UserName).Add("FullName", User.FullName)
+            .Add("Password", Hash).Add("Salt", Salt).Add("UserLevelId", (int)User.UserLevel)
+            .Add("CultureCode", User.CultureCode).Add("LastLoginAt", User.LastLoginAt)
+            .Add("PasswordChangedAt", User.LastLoginAt);
+        using (DbCommand Insert = CreateCommand(Transaction,
+            $@"
 insert into {fTableName} (Id, UserName, FullName, Password, Salt, UserLevelId, CultureCode,
     LastLoginAt, PasswordChangedAt, IsActive)
 values (:Id, :UserName, :FullName, :Password, :Salt, :UserLevelId, :CultureCode,
     :LastLoginAt, :PasswordChangedAt, 1)", Params))
-            {
-                Insert.ExecuteNonQuery();
-            }
-            Context.Commit();
+        {
+            Insert.ExecuteNonQuery();
         }
         return User;
     }

@@ -44,9 +44,9 @@ internal sealed class AppDb : AppDbBase
 
     // ● protected
     /// <inheritdoc />
-    protected override void OnPrepared(AppUserAccounts Accounts)
+    protected override void OnPrepared(Action<string, string, string> CreateAccount)
     {
-        FirstAccount.Bootstrap(fConfiguration, "MiniErp", Accounts);
+        FirstAccount.Bootstrap(fConfiguration, "MiniErp", CreateAccount);
         Registry.RegisterDescriptors();
     }
 

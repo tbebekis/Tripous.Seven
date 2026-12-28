@@ -8,6 +8,21 @@ namespace MiniErp.Tests;
 /// </summary>
 public sealed class MiniErpTests : IDisposable
 {
+    /// <summary>
+    /// Prepares the fixture database with the same setup routine as the application hosts.
+    /// </summary>
+    sealed class TestDatabase : AppDbBase
+    {
+        /// <summary>
+        /// Prepares the supplied SQLite connection.
+        /// </summary>
+        public TestDatabase(DbConnectionInfo Connection, bool LoadSampleData)
+            : base(LoadSampleData)
+        {
+            InitializeConnection(Connection);
+        }
+    }
+
     // ● private fields
     readonly string fDatabasePath = Path.Combine(Path.GetTempPath(), $"mini-erp-tests-{Guid.NewGuid():N}.db");
     readonly DbConnectionInfo fConnection;
@@ -959,6 +974,57 @@ select 'case-price', :Product, Id, :Unit, 1, 124, 1 from PriceListType where Cod
         }
     }
 
+    /// <summary>
+    /// A failed version write must undo even the administrator and the last sample order.
+    /// </summary>
+    [Fact]
+    public void RetriesFirstAccountAfterLateSampleFailure()
+    {
+        TestDatabase Database = new(fConnection, true);
+        fStore.ExecSql($@"
+            create trigger FailSampleVersion before insert on {DbConfig.SysDbIniTableName}
+            when NEW.{DbConfig.SysDbIniEntryField} = 'MiniErp.SampleData.Version'
+                and exists (select 1 from Trade where Code = 'DRAFT-SO-SAMPLE-001')
+            begin
+                select raise(abort, 'Sample version failure');
+            end");
+
+        DbException Error = Assert.ThrowsAny<DbException>(() => Database.CreateFirstAccount("god", "Test Administrator", "MiniErp test password"));
+        Assert.Contains("Sample version failure", Error.Message);
+        Assert.False(Database.GetAccounts().HasUsers());
+        Assert.True(SampleData.IsPending(fConnection));
+        Assert.Equal(0, fStore.IntegerResult("select count(*) from Product", 0));
+        Assert.Equal(0, fStore.IntegerResult("select count(*) from Trade", 0));
+
+        fStore.ExecSql("drop trigger FailSampleVersion");
+        Assert.NotNull(Database.CreateFirstAccount("god", "Test Administrator", "MiniErp test password"));
+        Assert.Null(Database.CreateFirstAccount("other", "Other Administrator", "MiniErp test password"));
+        Assert.False(SampleData.IsPending(fConnection));
+        Assert.Equal(8, fStore.IntegerResult("select count(*) from Product", 0));
+        Assert.Equal(1, fStore.IntegerResult("select count(*) from Trade where Code = 'DRAFT-SO-SAMPLE-001'", 0));
+    }
+    /// <summary>
+    /// Repeated loads see the pending version and leave commit control to the caller.
+    /// </summary>
+    [Fact]
+    public void ReadsUncommittedSampleVersion()
+    {
+        Registry.RegisterSchemas(fConnection.Name).Execute();
+        AppUserAccounts Accounts = new(fConnection);
+        using (SqlTransactionContext Context = fStore.BeginTransactionContext())
+        {
+            AppUser User = Accounts.CreateFirstAdministrator(Context.Transaction, "god", "Test Administrator", "MiniErp test password");
+            SampleData.Load(fConnection, Context.Transaction, User.Id);
+            SampleData.Load(fConnection, Context.Transaction, User.Id);
+            DbIni Ini = new(fConnection, EnsureTable: false);
+            Assert.Equal(2, Ini.ReadInteger(Context.Transaction, "MiniErp.SampleData.Version", 0));
+            Context.Rollback();
+        }
+
+        Assert.False(Accounts.HasUsers());
+        Assert.True(SampleData.IsPending(fConnection));
+        Assert.Equal(0, fStore.IntegerResult("select count(*) from Product", 0));
+    }
     /// <summary>
     /// Loads sample data once and leaves the sample image payloads empty.
     /// </summary>

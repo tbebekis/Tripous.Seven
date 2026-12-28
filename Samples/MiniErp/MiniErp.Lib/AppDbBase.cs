@@ -24,6 +24,28 @@ public abstract class AppDbBase
 
     // ● private
     /// <summary>
+    /// Installs the first administrator and optional samples together before or after publication.
+    /// </summary>
+    AppUser CreateFirstAccount(DbConnectionInfo Connection, AppUserAccounts Accounts, string UserName, string FullName, string Password)
+    {
+        if (Accounts.HasUsers())
+        {
+            return null;
+        }
+
+        SqlStore Store = new(Connection);
+        using (SqlTransactionContext Context = Store.BeginTransactionContext())
+        {
+            AppUser User = Accounts.CreateFirstAdministrator(Context.Transaction, UserName, FullName, Password);
+            if (fLoadSampleData)
+            {
+                SampleData.Load(Connection, Context.Transaction, User.Id);
+            }
+            Context.Commit();
+            return User;
+        }
+    }
+    /// <summary>
     /// Saves the selected connection with access limited to the service user on Unix.
     /// </summary>
     void SaveConnection(DbConnectionInfo Connection)
@@ -124,7 +146,7 @@ public abstract class AppDbBase
     /// <summary>
     /// Runs application initialization before the ready database is published.
     /// </summary>
-    protected virtual void OnPrepared(AppUserAccounts Accounts)
+    protected virtual void OnPrepared(Action<string, string, string> CreateAccount)
     {
     }
 
@@ -195,7 +217,10 @@ public abstract class AppDbBase
                 {
                     SaveConnection(Connection);
                 }
-                OnPrepared(Accounts);
+                OnPrepared((UserName, FullName, Password) =>
+                {
+                    CreateFirstAccount(Connection, Accounts, UserName, FullName, Password);
+                });
                 fConnection = Connection;
                 fAccounts = Accounts;
             }
@@ -246,18 +271,12 @@ public abstract class AppDbBase
     {
         lock (fLock)
         {
-            if (fAccounts == null || fAccounts.HasUsers())
+            if (fAccounts == null)
             {
                 return null;
             }
 
-            AppUser User = fAccounts.CreateFirstAdministrator(UserName, FullName, Password);
-            if (fLoadSampleData)
-            {
-                SampleData.Load(fConnection, User.Id);
-            }
-
-            return User;
+            return CreateFirstAccount(fConnection, fAccounts, UserName, FullName, Password);
         }
     }
 }

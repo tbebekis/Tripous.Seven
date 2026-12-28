@@ -143,23 +143,33 @@ where P.Id = :Id", new SqlParams().Add("Id", ProductId));
     static public void Load(DbConnectionInfo Connection, string UserId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(UserId);
-        DbIni Ini = new(Connection);
-        int Installed = Ini.ReadInteger(VersionEntry, 0);
+        SqlStore Store = new(Connection);
+        using (SqlTransactionContext Context = Store.BeginTransactionContext())
+        {
+            Load(Connection, Context.Transaction, UserId);
+            Context.Commit();
+        }
+    }
+    /// <summary>
+    /// Installs the sample rows, draft and version marker in the caller's prepared database.
+    /// </summary>
+    static public void Load(DbConnectionInfo Connection, DbTransaction Transaction, string UserId)
+    {
+        ArgumentNullException.ThrowIfNull(Transaction);
+        ArgumentException.ThrowIfNullOrWhiteSpace(UserId);
+        DbIni Ini = new(Connection, EnsureTable: false);
+        int Installed = Ini.ReadInteger(Transaction, VersionEntry, 0);
         if (Installed >= LatestVersion)
         {
             return;
         }
 
-        SqlStore Store = new(Connection);
-        Store.ExecSql(Transaction =>
+        SampleData Installer = new(new SqlStore(Connection), Transaction);
+        Installer.LoadTinyErpData(Installed, UserId);
+        if (Installed < 2)
         {
-            SampleData Installer = new(Store, Transaction);
-            Installer.LoadTinyErpData(Installed, UserId);
-            if (Installed < 2)
-            {
-                Installer.LoadDraftOrder(UserId);
-            }
-            Ini.WriteInteger(Transaction, VersionEntry, LatestVersion);
-        });
+            Installer.LoadDraftOrder(UserId);
+        }
+        Ini.WriteInteger(Transaction, VersionEntry, LatestVersion);
     }
 }
