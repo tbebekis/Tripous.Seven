@@ -2989,6 +2989,91 @@ where T.Id = :Id", new SqlParams().Add("Id", OrderId));
     }
 
     /// <summary>
+    /// A restored count accepts the primary unit or supplies it when missing.
+    /// </summary>
+    [Theory]
+    [InlineData("primary")]
+    [InlineData("missing")]
+    [InlineData("secondary")]
+    public void ValidatesRestoredStockCountUnit(string Unit)
+    {
+        AppUser User = CreateFirstUser();
+        SampleData.Load(fConnection, User.Id);
+        UserContext Context = new(User);
+        StockCountDataModule Client = (StockCountDataModule)DataRegistry.CreateModule("StockCount", Context);
+        Client.Insert();
+        DataRow Line = AddStockCountLine(Client, "Coffee Machine", 5m);
+        object Primary = Line["UnitOfMeasureId"];
+        object Secondary = GetCaseUnit(Line["ProductId"]);
+        Assert.NotEqual(Primary, Secondary);
+        JsonDataModule Draft = Client.JsonInitialize();
+        JsonDataTable Lines = Draft.Tables.Single(Table => Table.Name == "StockCountLine");
+        int UnitIndex = Lines.Columns.FindIndex(Column => Column.Name == "UnitOfMeasureId");
+        Assert.Single(Lines.Rows).Data[UnitIndex] = Unit switch
+        {
+            "primary" => Primary,
+            "secondary" => Secondary,
+            _ => null
+        };
+        DataModule Server = DataRegistry.CreateModule("StockCount", Context);
+        JsonDataModule Restored = Json.Deserialize<JsonDataModule>(Json.Serialize(Draft));
+        if (Unit == "secondary")
+        {
+            InvalidOperationException Error = Assert.Throws<InvalidOperationException>(() => Server.JsonCommit(Restored));
+            Assert.Contains("primary unit", Error.Message);
+            Assert.Equal(0, fStore.IntegerResult("select count(*) from StockCount", 0));
+            Assert.Equal(0, fStore.IntegerResult("select count(*) from StockCountLine", 0));
+            return;
+        }
+
+        Server.JsonCommit(Restored);
+        DataRow Saved = fStore.SelectResults("select UnitOfMeasureId, CountedQuantity, SystemQuantity from StockCountLine");
+        Assert.Equal(Primary, Saved["UnitOfMeasureId"]);
+        Assert.Equal(5m, Convert.ToDecimal(Saved["CountedQuantity"]));
+        Assert.Equal(100m, Convert.ToDecimal(Saved["SystemQuantity"]));
+    }
+
+    /// <summary>
+    /// Prevents a previously saved count in cases from changing the balance in pieces.
+    /// </summary>
+    [Fact]
+    public void RejectsStoredSecondaryUnitBeforePostingStockCount()
+    {
+        AppUser User = CreateFirstUser();
+        SampleData.Load(fConnection, User.Id);
+        StockCountDataModule Count = (StockCountDataModule)DataRegistry.CreateModule("StockCount", new UserContext(User));
+        Count.Insert();
+        DataRow Line = AddStockCountLine(Count, "Coffee Machine", 5m);
+        object ProductId = Line["ProductId"];
+        object WarehouseId = Count.CurrentRow["WarehouseId"];
+        Count.Commit(true);
+        object Id = Count.Id;
+        fStore.ExecSql("update StockCountLine set UnitOfMeasureId = :Unit where StockCountId = :Id",
+            new SqlParams().Add("Unit", GetCaseUnit(ProductId)).Add("Id", Id));
+        Assert.True(Count.Edit(Id));
+        Assert.Contains("primary unit", Assert.Throws<InvalidOperationException>(() => Count.Post()).Message);
+        Assert.Equal(100m, Convert.ToDecimal(fStore.SelectResult(@"
+select PrimaryQuantity from StockBalance
+where ProductId = :Product and WarehouseId = :Warehouse", null,
+            new SqlParams().Add("Product", ProductId).Add("Warehouse", WarehouseId))));
+        Assert.Equal(0, fStore.IntegerResult("select count(*) from StockMovement where SourceModule = 'StockCount'", 0));
+        Assert.Equal(1, fStore.IntegerResult("select NextNumber from SYS_NUMBER_SERIES where Code = 'StockCount'", 0));
+        Assert.True(Count.Edit(Id));
+        Assert.Equal(TradeStatus.Draft, Count.Status);
+    }
+
+    /// <summary>
+    /// Returns the sample product's alternate unit of twelve pieces.
+    /// </summary>
+    object GetCaseUnit(object ProductId)
+    {
+        object Unit = fStore.SelectResult("select UnitId from ProductUnitOfMeasure where ProductId = :Id and Ratio = 12",
+            null, new SqlParams().Add("Id", ProductId));
+        Assert.NotNull(Unit);
+        return Unit;
+    }
+
+    /// <summary>
     /// Posts positive and negative count adjustments and omits unchanged stock.
     /// </summary>
     [Fact]

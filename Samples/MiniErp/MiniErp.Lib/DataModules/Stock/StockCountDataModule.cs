@@ -128,6 +128,27 @@ where P.Id = :ProductId", new SqlParams().Add("WarehouseId", CurrentRow["Warehou
     }
 
     /// <summary>
+    /// Returns the unit name only if the count uses the product's current primary unit.
+    /// </summary>
+    object RequirePrimaryUnitName(DataRow Line, DbTransaction Transaction = null)
+    {
+        const string SqlText = @"
+select U.Name
+from Product P
+join UnitOfMeasure U on U.Id = P.PrimaryUnitOfMeasureId
+where P.Id = :ProductId and U.Id = :UnitId";
+        SqlParams Params = new SqlParams().Add("ProductId", Line["ProductId"]).Add("UnitId", Line["UnitOfMeasureId"]);
+        object UnitName = Transaction == null
+            ? Store.SelectResult(SqlText, null, Params)
+            : Store.SelectResult(Transaction, SqlText, null, Params);
+        if (UnitName == null)
+        {
+            throw new InvalidOperationException($"Line {Line.Table.Rows.IndexOf(Line) + 1}: Enter the count in the product's primary unit.");
+        }
+        return UnitName;
+    }
+
+    /// <summary>
     /// Calculates the signed draft quantity and cost differences.
     /// </summary>
     static void CalculateDifference(DataRow Line)
@@ -168,6 +189,7 @@ where P.Id = :ProductId", new SqlParams().Add("WarehouseId", CurrentRow["Warehou
             {
                 throw new InvalidOperationException("A count requires unique products in their primary unit and nonnegative quantities and costs.");
             }
+            RequirePrimaryUnitName(Line);
             CalculateDifference(Line);
             Line["DisplayOrder"] = ++DisplayOrder;
         }
@@ -195,6 +217,7 @@ where Id = :Id", new SqlParams().Add("Id", DocumentId).Add("Code", Code).Add("St
         DateTime Date = CurrentRow.Field<DateTime>("CountDate");
         foreach (DataRow Line in ActiveLines().OrderBy(Line => Line.Field<string>("ProductId"), StringComparer.OrdinalIgnoreCase))
         {
+            object UnitName = RequirePrimaryUnitName(Line, Transaction);
             DataRow Balance = LockStockBalance(Transaction, Line["ProductId"], WarehouseId);
             decimal Quantity = Balance == null ? 0m : Convert.ToDecimal(Balance["PrimaryQuantity"]);
             decimal SystemQuantity = Line.Field<decimal>("SystemQuantity");
@@ -212,8 +235,6 @@ where Id = :Id", new SqlParams().Add("Id", DocumentId).Add("Code", Code).Add("St
             int Direction = Math.Sign(Difference);
             decimal UnitCost = Direction > 0 ? Line.Field<decimal>("UnitCost") : Convert.ToDecimal(Balance["AverageUnitCost"]);
             decimal Cost = RoundStockAmount(Math.Abs(Difference) * UnitCost);
-            object UnitName = Store.SelectResult(Transaction, "select Name from UnitOfMeasure where Id = :Id", null,
-                new SqlParams().Add("Id", Line["UnitOfMeasureId"]));
             ApplyStockCountMovement(Transaction, Code, Line, Warehouse, Balance, Direction, Math.Abs(Difference), UnitName, UnitCost, Cost, Date);
             Store.ExecSql(Transaction, @"
 update StockCountLine set DifferenceQuantity = :Difference, UnitCost = :UnitCost, DifferenceCostAmount = :Cost
