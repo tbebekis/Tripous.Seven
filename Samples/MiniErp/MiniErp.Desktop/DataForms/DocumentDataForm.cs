@@ -1,3 +1,6 @@
+using Avalonia.Input;
+using Avalonia.Interactivity;
+
 namespace MiniErp.Desktop;
 
 /// <summary>
@@ -21,6 +24,17 @@ public abstract class DocumentDataForm : AppDataForm
     }
 
     /// <summary>
+    /// Keeps the Post button from taking focus and resetting uncommitted input.
+    /// </summary>
+    void PreserveDraftOnPost(object Sender, PointerPressedEventArgs Args)
+    {
+        if (HasEditorDraft())
+        {
+            Args.Handled = true;
+        }
+    }
+
+    /// <summary>
     /// Indicates whether the current document is locked.
     /// </summary>
     bool IsDocumentLocked()
@@ -33,19 +47,26 @@ public abstract class DocumentDataForm : AppDataForm
     /// </summary>
     async Task ExecutePost()
     {
-        if (!CanPost() || Module is not DocumentDataModule Document)
+        if (!CanPost() || HasEditorDraft() || Module is not DocumentDataModule Document)
         {
             return;
         }
 
-        if (!await MessageBox.YesNo($"Post {CurrentRow["Code"]} and assign its final number?", this))
+        object Id = Document.Id;
+        DataRow Row = CurrentRow;
+        if (!await MessageBox.YesNo($"Post {Row["Code"]} and assign its final number?", this))
+        {
+            return;
+        }
+
+        if (!ReferenceEquals(Module, Document) || !CanPost() || HasEditorDraft()
+            || !ReferenceEquals(CurrentRow, Row) || !Equals(Document.Id, Id))
         {
             return;
         }
 
         try
         {
-            object Id = Document.Id;
             string Code = Document.Post();
             fListTargetId = Id;
             ListIsDirty = true;
@@ -132,6 +153,7 @@ public abstract class DocumentDataForm : AppDataForm
             return false;
         }
         btnPost = ToolBar.AddButton("document_mark_as_final.png", PostCommandTitle, ExecutePost);
+        btnPost.AddHandler(PointerPressedEvent, PreserveDraftOnPost, RoutingStrategies.Tunnel);
         ToolBar.PlaceControlAfter(btnSave, btnPost);
         if (Module is TradeDataModule)
         {

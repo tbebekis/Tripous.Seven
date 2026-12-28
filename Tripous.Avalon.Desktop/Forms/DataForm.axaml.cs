@@ -1082,7 +1082,7 @@ public partial class DataForm : AppForm
     /// <summary>
     /// Checks editors that can hold unposted input without changing the current row.
     /// </summary>
-    bool HasEditorDraft()
+    protected bool HasEditorDraft()
     {
         if (ItemPage == null || !FormState.In(DataFormState.Insert | DataFormState.Edit))
         {
