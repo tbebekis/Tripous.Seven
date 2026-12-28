@@ -131,6 +131,12 @@ Both Start events now precede the load. Start/Before has no transaction. Start/A
 
 All writers must coordinate on the root and update its version for detail changes. Independent SQL that modifies only a detail can bypass this protection.
 
+## Batch preparation
+
+For each item accepted by `BeforeFunc`, `DataModule.CommitBatch` ends pending edits, sets audit values, calls `CheckCanCommit(false)` and then calls `Committing(false)`. This lets modules validate the item and calculate values before persistence. Skipped iterations bypass these steps. The same preparation applies to `BatchInsert`.
+
+If preparation fails, the table set attempts to roll back the active group. Earlier committed groups remain saved. Check `BatchCommitResult.Status`, `Exception` and `CommittedCount` before deciding how to recover.
+
 ## Batch insert sources
 
 `DataModule.BatchInsert` clears the item tree when preparing each new item. Passing the item table or any of its details as the source raises `ArgumentException` before the batch starts, even for an empty table. Use an independent copy to import rows from that tree. List and stock tables outside the tree remain valid sources.

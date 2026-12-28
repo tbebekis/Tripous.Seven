@@ -251,7 +251,7 @@ public class DataModule : IDataModule
     /// </summary>
     protected virtual void Deleted(object RowId) { }
     /// <summary>
-    /// Called before saving the item tree.
+    /// Called before saving the item tree, including each accepted batch item.
     /// </summary>
     protected virtual void Committing(bool Reselect) { }
     /// <summary>
@@ -1102,7 +1102,8 @@ public class DataModule : IDataModule
     // ● batch operations
     /// <summary>
     /// Posts items prepared by the callbacks in groups of transactions. Each post
-    /// completes pending edits and invokes CheckCanCommit before entering the table set.
+    /// completes pending edits and sets audit values, then invokes CheckCanCommit(false)
+    /// and Committing(false) before the table set writes the item.
     /// </summary>
     public virtual BatchCommitResult CommitBatch(BatchCommitArgs Args)
     {
@@ -1118,6 +1119,7 @@ public class DataModule : IDataModule
                 EndEdit();
                 SetAuditValues();
                 CheckCanCommit(false);
+                Committing(false);
             }
             return ShouldPost;
         }, Id =>

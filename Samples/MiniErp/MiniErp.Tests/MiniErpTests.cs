@@ -2161,6 +2161,62 @@ where T.Code = 'RETAIL' and PL.ProductId = :Product and PL.CustomerId is null an
     }
 
     /// <summary>
+    /// Validates each journal before writing it and rolls back only the active group.
+    /// </summary>
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(2, 0)]
+    public void JournalBatchRejectsInvalidLinesAndPreparesValidEntries(int TransLimit, int ExpectedEntries)
+    {
+        AppUser User = CreateFirstUser();
+        SampleData.Load(fConnection, User.Id);
+        DataModule Journal = DataRegistry.CreateModule("JournalEntry", new UserContext(User));
+        object DebitAccount = fStore.SelectResult("select Id from Account where Code = '10-2000'");
+        object CreditAccount = fStore.SelectResult("select Id from Account where Code = '10-3000'");
+        BatchCommitArgs Args = null;
+        Args = new BatchCommitArgs(() =>
+        {
+            Journal.Insert();
+            MemTable tblLines = Journal.GetTable("JournalEntryLine");
+            DataRow Debit = tblLines.NewRow();
+            Debit["AccountId"] = DebitAccount;
+            Debit["DebitAmount"] = 100m;
+            Debit["ExchangeRate"] = 0m;
+            tblLines.Rows.Add(Debit);
+            if (Args.Counter == 0)
+            {
+                DataRow Credit = tblLines.NewRow();
+                Credit["AccountId"] = CreditAccount;
+                Credit["CreditAmount"] = 100m;
+                tblLines.Rows.Add(Credit);
+            }
+            else
+            {
+                Debit["CreditAmount"] = 100m;
+            }
+            Journal.CurrentRow["TotalDebit"] = 777m;
+            Journal.CurrentRow["TotalCredit"] = 777m;
+            return true;
+        }, _ => Args.Counter == 0, TransLimit);
+
+        BatchCommitResult Result = Journal.CommitBatch(Args);
+        Assert.Equal(BatchCommitStatus.Failed, Result.Status);
+        Assert.Contains("at least two lines", Assert.IsType<InvalidOperationException>(Result.Exception).Message);
+        Assert.Equal(ExpectedEntries, Result.CommittedCount);
+        Assert.Equal(ExpectedEntries - 1, Result.LastCommittedIteration);
+        Assert.Equal(1, Args.PostCounter);
+        Assert.False(Journal.IsCommitting);
+        Assert.Equal(ExpectedEntries, fStore.IntegerResult("select count(*) from JournalEntry", 0));
+        Assert.Equal(ExpectedEntries * 2, fStore.IntegerResult("select count(*) from JournalEntryLine", 0));
+        Assert.Equal(ExpectedEntries * 2, fStore.IntegerResult(@"
+select count(*)
+from JournalEntryLine L
+join JournalEntry J on J.Id = L.JournalEntryId
+join Currency C on C.Id = L.CurrencyId
+where J.TotalDebit = 100 and J.TotalCredit = 100 and C.Code = 'EUR' and L.ExchangeRate = 1", 0));
+    }
+
+    /// <summary>
     /// Rejects an unbalanced draft and posts a balanced manual entry with its lines and audit fields.
     /// </summary>
     [Fact]

@@ -39,6 +39,10 @@ public class BatchCommitTests
         /// </summary>
         public int CheckCount { get; private set; }
         /// <summary>
+        /// Gets the number of items prepared after validation.
+        /// </summary>
+        public int CommittingCount { get; private set; }
+        /// <summary>
         /// Checks that the row edit was completed before validation.
         /// </summary>
         public override void CheckCanCommit(bool Reselect)
@@ -46,6 +50,17 @@ public class BatchCommitTests
             Assert.True(IsCommitting);
             Assert.False(CurrentRow.HasVersion(DataRowVersion.Proposed));
             CheckCount++;
+        }
+        /// <summary>
+        /// Confirms ordering and changes the value the table set will write.
+        /// </summary>
+        protected override void Committing(bool Reselect)
+        {
+            Assert.True(IsCommitting);
+            Assert.False(Reselect);
+            CommittingCount++;
+            Assert.Equal(CheckCount, CommittingCount);
+            CurrentRow["Name"] = CurrentRow.Field<string>("Name").Trim();
         }
     }
 
@@ -327,22 +342,54 @@ public class BatchCommitTests
     [Fact]
     public void ModuleChecksEachItemAndEndsPendingEdits()
     {
-        using Fixture F = new();
-        CheckedBatchModule Module = new();
-        Module.Initialize(F.Definition);
-        BatchCommitArgs Args = new(() =>
+        using (Fixture F = new())
         {
-            Module.Insert();
-            Module.CurrentRow.BeginEdit();
-            Module.CurrentRow["Name"] = "Alice";
-            return true;
-        }, _ => false);
-        BatchCommitResult Result = Module.CommitBatch(Args);
-        Assert.Equal(BatchCommitStatus.Success, Result.Status);
-        Assert.Equal(1, Module.CheckCount);
-        Assert.Equal(DataMode.Edit, Module.State);
-        Assert.False(Module.IsCommitting);
-        Assert.Equal("Alice", F.Store.Select("SELECT Name FROM Customer").Rows[0][0]);
+            CheckedBatchModule Module = new();
+            Module.Initialize(F.Definition);
+            BatchCommitArgs Args = null;
+            Args = new BatchCommitArgs(() =>
+            {
+                if (Args.Counter == 1)
+                {
+                    return false;
+                }
+                Module.Insert();
+                Module.CurrentRow.BeginEdit();
+                Module.CurrentRow["Name"] = $" Alice{Args.Counter} ";
+                return true;
+            }, _ => Args.Counter < 2);
+            BatchCommitResult Result = Module.CommitBatch(Args);
+            Assert.Null(Result.Exception);
+            Assert.Equal(BatchCommitStatus.Success, Result.Status);
+            Assert.Equal(2, Module.CheckCount);
+            Assert.Equal(2, Module.CommittingCount);
+            Assert.Equal(DataMode.Edit, Module.State);
+            Assert.False(Module.IsCommitting);
+            Assert.Equal(2, F.Store.IntegerResult("SELECT COUNT(*) FROM Customer WHERE Name IN ('Alice0', 'Alice2')", 0));
+        }
+    }
+
+    /// <summary>
+    /// BatchInsert runs the same preparation without changing the source.
+    /// </summary>
+    [Fact]
+    public void BatchInsertPreparesEachItem()
+    {
+        using (Fixture F = new())
+        {
+            using (DataTable tblSource = new())
+            {
+                CheckedBatchModule Module = new();
+                Module.Initialize(F.Definition);
+                tblSource.Columns.Add("Name");
+                tblSource.Rows.Add(" Alice ");
+                BatchCommitResult Result = Module.BatchInsert(tblSource);
+                Assert.Null(Result.Exception);
+                Assert.Equal(1, Module.CommittingCount);
+                Assert.Equal("Alice", F.Store.SelectResult("SELECT Name FROM Customer"));
+                Assert.Equal(" Alice ", tblSource.Rows[0]["Name"]);
+            }
+        }
     }
     /// <summary>
     /// Batch rollback restores the current generated code and version, and rolls back the series.
