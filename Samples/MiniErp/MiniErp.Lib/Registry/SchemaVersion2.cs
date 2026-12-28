@@ -263,7 +263,7 @@ CREATE TABLE {TableName} (
     TradeId @NVARCHAR(40) @NOT_NULL,                     -- Master -- Owning commercial document
     TaxRuleId @NVARCHAR(40) @NOT_NULL,                   -- Lookup -- Applied tax rule
     TaxRateId @NVARCHAR(40) @NOT_NULL,                   -- Lookup -- Applied tax rate
-    TaxRatePercent @DECIMAL_(9,4) default 0 @NOT_NULL,   -- Snapshot TaxRate.Percent -- Percentage at calculation time
+    TaxRatePercent @DECIMAL_(9,4) default 0 @NOT_NULL,   -- Snapshot TaxRate.TaxPercent -- Percentage at calculation time
 
     TaxableAmount @DECIMAL default 0 @NOT_NULL,          -- -- Sum of taxable amounts for this rule
     TaxAmount @DECIMAL default 0 @NOT_NULL,              -- -- Sum of tax amounts for this rule
@@ -296,7 +296,7 @@ CREATE TABLE {TableName} (
 
     SequenceNo int default 0 @NOT_NULL,                  -- -- Calculation order for compound tax components
     TaxCalculationTypeId int default 1 @NOT_NULL,        -- Enum TaxCalculationType -- Snapshot of the calculation method
-    TaxRatePercent @DECIMAL_(9,4) default 0 @NOT_NULL,   -- Snapshot TaxRate.Percent -- Percentage at calculation time
+    TaxRatePercent @DECIMAL_(9,4) default 0 @NOT_NULL,   -- Snapshot TaxRate.TaxPercent -- Percentage at calculation time
     TaxableAmount @DECIMAL default 0 @NOT_NULL,          -- -- Amount on which this tax component was calculated
     TaxAmount @DECIMAL default 0 @NOT_NULL,              -- -- Calculated monetary value of this tax component
 

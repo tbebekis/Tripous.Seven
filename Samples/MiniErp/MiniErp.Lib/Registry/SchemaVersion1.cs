@@ -1131,7 +1131,7 @@ CREATE TABLE {TableName} (
     Code @NVARCHAR(40) @NOT_NULL,                        -- -- Stable business code
     Name @NVARCHAR(96) @NOT_NULL,                        -- -- Display title
     TaxTypeId int default 1 @NOT_NULL,                   -- Enum TaxType -- VAT, SalesTax, GST, or another indirect tax family
-    Percent @DECIMAL_(9,4) @NOT_NULL,                    -- -- Tax percentage applied to the taxable amount
+    TaxPercent @DECIMAL_(9,4) @NOT_NULL,                 -- -- Tax percentage applied to the taxable amount
 
     IsActive @BOOL default 1 @NOT_NULL,                  -- -- Indicates whether the rate may be used by new rules
 
@@ -1581,7 +1581,7 @@ CREATE TABLE {TableName}
     Id                  @NVARCHAR(40) @NOT_NULL primary key,
     FixedAssetId        @NVARCHAR(40) @NOT_NULL, -- Master
 
-    Date                @DATE @NOT_NULL,
+    MaintenanceDate     @DATE @NOT_NULL,
     Description         @NVARCHAR(255) @NOT_NULL,
 
     Cost                @DECIMAL_(18, 4) @NULL,

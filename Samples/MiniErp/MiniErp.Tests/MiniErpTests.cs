@@ -444,6 +444,24 @@ select TotalDebit, TotalCredit from JournalEntry where DocumentCode = :Code", ne
 
     // ● public
     /// <summary>
+    /// Firebird requires a commit between adding and populating commercial unit columns.
+    /// </summary>
+    [Fact]
+    public void FirebirdCommitsCommercialUnitColumnsBeforeUpdatingProducts()
+    {
+        Schema Schema = new();
+        new SchemaVersion2(SqlProviders.Firebird).Register(Schema);
+        SchemaVersion Version = Schema.Find(2);
+        foreach (string Field in new[] { "SalesUnitOfMeasureId", "PurchaseUnitOfMeasureId" })
+        {
+            Assert.Contains(Version.Statements, Sql => Sql.Contains(Field, StringComparison.OrdinalIgnoreCase)
+                && Sql.Contains(" ADD ", StringComparison.OrdinalIgnoreCase));
+            Assert.Contains(Version.StatementsAfter, Sql => Sql.Contains(Field, StringComparison.OrdinalIgnoreCase)
+                && Sql.TrimStart().StartsWith("update Product", StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    /// <summary>
     /// Upgrades a version 1 database and migrates its commercial unit defaults.
     /// </summary>
     [Fact]
@@ -1587,7 +1605,7 @@ where J.SourceModule = 'SalesInvoice' and J.StatusId = 3 and R.CancelledDocument
         Rates.Insert();
         Rates.CurrentRow["Code"] = "DEMO-RATE";
         Rates.CurrentRow["Name"] = "Sample Tax Rate";
-        Rates.CurrentRow["Percent"] = 16.25m;
+        Rates.CurrentRow["TaxPercent"] = 16.25m;
         Rates.Commit(true);
 
         DataModule Rules = DataRegistry.CreateModule("TaxRule", Context);
@@ -1604,7 +1622,7 @@ where J.SourceModule = 'SalesInvoice' and J.StatusId = 3 and R.CancelledDocument
         Assert.Equal("DEMO-RATE", Rule["TaxRate__Code"]);
         Assert.Equal(0, Rules.ListSelect("select * from (" + List.SqlText + ") Rules where 1 = 0"));
         Assert.True(Rates.Edit(Rates.Id));
-        Assert.Equal(16.25m, Rates.CurrentRow.Field<decimal>("Percent"));
+        Assert.Equal(16.25m, Rates.CurrentRow.Field<decimal>("TaxPercent"));
     }
 
     /// <summary>
@@ -2046,7 +2064,8 @@ where T.Code = 'RETAIL' and PL.ProductId = :Product and PL.CustomerId is null an
 
         MemTable tblMaintenance = Assets.GetTable("AssetMaintenance");
         DataRow Maintenance = tblMaintenance.NewRow();
-        Maintenance["Date"] = DateTime.Today;
+        DateTime MaintenanceDate = DateTime.Today;
+        Maintenance["MaintenanceDate"] = MaintenanceDate;
         Maintenance["Description"] = "Initial inspection";
         tblMaintenance.Rows.Add(Maintenance);
         Assets.Commit(true);
@@ -2055,7 +2074,9 @@ where T.Code = 'RETAIL' and PL.ProductId = :Product and PL.CustomerId is null an
 
         Assert.True(Assets.Edit(Id));
         Assert.Equal(CategoryId, Assets.CurrentRow["AssetCategoryId"]);
-        Assert.Equal("Initial inspection", Assert.Single(tblMaintenance.Rows.Cast<DataRow>())["Description"]);
+        DataRow SavedMaintenance = Assert.Single(tblMaintenance.Rows.Cast<DataRow>());
+        Assert.Equal("Initial inspection", SavedMaintenance["Description"]);
+        Assert.Equal(MaintenanceDate, SavedMaintenance.Field<DateTime>("MaintenanceDate"));
 
         SelectDef List = Assets.ModuleDef.SelectList[0];
         Assert.Equal(3, Assets.ListSelect(List));

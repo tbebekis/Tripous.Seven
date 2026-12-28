@@ -99,7 +99,7 @@ from
         tblAssetMaintenance.KeyField = "Id";
         tblAssetMaintenance.AddId("Id").SetNullable(false);
         tblAssetMaintenance.AddString("FixedAssetId", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.Hidden).SetNullable(false);
-        tblAssetMaintenance.AddDate("Date", Flags: FieldFlags.Required).SetNullable(false);
+        tblAssetMaintenance.AddDate("MaintenanceDate", Flags: FieldFlags.Required).SetNullable(false);
         tblAssetMaintenance.AddString("Description", MaxLength: 255, Flags: FieldFlags.Required).SetNullable(false);
         tblAssetMaintenance.AddDecimal("Cost", Decimals: 4, Flags: FieldFlags.None).SetNullable(true);
         tblAssetMaintenance.AddTextBlob("Notes", Flags: FieldFlags.None).SetNullable(true).SetLargeMemo();

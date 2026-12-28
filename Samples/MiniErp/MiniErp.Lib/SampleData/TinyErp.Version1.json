@@ -158,7 +158,7 @@
   {"Table": "Company", "Columns": ["Id", "Code", "Name", "Title", "TaxNumber", "TaxOfficeId", "CountryId", "CurrencyId", "AddressLine1", "AddressLine2", "City", "PostalCode", "Phone", "Email", "Website"], "Rows": [
     ["74772779-BF08-4B22-8F87-196FB87EC7C2", "000001", "Tripous Demo SA", "Tripous Demo Company", "0123456789", "7372C7B7-3913-41FB-8C4C-74436576B660", "06E01D93-76E5-4961-8127-475DB633B2CC", "EEB62E14-8E38-416B-A8A4-ABF891007A7F", "1 Central Avenue", null, "Athens", "10563", "+30 210 1000000", "info@tripous-demo.example", "https://tripous-demo.example"]
   ]},
-  {"Table": "TaxRate", "Columns": ["Id", "Code", "Name", "TaxTypeId", "Percent", "IsActive", "Remarks"], "Rows": [
+  {"Table": "TaxRate", "Columns": ["Id", "Code", "Name", "TaxTypeId", "TaxPercent", "IsActive", "Remarks"], "Rows": [
     ["64473DFB-BC7F-420C-957F-43E7AC78B06D", "VAT00", "Zero VAT", 1, 0, 1, null],
     ["E9C41ADB-5F5D-4A46-82C8-9B89F4DEB5A5", "VAT06", "Reduced VAT 6%", 1, 6, 1, null],
     ["7AE590D8-8451-4A9F-B88B-07B97E3F4BB2", "VAT13", "Reduced VAT 13%", 1, 13, 1, null],
@@ -857,7 +857,7 @@
   {"Table": "AssetAssignment", "Columns": ["Id", "FixedAssetId", "PersonId", "AssignmentDate", "ReturnDate", "Notes"], "DateColumns": ["AssignmentDate", "ReturnDate"], "Rows": [
     ["7166057D-DC8C-4D05-8253-89B732730096", "29A673EC-5E02-47CC-B61E-89611619C853", "4DD1F3DB-C055-4A09-A9AD-3740CF497E6A", "2026-09-06 00:00:00", null, null]
   ]},
-  {"Table": "AssetMaintenance", "Columns": ["Id", "FixedAssetId", "Date", "Description", "Cost", "Notes"], "DateColumns": ["Date"], "Rows": [
+  {"Table": "AssetMaintenance", "Columns": ["Id", "FixedAssetId", "MaintenanceDate", "Description", "Cost", "Notes"], "DateColumns": ["MaintenanceDate"], "Rows": [
     ["066B5CA3-C204-4DDC-AF9F-CBDD9D7701A9", "EEB3C004-CD04-4C47-873D-E2890A90F75B", "2026-10-06 00:00:00", "Scheduled service", 320, null]
   ]},
   {"Table": "AssetDocument", "Columns": ["Id", "FixedAssetId", "Name", "FileName", "Description", "BlobText"], "Rows": [

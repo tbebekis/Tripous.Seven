@@ -36,13 +36,15 @@ public partial class SchemaVersion2
     /// </summary>
     void RegisterCommercialUnitDefaults(SchemaVersion Version)
     {
+        // Firebird must commit the new columns before the UPDATE can reference them.
+        List<string> AddColumns = fProvider is SqlProviderFirebird ? Version.Statements : Version.StatementsAfter;
         foreach ((string Field, string Flag) in new[]
                  {
                      ("SalesUnitOfMeasureId", "IsSalesDefault"),
                      ("PurchaseUnitOfMeasureId", "IsPurchaseDefault")
                  })
         {
-            Version.StatementsAfter.Add(fProvider.AddColumnSql(StorageName("Product"), $"{fProvider.QuoteName(StorageName(Field))} @NVARCHAR(40) @NULL"));
+            AddColumns.Add(fProvider.AddColumnSql(StorageName("Product"), $"{fProvider.QuoteName(StorageName(Field))} @NVARCHAR(40) @NULL"));
             Version.StatementsAfter.Add($@"
 update Product
 set {Field} = (

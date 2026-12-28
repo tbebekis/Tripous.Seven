@@ -14,7 +14,7 @@ public partial class RegistryVersion2
         Summary.AddString("TradeId", MaxLength: 40, Flags: FieldFlags.Required);
         Summary.AddString("TaxRuleId", MaxLength: 40, Flags: FieldFlags.Required).LookupSource = "TaxRule";
         Summary.AddString("TaxRateId", MaxLength: 40, Flags: FieldFlags.Required).LookupSource = "TaxRate";
-        Summary.AddDecimal("TaxRatePercent", Decimals: 4).SetSnapshotOf("TaxRate.Percent");
+        Summary.AddDecimal("TaxRatePercent", Decimals: 4).SetSnapshotOf("TaxRate.TaxPercent");
         Summary.AddDecimal("TaxableAmount", Decimals: 4);
         Summary.AddDecimal("TaxAmount", Decimals: 4);
         Summary.AddDecimal("TotalAmount", Decimals: 4);
@@ -29,7 +29,7 @@ public partial class RegistryVersion2
         Components.AddString("TaxClauseId", MaxLength: 40).LookupSource = "TaxClause";
         Components.AddInteger("SequenceNo");
         Components.AddInteger("TaxCalculationTypeId").LookupSource = nameof(TaxCalculationType);
-        Components.AddDecimal("TaxRatePercent", Decimals: 4).SetSnapshotOf("TaxRate.Percent");
+        Components.AddDecimal("TaxRatePercent", Decimals: 4).SetSnapshotOf("TaxRate.TaxPercent");
         Components.AddDecimal("TaxableAmount", Decimals: 4);
         Components.AddDecimal("TaxAmount", Decimals: 4);
         Components.AddBoolean("IsExempt");

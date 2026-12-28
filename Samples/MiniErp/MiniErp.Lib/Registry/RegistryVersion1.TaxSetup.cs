@@ -54,7 +54,7 @@ select
       when TaxRate.TaxTypeId = 4 then 'Other'
       else ''
    end as TaxType,
-   TaxRate.Percent,
+   TaxRate.TaxPercent,
    TaxRate.IsActive
 from
   TaxRate
@@ -67,21 +67,21 @@ from
         tblTop.AddString("Code", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyEdit).SetNullable(false);
         tblTop.AddString("Name", MaxLength: 96, Flags: FieldFlags.Required).SetNullable(false);
         tblTop.AddInteger("TaxTypeId", TitleKey: "TaxType", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("1").LookupSource = nameof(TaxType);
-        tblTop.AddDecimal("Percent", Decimals: 4, Flags: FieldFlags.Required).SetNullable(false);
+        tblTop.AddDecimal("TaxPercent", Decimals: 4, Flags: FieldFlags.Required).SetNullable(false);
         tblTop.AddBoolean("IsActive", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("true");
         tblTop.AddTextBlob("Remarks", Flags: FieldFlags.None).SetNullable(true).SetLargeMemo();
         SelectDef Select = Module.SelectList[0];
         Select.AddFilter("Name", FieldName: "Name", FilterDataType: DataFieldType.String);
         Select.AddFilter("Code", FieldName: "Code", FilterDataType: DataFieldType.String);
         Select.AddFilter("IsActive", FieldName: "IsActive", FilterDataType: DataFieldType.Boolean);
-        Select.AddFilter("Percent", FieldName: "Percent", FilterDataType: DataFieldType.Decimal);
+        Select.AddFilter("TaxPercent", FieldName: "TaxPercent", FilterDataType: DataFieldType.Decimal);
         Select.AddFilter("TaxType", FieldName: "TaxType", FilterDataType: DataFieldType.String);
         Select.ColumnTypes["Id"] = DataColumnType.Text;
         Select.ColumnTypes["Code"] = DataColumnType.Text;
         Select.ColumnTypes["Name"] = DataColumnType.Text;
         Select.ColumnTypes["TaxTypeId"] = DataColumnType.Integer;
         Select.ColumnTypes["TaxType"] = DataColumnType.Text;
-        Select.ColumnTypes["Percent"] = DataColumnType.Decimal;
+        Select.ColumnTypes["TaxPercent"] = DataColumnType.Decimal;
         Select.ColumnTypes["IsActive"] = DataColumnType.Boolean;
     }
 

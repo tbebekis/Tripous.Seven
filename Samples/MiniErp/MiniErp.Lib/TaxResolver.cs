@@ -206,7 +206,7 @@ select
     R.Priority,
     R.IsExempt,
     R.IsReverseCharge,
-    Rate.Percent as TaxRatePercent,
+    Rate.TaxPercent as TaxRatePercent,
     coalesce(TaxClause.ClauseText, '') as ClauseText
 from
     TaxRule R
