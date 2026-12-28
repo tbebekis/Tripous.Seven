@@ -9,6 +9,7 @@ public sealed class SelectViewForm : AppForm
     readonly GroupGrid gridResults = new() { IsReadOnly = true, IsToolBarVisible = false, IsFilterPanelVisible = false, IsSettingsMenuItemsVisible = false };
     SqlFilterPanelHandler fFilterPanel;
     Button btnRefresh;
+    Button btnClearFilters;
     DataTable tblResults;
     bool fClosed;
 
@@ -18,12 +19,12 @@ public sealed class SelectViewForm : AppForm
     /// </summary>
     async Task Refresh()
     {
-        if (!btnRefresh.IsEnabled)
+        if (fClosed || !btnRefresh.IsEnabled)
         {
             return;
         }
 
-        btnRefresh.IsEnabled = false;
+        SetRefreshEnabled(false);
         try
         {
             JsonSelectFilters Values = new();
@@ -61,7 +62,21 @@ public sealed class SelectViewForm : AppForm
         }
         finally
         {
-            btnRefresh.IsEnabled = true;
+            if (!fClosed)
+            {
+                SetRefreshEnabled(true);
+            }
+        }
+    }
+    /// <summary>
+    /// Keeps the two commands that reload the view available together.
+    /// </summary>
+    void SetRefreshEnabled(bool Enabled)
+    {
+        btnRefresh.IsEnabled = Enabled;
+        if (btnClearFilters != null)
+        {
+            btnClearFilters.IsEnabled = Enabled;
         }
     }
 
@@ -126,11 +141,16 @@ public sealed class SelectViewForm : AppForm
                 Sidebar.IsVisible = !Sidebar.IsVisible;
                 Splitter.IsVisible = Sidebar.IsVisible;
             }).Name = "btnToggleFilters";
-            ToolBar.AddButton("textfield_clear.png", "Clear Filters", async () =>
+            btnClearFilters = ToolBar.AddButton("textfield_clear.png", "Clear Filters", async () =>
             {
+                if (fClosed || !btnRefresh.IsEnabled)
+                {
+                    return;
+                }
                 fFilterPanel.Clear();
                 await Refresh();
-            }).Name = "btnClearFilters";
+            });
+            btnClearFilters.Name = "btnClearFilters";
         }
 
         ToolBar.AddSeparator();

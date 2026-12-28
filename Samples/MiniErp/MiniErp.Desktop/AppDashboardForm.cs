@@ -18,6 +18,11 @@ public sealed class AppDashboardForm : AppForm
     /// </summary>
     async Task Refresh()
     {
+        if (fClosed || !btnRefresh.IsEnabled)
+        {
+            return;
+        }
+
         btnRefresh.IsEnabled = false;
         try
         {
@@ -25,19 +30,43 @@ public sealed class AppDashboardForm : AppForm
             IReadOnlyList<DataTable> Tables = await Load();
             if (fClosed)
             {
-                foreach (DataTable tbl in Tables)
-                {
-                    tbl.Dispose();
-                }
-
+                DisposeTables(Tables);
                 return;
             }
 
-            int SelectedIndex = tabDashboard.SelectedIndex;
-            ClearTables();
-            fTables = Tables;
+            ShowDashboard(Tables);
+        }
+        catch (Exception Error)
+        {
+            if (!fClosed)
+            {
+                await MessageBox.Error(Error.Message, TopLevel.GetTopLevel(this) as Window);
+            }
+        }
+        finally
+        {
+            if (!fClosed)
+            {
+                btnRefresh.IsEnabled = true;
+            }
+        }
+    }
+    /// <summary>
+    /// Builds all cards and grids before replacing the current dashboard.
+    /// </summary>
+    void ShowDashboard(IReadOnlyList<DataTable> Tables)
+    {
+        ArgumentNullException.ThrowIfNull(Tables);
+        List<Border> Metrics = [];
+        List<TabItem> Tabs = [];
+        try
+        {
+            DataTable tblMetrics = RequireTable(Tables, "Metrics", "Metric", "Amount", "Currency");
+            if (tblMetrics.Rows.Count == 0 || tblMetrics.Rows.Cast<DataRow>().Any(Row => string.IsNullOrWhiteSpace(Row.Field<string>("Metric"))))
+            {
+                throw new InvalidOperationException("Missing dashboard metrics.");
+            }
 
-            DataTable tblMetrics = Tables.Single(Table => Table.TableName == "Metrics");
             foreach (var Metric in tblMetrics.Rows.Cast<DataRow>().GroupBy(Row => Row.Field<string>("Metric")))
             {
                 StackPanel Values = new() { Spacing = 4 };
@@ -51,7 +80,7 @@ public sealed class AppDashboardForm : AppForm
                     });
                 }
 
-                pnlMetrics.Children.Add(new Border
+                Metrics.Add(new Border
                 {
                     Child = Values,
                     MinWidth = 160,
@@ -62,32 +91,70 @@ public sealed class AppDashboardForm : AppForm
                 });
             }
 
-            AddTab("TopCustomers", "Top Customers");
-            AddTab("TopSuppliers", "Top Suppliers");
-            AddTab("StockSnapshot", "Stock Snapshot");
-            AddTab("InvoiceTotals", "Posted Invoice Totals by Currency");
-            AddTab("StockValue", "Stock Value by Warehouse");
-            AddTab("FinanceBalances", "Finance Balances by Currency");
-            tabDashboard.SelectedIndex = Math.Max(0, SelectedIndex);
+            AddTab(Tabs, Tables, "TopCustomers", "Top Customers", "PartnerCode", "PartnerName", "CurrencyCode", "DocumentCount", "TotalAmount");
+            AddTab(Tabs, Tables, "TopSuppliers", "Top Suppliers", "PartnerCode", "PartnerName", "CurrencyCode", "DocumentCount", "TotalAmount");
+            AddTab(Tabs, Tables, "StockSnapshot", "Stock Snapshot", "ProductCode", "ProductName", "WarehouseCode", "PrimaryQuantity", "TotalCostAmount");
+            AddTab(Tabs, Tables, "InvoiceTotals", "Posted Invoice Totals by Currency", "DocumentType", "CurrencyCode", "DocumentCount", "TotalAmount");
+            AddTab(Tabs, Tables, "StockValue", "Stock Value by Warehouse", "WarehouseCode", "WarehouseName", "StockValue");
+            AddTab(Tabs, Tables, "FinanceBalances", "Finance Balances by Currency", "TradeTypeId", "CurrencyCode", "Balance");
+        }
+        catch
+        {
+            UnbindTabs(Tabs);
+            DisposeTables(Tables);
+            throw;
+        }
 
-            void AddTab(string Name, string Title)
-            {
-                DataTable tbl = Tables.Single(Table => Table.TableName == Name);
-                GroupGrid Grid = new() { IsReadOnly = true, IsToolBarVisible = false, IsFilterPanelVisible = false };
-                GroupGridBinder.BindGrid(Grid, tbl.DefaultView, GoToFirst: true);
-                tabDashboard.Items.Add(new TabItem { Header = Title, Content = Grid });
-            }
-        }
-        catch (Exception Error)
+        int SelectedIndex = tabDashboard.SelectedIndex;
+        ClearTables();
+        fTables = Tables;
+        pnlMetrics.Children.AddRange(Metrics);
+        foreach (TabItem Tab in Tabs)
         {
-            if (!fClosed)
-            {
-                await MessageBox.Error(Error.Message, TopLevel.GetTopLevel(this) as Window);
-            }
+            tabDashboard.Items.Add(Tab);
         }
-        finally
+        tabDashboard.SelectedIndex = Math.Max(0, SelectedIndex);
+    }
+    /// <summary>
+    /// Tracks the grid before binding so even a failed binding can be released.
+    /// </summary>
+    static void AddTab(List<TabItem> Tabs, IReadOnlyList<DataTable> Tables, string Name, string Title, params string[] Columns)
+    {
+        DataTable tbl = RequireTable(Tables, Name, Columns);
+        GroupGrid Grid = new() { IsReadOnly = true, IsToolBarVisible = false, IsFilterPanelVisible = false };
+        Tabs.Add(new TabItem { Header = Title, Content = Grid });
+        GroupGridBinder.BindGrid(Grid, tbl.DefaultView, GoToFirst: true);
+    }
+    /// <summary>
+    /// Requires a unique table with the expected columns even when it contains no rows.
+    /// </summary>
+    static DataTable RequireTable(IReadOnlyList<DataTable> Tables, string Name, params string[] Columns)
+    {
+        DataTable tbl = Tables.SingleOrDefault(Table => Table?.TableName == Name);
+        if (tbl == null || Columns.Any(Column => !tbl.Columns.Contains(Column)))
         {
-            btnRefresh.IsEnabled = true;
+            throw new InvalidOperationException($"Missing or incomplete dashboard table: {Name}.");
+        }
+        return tbl;
+    }
+    /// <summary>
+    /// Disconnects the grids from their data views.
+    /// </summary>
+    static void UnbindTabs(IEnumerable<TabItem> Tabs)
+    {
+        foreach (TabItem Tab in Tabs)
+        {
+            GroupGridBinder.UnBindGrid((GroupGrid)Tab.Content);
+        }
+    }
+    /// <summary>
+    /// Releases the tables supplied by a dashboard load.
+    /// </summary>
+    static void DisposeTables(IReadOnlyList<DataTable> Tables)
+    {
+        foreach (DataTable tbl in Tables)
+        {
+            tbl?.Dispose();
         }
     }
     /// <summary>
@@ -95,18 +162,10 @@ public sealed class AppDashboardForm : AppForm
     /// </summary>
     void ClearTables()
     {
-        foreach (TabItem Tab in tabDashboard.Items)
-        {
-            GroupGridBinder.UnBindGrid((GroupGrid)Tab.Content);
-        }
-
+        UnbindTabs(tabDashboard.Items.Cast<TabItem>());
         tabDashboard.Items.Clear();
         pnlMetrics.Children.Clear();
-        foreach (DataTable tbl in fTables)
-        {
-            tbl.Dispose();
-        }
-
+        DisposeTables(fTables);
         fTables = [];
     }
 
