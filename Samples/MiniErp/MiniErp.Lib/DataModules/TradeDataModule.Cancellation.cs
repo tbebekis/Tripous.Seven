@@ -7,7 +7,17 @@ public abstract partial class TradeDataModule
     /// </summary>
     protected bool CanCancelInvoice => Status == TradeStatus.Posted && !HasChanges() &&
         !Sys.ToBoolean(CurrentRow["IsCancelled"]) && !GetTable("TradeLine").Rows.Cast<DataRow>()
-            .Any(Line => Line.RowState != DataRowState.Deleted && Line.Field<decimal>("CreditedQuantity") > 0);
+            .Any(Line => Line.RowState != DataRowState.Deleted && Line.Field<decimal>("CreditedQuantity") > 0)
+        && !HasActiveSettlement(GetFinanceMovement());
+
+    /// <summary>
+    /// Uses the same posted, uncancelled payments as the invoice open amount.
+    /// </summary>
+    bool HasActiveSettlement(DataRow Movement, DbTransaction Transaction = null)
+    {
+        return Movement != null && PaymentDataModule.GetOpenAmount(Store, Movement, Transaction)
+            < Convert.ToDecimal(Movement["Amount"]);
+    }
 
     /// <summary>
     /// Creates a cancellation draft linked to the posted invoice.
@@ -16,7 +26,7 @@ public abstract partial class TradeDataModule
     {
         if (!CanCancelInvoice)
         {
-            throw new InvalidOperationException("Only a posted invoice without credits can be cancelled.");
+            throw new InvalidOperationException("Only a posted invoice without credits or active settlements can be cancelled.");
         }
         TradeDataModule Cancellation = CreateTransformedDocument(TargetModule, "CreditedQuantity");
         Cancellation.CurrentRow["CancelsTradeId"] = Id;
@@ -49,6 +59,19 @@ public abstract partial class TradeDataModule
                 "BillingName", "BillingAddressLine1", "BillingAddressLine2", "BillingCity", "BillingRegion", "BillingPostalCode", "BillingCountryId",
                 "ShippingName", "ShippingAddressLine1", "ShippingAddressLine2", "ShippingCity", "ShippingRegion", "ShippingPostalCode", "ShippingCountryId"],
             ["ExchangeRate", "LinesAmount", "DiscountPercent", "DiscountAmount", "ChargesAmount", "NetAmount", "TaxAmount", "TotalAmount"]);
+
+        // Take the same locks in the same order as payment posting.
+        if (LockRow(Transaction, "Person", Invoice["PersonId"]) == null)
+        {
+            throw new InvalidOperationException("The invoice partner does not exist.");
+        }
+        object MovementId = Store.SelectResult(Transaction,
+            "select Id from FinanceMovement where SourceTable = 'Trade' and SourceId = :Id", null,
+            new SqlParams().Add("Id", SourceId));
+        if (!Sys.IsNull(MovementId) && HasActiveSettlement(LockRow(Transaction, "FinanceMovement", MovementId), Transaction))
+        {
+            throw new InvalidOperationException("Reverse the active payments against this invoice before cancelling it.");
+        }
 
         ReleaseInvoicedQuantities(Transaction, Invoice);
         Store.ExecSql(Transaction, @"

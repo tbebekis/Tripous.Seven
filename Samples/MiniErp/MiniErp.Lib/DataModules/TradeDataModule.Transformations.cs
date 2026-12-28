@@ -43,6 +43,7 @@ public abstract partial class TradeDataModule
             Target.CurrentRow["Source__Code"] = Source.CurrentRow["Code"];
 
             MemTable tblLines = Target.GetTable("TradeLine");
+            bool FullCancellation = Target is SalesCancellationDataModule or PurchaseCancellationDataModule;
             foreach (DataRow SourceLine in Source.GetTable("TradeLine").Rows.Cast<DataRow>().OrderBy(Row => Row.Field<int>("DisplayOrder")))
             {
                 decimal Quantity = RemainingQuantity(SourceLine, SourceQuantityFields);
@@ -60,14 +61,21 @@ public abstract partial class TradeDataModule
                 Line["SourceTradeLine__UnitOfMeasureName"] = SourceLine["UnitOfMeasureName"];
                 Line["WarehouseId"] = SourceLine.IsNull("WarehouseId") ? Source.CurrentRow["WarehouseId"] : SourceLine["WarehouseId"];
                 Line["Quantity"] = Quantity;
+                if (FullCancellation)
+                {
+                    // A rounded percentage cannot always reproduce the original discount.
+                    Line["GrossAmount"] = SourceLine["GrossAmount"];
+                    Line["DiscountAmount"] = SourceLine["DiscountAmount"];
+                }
                 tblLines.Rows.Add(Line);
             }
             if (tblLines.Rows.Count == 0)
             {
                 throw new InvalidOperationException("The source document has no remaining quantity to transform.");
             }
-            Target.CurrentRow["DiscountPercent"] = Source.CurrentRow["DiscountPercent"];
-            Target.RecalculateAmounts(Target.CurrentRow, "DiscountPercent");
+            string DiscountField = FullCancellation ? "DiscountAmount" : "DiscountPercent";
+            Target.CurrentRow[DiscountField] = Source.CurrentRow[DiscountField];
+            Target.RecalculateAmounts(Target.CurrentRow, DiscountField);
             return Target;
         }
         catch

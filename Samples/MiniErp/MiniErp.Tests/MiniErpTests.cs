@@ -150,6 +150,140 @@ public sealed class MiniErpTests : IDisposable
     }
 
     /// <summary>
+    /// Blocks creation and posting while a full or partial invoice settlement is active.
+    /// </summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void InvoiceCancellationRequiresPaymentReversal(bool Sale, bool Partial)
+    {
+        TradeDataModule Invoice = Sale
+            ? OpenPostedInvoice(OpenPostedDelivery())
+            : OpenPostedPurchaseInvoice(OpenPostedPurchaseDelivery());
+        object InvoiceId = Invoice.Id;
+        decimal Total = Invoice.CurrentRow.Field<decimal>("TotalAmount");
+        decimal Paid = Partial ? 10m : Total;
+        decimal Direction = Sale ? 1m : -1m;
+        PaymentDataModule Payment = Sale
+            ? ((SalesInvoiceDataModule)Invoice).CreateCustomerReceipt()
+            : ((PurchaseInvoiceDataModule)Invoice).CreateSupplierPayment();
+        Payment.GetTable("PaymentSettlement").Rows[0]["Amount"] = Paid;
+        Payment.Commit(true);
+        object PaymentId = Payment.Id;
+        TradeDataModule Cancellation = Sale
+            ? ((SalesInvoiceDataModule)Invoice).CreateCancellation()
+            : ((PurchaseInvoiceDataModule)Invoice).CreateCancellation();
+        Cancellation.Commit(true);
+        object CancellationId = Cancellation.Id;
+        Payment.Post();
+
+        if (Invoice is SalesInvoiceDataModule Sales)
+        {
+            Assert.False(Sales.CanCreateCancellation);
+            Assert.Throws<InvalidOperationException>(() => Sales.CreateCancellation());
+        }
+        else
+        {
+            PurchaseInvoiceDataModule Purchase = (PurchaseInvoiceDataModule)Invoice;
+            Assert.False(Purchase.CanCreateCancellation);
+            Assert.Throws<InvalidOperationException>(() => Purchase.CreateCancellation());
+        }
+        Assert.Contains("active payments", Assert.Throws<InvalidOperationException>(() => Cancellation.Post()).Message);
+        Assert.True(Invoice.Edit(InvoiceId));
+        Assert.Equal(TradeStatus.Posted, Invoice.Status);
+        Assert.True(Invoice.CurrentRow.IsNull("CancelledByTradeId"));
+        Assert.True(Cancellation.Edit(CancellationId));
+        Assert.Equal(TradeStatus.Draft, Cancellation.Status);
+        const string PartnerBalance = "select Balance from FinanceBalance where PersonId is not null";
+        const string BankBalance = "select Balance from FinanceBalance where CompanyBankAccountId is not null";
+        const string Settled = @"
+select sum(S.Amount)
+from PaymentSettlement S
+join Payment P on P.Id = S.PaymentId
+join FinanceMovement M on M.Id = S.FinanceMovementId
+where P.StatusId = 2 and P.IsCancelled = 0 and M.SourceTable = 'Trade'
+    and M.SourceId = :InvoiceId and M.CancellationMovementId is null";
+        SqlParams Params = new SqlParams().Add("InvoiceId", InvoiceId);
+        Assert.Equal(Paid, Convert.ToDecimal(fStore.SelectResult(Settled, 0m, Params)));
+        Assert.Equal(Direction * (Total - Paid), Convert.ToDecimal(fStore.SelectResult(PartnerBalance)));
+        Assert.Equal(Direction * Paid, Convert.ToDecimal(fStore.SelectResult(BankBalance)));
+
+        Assert.True(Payment.Edit(PaymentId));
+        PaymentDataModule Reversal = Payment.CreateCancellation();
+        Reversal.Commit(true);
+        Reversal.Post();
+        Assert.Equal(0m, Convert.ToDecimal(fStore.SelectResult(Settled, 0m, Params)));
+        Assert.True(Sale ? ((SalesInvoiceDataModule)Invoice).CanCreateCancellation
+            : ((PurchaseInvoiceDataModule)Invoice).CanCreateCancellation);
+        Cancellation.Post();
+        Assert.True(Invoice.Edit(InvoiceId));
+        Assert.Equal(TradeStatus.Cancelled, Invoice.Status);
+        Assert.Equal(0m, Convert.ToDecimal(fStore.SelectResult(PartnerBalance)));
+        Assert.Equal(0m, Convert.ToDecimal(fStore.SelectResult(BankBalance)));
+    }
+
+    /// <summary>
+    /// Both discount bases are 1554. Reconstructing either amount from 0.0644 percent gives 1.0008.
+    /// </summary>
+    [Theory]
+    [InlineData("SalesInvoice", "CUST-ACME")]
+    [InlineData("PurchaseInvoice", "SUP-HELIOS")]
+    public void InvoiceCancellationPreservesExactDiscountsAndTaxes(string ModuleName, string PersonCode)
+    {
+        AppUser User = CreateFirstUser();
+        SampleData.Load(fConnection, User.Id);
+        TradeDataModule Invoice = (TradeDataModule)DataRegistry.CreateModule(ModuleName, new UserContext(User));
+        Invoice.Insert();
+        Invoice.CurrentRow["PersonId"] = fStore.SelectResult("select Id from Person where Code = :Code", null,
+            new SqlParams().Add("Code", PersonCode));
+        object Product = fStore.SelectResult("select Id from Product where Name = 'Espresso Beans'");
+        MemTable tblLines = Invoice.GetTable("TradeLine");
+        foreach (decimal Price in new[] { 1554m, 1m })
+        {
+            DataRow Line = tblLines.NewRow();
+            Line["ProductId"] = Product;
+            Line["Quantity"] = 1m;
+            Line["UnitPrice"] = Price;
+            tblLines.Rows.Add(Line);
+        }
+        tblLines.Rows[0]["DiscountAmount"] = 1m;
+        Invoice.CurrentRow["DiscountAmount"] = 1m;
+        Invoice.Commit(true);
+        object InvoiceId = Invoice.Id;
+        Invoice.Post();
+        Assert.True(Invoice.Edit(InvoiceId));
+        Assert.Equal(1m, tblLines.Rows[0]["DiscountAmount"]);
+        Assert.Equal(1m, Invoice.CurrentRow["DiscountAmount"]);
+        TradeDataModule Cancellation = Invoice is SalesInvoiceDataModule Sales
+            ? Sales.CreateCancellation()
+            : ((PurchaseInvoiceDataModule)Invoice).CreateCancellation();
+        Cancellation.Commit(true);
+        Assert.Equal(1m, Cancellation.CurrentRow["DiscountAmount"]);
+        Assert.Equal(1m, Cancellation.GetTable("TradeLine").Rows[0]["DiscountAmount"]);
+        SqlParams Params = new SqlParams().Add("Invoice", InvoiceId).Add("Cancellation", Cancellation.Id);
+        Assert.Equal(2, Convert.ToInt32(fStore.SelectResult(@"
+select count(*) from TradeLine C
+join TradeLine I on I.Id = C.SourceTradeLineId
+join TradeLineTax CT on CT.TradeLineId = C.Id
+join TradeLineTax IT on IT.TradeLineId = I.Id and IT.TaxRuleId = CT.TaxRuleId
+where I.TradeId = :Invoice and C.TradeId = :Cancellation
+    and C.DiscountAmount = I.DiscountAmount and C.DocumentDiscountAmount = I.DocumentDiscountAmount
+    and CT.TaxableAmount = IT.TaxableAmount and CT.TaxAmount = IT.TaxAmount
+    and C.TotalAmount = I.TotalAmount", 0, Params)));
+        Assert.Equal(1, Convert.ToInt32(fStore.SelectResult(@"
+select count(*) from TradeTax C join TradeTax I on C.TaxRuleId = I.TaxRuleId
+where I.TradeId = :Invoice and C.TradeId = :Cancellation
+    and C.TaxableAmount = I.TaxableAmount and C.TaxAmount = I.TaxAmount
+    and C.TotalAmount = I.TotalAmount", 0, Params)));
+        Cancellation.Post();
+        Assert.True(Invoice.Edit(InvoiceId));
+        Assert.Equal(TradeStatus.Cancelled, Invoice.Status);
+        Assert.Equal(0m, Convert.ToDecimal(fStore.SelectResult("select Balance from FinanceBalance")));
+    }
+
+    /// <summary>
     /// Posts a full settlement, credits the settled invoice, and reverses the settlement.
     /// </summary>
     [Theory]

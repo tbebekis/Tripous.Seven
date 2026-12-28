@@ -93,7 +93,7 @@ where Id = :Id
                 decimal Quantity = Line.Field<decimal?>("Quantity") ?? 0;
                 decimal Price = Line.Field<decimal?>("UnitPrice") ?? 0;
                 decimal Gross = RoundAmount(Quantity * Price);
-                bool UseAmount = ReferenceEquals(Line, ChangedRow)
+                bool UseAmount = ReferenceEquals(Line, ChangedRow) && ChangedField is "DiscountAmount" or "DiscountPercent"
                     ? ChangedField == "DiscountAmount"
                     : Equals(Line["GrossAmount"], Gross) && !Line.IsNull("DiscountAmount");
                 decimal Net = Gross - CalculateDiscount(Line, Gross, UseAmount);
@@ -104,7 +104,7 @@ where Id = :Id
             }
 
             decimal Subtotal = RoundAmount(Lines.Sum(Line => Line.Field<decimal>("NetAmount")));
-            bool UseHeaderAmount = ReferenceEquals(CurrentRow, ChangedRow)
+            bool UseHeaderAmount = ReferenceEquals(CurrentRow, ChangedRow) && ChangedField is "DiscountAmount" or "DiscountPercent"
                 ? ChangedField == "DiscountAmount"
                 : Equals(CurrentRow["LinesAmount"], Subtotal) && !CurrentRow.IsNull("DiscountAmount");
             decimal Discount = CalculateDiscount(CurrentRow, Subtotal, UseHeaderAmount);
