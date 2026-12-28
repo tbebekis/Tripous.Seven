@@ -81,26 +81,58 @@ public abstract class DocumentDataForm : AppDataForm
     }
 
     /// <summary>
-    /// Edits the product name stored on the current commercial document line.
+    /// Checks that the owner is still open and attached after a dialog returns.
     /// </summary>
-    async Task ExecuteEditProductName()
+    bool HasOpenOwner()
     {
-        if (!IsEditableForm || IsDocumentLocked() || FormState is not (DataFormState.Insert or DataFormState.Edit))
-        {
-            return;
-        }
+        return !IsClosing && TopLevel.GetTopLevel(this) is Window { IsVisible: true };
+    }
 
+    /// <summary>
+    /// Indicates whether the current document allows product name changes.
+    /// </summary>
+    bool CanEditProductName()
+    {
+        return IsEditableForm && Module is TradeDataModule && !IsDocumentLocked()
+            && FormState is DataFormState.Insert or DataFormState.Edit;
+    }
+
+    /// <summary>
+    /// Returns the selected trade line if it still references a product.
+    /// </summary>
+    DataRow SelectedProductLine()
+    {
         DataRow Row = ItemPage?.GetVisualDescendants().OfType<GroupGrid>()
             .Select(GroupGridBinder.GetCurrentRowView)
             .FirstOrDefault(View => View?.Row.Table.TableName == "TradeLine")?.Row;
         if (Row == null || Row.RowState is DataRowState.Deleted or DataRowState.Detached || Row.IsNull("ProductId"))
         {
+            return null;
+        }
+        return Row;
+    }
+
+    /// <summary>
+    /// Edits the product name stored on the current commercial document line.
+    /// </summary>
+    async Task ExecuteEditProductName()
+    {
+        if (!CanEditProductName())
+        {
+            return;
+        }
+
+        DataRow Row = SelectedProductLine();
+        if (Row == null)
+        {
             await MessageBox.Info("Select a line with a product first.", this);
             return;
         }
 
+        object ProductId = Row["ProductId"];
         InputBoxData Input = await InputBox.ShowModal("Product Name", Row.Field<string>("ProductName") ?? "", this);
-        if (!Input.Result)
+        if (!Input.Result || !HasOpenOwner() || !CanEditProductName()
+            || !ReferenceEquals(Row, SelectedProductLine()) || !Equals(ProductId, Row["ProductId"]))
         {
             return;
         }
@@ -114,13 +146,30 @@ public abstract class DocumentDataForm : AppDataForm
         UpdateUi();
     }
 
+    /// <summary>
+    /// Checks that the original document is still open for transformation.
+    /// </summary>
+    bool IsCurrentSource(DataRow Source, object SourceId)
+    {
+        return HasOpenOwner() && IsEditableForm && FormState == DataFormState.Edit
+            && ReferenceEquals(Source, CurrentRow) && Equals(SourceId, Module.Id);
+    }
+
     // ● protected
     /// <summary>
     /// Confirms a transformation, opens the new draft, and refreshes the source.
     /// </summary>
     protected async Task OpenTransformedDocument(string FormName, string Title, Func<DocumentDataModule> CreateDraft)
     {
-        if (!await MessageBox.YesNo($"Create a {Title} from {CurrentRow["Code"]}?", this))
+        DataRow Source = CurrentRow;
+        if (Source == null || !IsEditableForm || FormState != DataFormState.Edit || !HasOpenOwner())
+        {
+            return;
+        }
+
+        object SourceId = Module.Id;
+        if (!await MessageBox.YesNo($"Create a {Title} from {Source["Code"]}?", this)
+            || !IsCurrentSource(Source, SourceId))
         {
             return;
         }
@@ -130,7 +179,10 @@ public abstract class DocumentDataForm : AppDataForm
             DataFormContext Context = DataFormContext.CreateWithDataSource(FormName, Draft, this, DataFormContext.RegistryFinder);
             Context.StartAction = DataFormAction.Insert;
             await AppFormDialog.ShowModalDataForm(Context);
-            await Execute(DataFormAction.Refresh);
+            if (IsCurrentSource(Source, SourceId))
+            {
+                await Execute(DataFormAction.Refresh);
+            }
         }
         catch (Exception Error)
         {
@@ -173,8 +225,7 @@ public abstract class DocumentDataForm : AppDataForm
         btnPost.IsEnabled = CanPost();
         if (btnEditProductName != null)
         {
-            btnEditProductName.IsEnabled = IsEditableForm && !IsDocumentLocked() &&
-                FormState is DataFormState.Insert or DataFormState.Edit;
+            btnEditProductName.IsEnabled = CanEditProductName();
         }
         btnDelete.IsEnabled = btnDelete.IsEnabled &&
             ListCurrentRow is DataRow Row && Row.Table.Columns.Contains("TradeStatus") &&
