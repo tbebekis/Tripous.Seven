@@ -398,7 +398,8 @@ order by UserName", null, new SqlParams().Add("UserLevelId", (int)UserLevel.God)
 
         try
         {
-            Texts.Current = new SysStrResLocalizer(new SqlStore(Db.GetDefaultConnectionInfo()));
+            Store = SqlStores.CreateDefaultSqlStore();
+            Texts.Current = new SysStrResLocalizer(Store);
             TypeStore.RegisterLoadedAssemblies();
             Registry.RegisterDescriptors();
             RegisterDesktopSettings();
