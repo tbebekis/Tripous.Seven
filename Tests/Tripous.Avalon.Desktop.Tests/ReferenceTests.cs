@@ -16,6 +16,44 @@ namespace Tripous.Avalon.Desktop.Tests;
 public class ReferenceTests
 {
     /// <summary>
+    /// Checks wrapping, editor alignment and tooltip selection for a required lookup.
+    /// </summary>
+    [Fact]
+    public async Task FieldLabelFitsItsColumnAndKeepsTheDisplayTitle()
+    {
+        using (HeadlessUnitTestSession Session = HeadlessUnitTestSession.StartNew(typeof(AvaloniaAssetsTests)))
+        {
+            await Session.Dispatch(() =>
+            {
+                TableDef Table = new() { Name = "Product" };
+                FieldDef Field = Table.AddString("PrimaryUnitId", TitleKey: "Primary Unit Of Measure Id", Flags: FieldFlags.Required);
+                Field.LookupSource = "Unit";
+                Grid Panel = UiItemPage.CreateColumnGrid();
+                TextBox Editor = new() { Height = 24, Margin = new Thickness(0, 0, 0, 6) };
+                UiItemContext Context = new() { CreateEditorFunc = (_, _) => Editor };
+                UiItemPage.AddControlRow(Context, Panel, 0, Field, new ItemBinder(), new UiTableInfo());
+                TextBlock Label = Assert.Single(Panel.Children.OfType<TextBlock>());
+                Assert.Equal("Primary Unit Of Measure\u00A0*", Label.Text);
+                Assert.Equal(Avalonia.Media.FontWeight.Bold, Label.FontWeight);
+                Assert.Equal("Primary Unit Of Measure", ToolTip.GetTip(Label));
+                Assert.Equal(Field.Name, Field.ToolTip);
+
+                Panel.Measure(new Size(400, double.PositiveInfinity));
+                Panel.Arrange(new Rect(0, 0, 400, Panel.DesiredSize.Height));
+                Assert.True(Label.TextLayout.TextLines.Count > 1);
+                Assert.True(Label.Bounds.Height >= Label.TextLayout.Height);
+                Assert.InRange(Math.Abs(Label.Bounds.Center.Y - Editor.Bounds.Center.Y), 0, 1);
+
+                Panel.Measure(new Size(1200, double.PositiveInfinity));
+                Panel.Arrange(new Rect(0, 0, 1200, Panel.DesiredSize.Height));
+                Assert.Single(Label.TextLayout.TextLines);
+                Field.ToolTip = "Select the base unit";
+                Assert.Equal(Field.ToolTip, ToolTip.GetTip(UiFactory.CreateFieldLabel(Field)));
+            }, CancellationToken.None);
+        }
+    }
+
+    /// <summary>
     /// Shows prompts only for editable search fields without changing locator values.
     /// </summary>
     [Fact]

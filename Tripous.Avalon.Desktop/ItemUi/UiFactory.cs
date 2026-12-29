@@ -114,20 +114,24 @@ static public class UiFactory
     {
         string Title = Field.Title;
         if (Field.IsLookup && Title.EndsWith(" Id", StringComparison.OrdinalIgnoreCase))
+        {
             Title = Title.Substring(0, Title.Length - 3);
+        }
+
+        string Tip = Field.ToolTip == Field.Name ? Title : Field.ToolTip;
         bool IsRequired = Field.IsRequired && !Field.IsBoolean;
-        if (IsRequired)
-            Title += " *";
 
         TextBlock Result = new()
         {
-            Text = Title,
-            FontWeight = IsRequired ? FontWeight.SemiBold : FontWeight.Normal,
+            Text = IsRequired ? Title + "\u00A0*" : Title,
+            TextWrapping = TextWrapping.Wrap,
+            TextAlignment = TextAlignment.Right,
+            FontWeight = IsRequired ? FontWeight.Bold : FontWeight.Normal,
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Right,
             Margin = new Thickness(0, 0, 6, 6)
         };
-        ToolTip.SetTip(Result, Field.ToolTip);
+        ToolTip.SetTip(Result, Tip);
         return Result;
     }
     /// <summary>

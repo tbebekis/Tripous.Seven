@@ -311,6 +311,7 @@ static public class UiItemPage
         }
         TextBlock Label = UiFactory.CreateFieldLabel(Field);
         Control Editor = context.CreateEditorFunc(Field, Binder);
+        Editor.VerticalAlignment = VerticalAlignment.Center;
         Avalonia.Controls.Grid.SetRow(Label, RowIndex);
         Avalonia.Controls.Grid.SetColumn(Label, 0);
         Avalonia.Controls.Grid.SetRow(Editor, RowIndex);
