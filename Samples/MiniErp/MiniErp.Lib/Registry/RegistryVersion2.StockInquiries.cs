@@ -146,7 +146,7 @@ from
         tblTop.AddDecimal("CostAmount", Decimals: 4, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetDefaultValue("0");
         tblTop.AddString("SourceModule", MaxLength: 64, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
         tblTop.AddString("SourceTable", MaxLength: 64, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
-        tblTop.AddString("SourceId", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
+        tblTop.AddString("SourceId", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI | FieldFlags.Hidden).SetNullable(false);
         tblTop.AddString("DocumentTypeId", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI)
             .SetNullable(false).LookupSource = "DocumentType";
         tblTop.AddString("DocumentCode", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
@@ -256,8 +256,8 @@ from
         tblTop.AddDecimal("ExecutedQuantity", Decimals: 4, Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("0");
         tblTop.AddString("SourceModule", MaxLength: 96, Flags: FieldFlags.Required).SetNullable(false);
         tblTop.AddString("SourceTable", MaxLength: 96, Flags: FieldFlags.Required).SetNullable(false);
-        tblTop.AddString("SourceId", MaxLength: 40, Flags: FieldFlags.Required).SetNullable(false);
-        tblTop.AddString("SourceLineId", MaxLength: 40, Flags: FieldFlags.Required).SetNullable(false);
+        tblTop.AddString("SourceId", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.Hidden).SetNullable(false);
+        tblTop.AddString("SourceLineId", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.Hidden).SetNullable(false);
         tblTop.AddDateTime("CreatedAt", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
         TableDef tblProduct = tblTop.AddJoin("ProductId", "Product", "Product", "Id");
         tblTop.Fields.Get("ProductId").Locator = "Product";

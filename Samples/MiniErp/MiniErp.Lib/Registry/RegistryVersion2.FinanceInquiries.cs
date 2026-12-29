@@ -178,7 +178,7 @@ from
         tblTop.AddDecimal("Amount", Decimals: 4, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetDefaultValue("0");
         tblTop.AddString("SourceModule", MaxLength: 64, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
         tblTop.AddString("SourceTable", MaxLength: 64, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
-        tblTop.AddString("SourceId", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
+        tblTop.AddString("SourceId", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI | FieldFlags.Hidden).SetNullable(false);
         tblTop.AddString("CancelledMovementId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).Locator = "FinanceMovement";
         tblTop.AddString("CancellationMovementId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).Locator = "FinanceMovement";
         tblTop.AddString("Remarks", MaxLength: 512, Flags: FieldFlags.ReadOnlyUI).SetNullable(true);

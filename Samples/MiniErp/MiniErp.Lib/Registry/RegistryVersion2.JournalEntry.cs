@@ -83,7 +83,7 @@ from
         tblTop.AddDecimal("TotalCredit", Decimals: 4, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetDefaultValue("0").SetGroup("Totals");
         tblTop.AddString("SourceModule", MaxLength: 64, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).SetGroup("Source");
         tblTop.AddString("SourceTable", MaxLength: 64, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).SetGroup("Source");
-        tblTop.AddString("SourceId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).SetGroup("Source");
+        tblTop.AddString("SourceId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI | FieldFlags.Hidden).SetNullable(true).SetGroup("Source");
         tblTop.AddString("DocumentCode", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).SetGroup("Document");
         tblTop.AddTextBlob("Remarks", Flags: FieldFlags.None).SetNullable(true).SetLargeMemo().SetGroup("Notes");
         tblTop.AddString("CancelledDocumentId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).SetGroup("Relations").Locator = "JournalEntry";
@@ -174,6 +174,6 @@ from
         tblJournalEntryLine.AddString("Remarks", MaxLength: 512, Flags: FieldFlags.None).SetNullable(true);
         tblJournalEntryLine.AddString("SourceModule", MaxLength: 64, Flags: FieldFlags.None).SetNullable(true);
         tblJournalEntryLine.AddString("SourceTable", MaxLength: 64, Flags: FieldFlags.None).SetNullable(true);
-        tblJournalEntryLine.AddString("SourceId", MaxLength: 40, Flags: FieldFlags.None).SetNullable(true);
+        tblJournalEntryLine.AddString("SourceId", MaxLength: 40, Flags: FieldFlags.Hidden).SetNullable(true);
     }
 }

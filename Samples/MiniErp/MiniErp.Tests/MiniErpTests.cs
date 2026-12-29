@@ -1332,6 +1332,33 @@ select 'case-price', :Product, Id, :Unit, 1, 124, 1 from PriceListType where Cod
     }
 
     /// <summary>
+    /// Keeps source descriptions visible while hiding internal reference keys.
+    /// </summary>
+    [Theory]
+    [InlineData("StockMovement")]
+    [InlineData("FinanceMovement")]
+    [InlineData("StockReservation")]
+    [InlineData("JournalEntry")]
+    [InlineData("JournalEntryLine")]
+    public void SourceReferencesHideOnlyInternalKeys(string Name)
+    {
+        TableDef Table = Name == "JournalEntryLine"
+            ? DataRegistry.Modules.Get("JournalEntry").Table.Details.Get(Name)
+            : DataRegistry.Modules.Get(Name).Table;
+        Assert.True(Table.Fields.Get("SourceId").IsHidden);
+        Assert.False(Table.Fields.Get("SourceModule").IsHidden);
+        Assert.False(Table.Fields.Get("SourceTable").IsHidden);
+        if (Name == "StockReservation")
+        {
+            Assert.True(Table.Fields.Get("SourceLineId").IsHidden);
+        }
+        else if (Name != "JournalEntryLine")
+        {
+            Assert.False(Table.Fields.Get("DocumentCode").IsHidden);
+        }
+    }
+
+    /// <summary>
     /// Checks that movement columns and filters distinguish the recorded unit from its current name.
     /// </summary>
     [Fact]
