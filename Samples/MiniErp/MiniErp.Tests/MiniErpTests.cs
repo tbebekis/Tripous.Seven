@@ -1168,6 +1168,33 @@ select 'case-price', :Product, Id, :Unit, 1, 124, 1 from PriceListType where Cod
     }
 
     /// <summary>
+    /// Checks that a project can change its cost center and then clear the optional reference.
+    /// </summary>
+    [Fact]
+    public void ProjectAllowsChangingAndClearingCostCenter()
+    {
+        DataModule Project = DataRegistry.CreateModule("Project", OpenSampleOrder().UserContext);
+        FieldDef Field = Project.ModuleDef.Table.Fields.Get("CostCenterId");
+        Assert.Equal("CostCenter", Field.LookupSource);
+        Assert.True(Field.IsNullable);
+
+        object ProjectId = fStore.SelectResult("select Id from Project where CostCenterId is not null limit 1");
+        Assert.True(Project.Edit(ProjectId));
+        object OtherId = fStore.SelectResult("select Id from CostCenter where Id <> :Id limit 1", null,
+            new SqlParams().Add("Id", Project.CurrentRow["CostCenterId"]));
+        Assert.IsType<string>(OtherId);
+        Project.CurrentRow["CostCenterId"] = OtherId;
+        Project.Commit(true);
+        Assert.True(Project.Edit(ProjectId));
+        Assert.Equal(OtherId, Project.CurrentRow["CostCenterId"]);
+
+        Project.CurrentRow["CostCenterId"] = DBNull.Value;
+        Project.Commit(true);
+        Assert.True(Project.Edit(ProjectId));
+        Assert.True(Project.CurrentRow.IsNull("CostCenterId"));
+    }
+
+    /// <summary>
     /// Retains assets without a supplier and searches the product name when the supplier code is null.
     /// </summary>
     [Fact]

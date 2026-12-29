@@ -1357,7 +1357,7 @@ from
         Table.AddInteger("ProjectStatusId", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("0").LookupSource = nameof(ProjectStatus);
         Table.AddDate("StartDate", Flags: FieldFlags.None).SetNullable(true);
         Table.AddDate("EndDate", Flags: FieldFlags.None).SetNullable(true);
-        Table.AddString("CostCenterId", MaxLength: 40, Flags: FieldFlags.None).SetNullable(true);
+        Table.AddString("CostCenterId", MaxLength: 40, Flags: FieldFlags.None).SetNullable(true).LookupSource = "CostCenter";
         Table.AddString("ManagerPersonId", MaxLength: 40, Flags: FieldFlags.None).SetNullable(true);
         Table.AddBoolean("IsActive", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("true");
         Table.AddTextBlob("Remarks", Flags: FieldFlags.None).SetNullable(true);
