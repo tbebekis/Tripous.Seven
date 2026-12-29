@@ -114,13 +114,13 @@ select
    Trade.TaxAmount,
    Trade.TotalAmount,
    Trade.CreatedAt,
-   Trade.CreatedBy,
+   CreatedBy.UserName as CreatedBy,
    Trade.ModifiedAt,
-   Trade.ModifiedBy,
+   ModifiedBy.UserName as ModifiedBy,
    Trade.PostedAt,
-   Trade.PostedBy,
+   PostedBy.UserName as PostedBy,
    Trade.CancelledAt,
-   Trade.CancelledBy,
+   CancelledBy.UserName as CancelledBy,
    Trade.Remarks,
    Trade.Comments,
    COALESCE(DocumentType.Code, '') as DocumentType__Code,
@@ -322,6 +322,10 @@ where DocumentType.Code = '{DocumentCode}'
         Select.AddFilter("Source__Code", FieldName: "Source__Code", FilterDataType: DataFieldType.String);
         Select.AddFilter("CancelsTrade__Code", FieldName: "CancelsTrade__Code", FilterDataType: DataFieldType.String);
         Select.AddFilter("CancelledByTrade__Code", FieldName: "CancelledByTrade__Code", FilterDataType: DataFieldType.String);
+        Select.AddFilter("CreatedBy", FieldName: "CreatedBy", FilterDataType: DataFieldType.String);
+        Select.AddFilter("ModifiedBy", FieldName: "ModifiedBy", FilterDataType: DataFieldType.String);
+        Select.AddFilter("PostedBy", FieldName: "PostedBy", FilterDataType: DataFieldType.String);
+        Select.AddFilter("CancelledBy", FieldName: "CancelledBy", FilterDataType: DataFieldType.String);
         Select.ColumnTypes["Id"] = DataColumnType.Text;
         Select.ColumnTypes["DocumentTypeId"] = DataColumnType.Text;
         Select.ColumnTypes["Code"] = DataColumnType.Text;

@@ -1227,6 +1227,84 @@ select 'case-price', :Product, Id, :Unit, 1, 124, 1 from PriceListType where Cod
     }
 
     /// <summary>
+    /// Checks the audit columns in all document lists against distinct users and the stored item IDs.
+    /// </summary>
+    [Theory]
+    [InlineData("Trade", 12)]
+    [InlineData("Payment", 4)]
+    [InlineData("StockTrade", 1)]
+    [InlineData("StockCount", 1)]
+    public void DocumentListsShowAuditUserNames(string Table, int ModuleCount)
+    {
+        UserContext Context = OpenSampleOrder().UserContext;
+        AppUserAccounts Accounts = new(fConnection);
+        string[] Fields = Table == "StockCount"
+            ? ["CreatedBy", "ModifiedBy"]
+            : ["CreatedBy", "ModifiedBy", "PostedBy", "CancelledBy"];
+        Dictionary<string, string> Users = new() { ["CreatedBy"] = Context.CurrentUser.UserName };
+        foreach (string Field in Fields.Skip(1))
+        {
+            Users[Field] = $"user{Field}";
+            Accounts.CreateUser(Context, Users[Field], Field, "Test user password");
+        }
+
+        ModuleDef[] Modules = DataRegistry.Modules.Where(Item => Item.Table.Name == Table).ToArray();
+        Assert.Equal(ModuleCount, Modules.Length);
+        // Use the sample order as the source of valid master references for each header.
+        (string Columns, string Values) = Table switch
+        {
+            "Trade" => ("PersonId, CurrencyId, TradeDate", "T.PersonId, T.CurrencyId, T.TradeDate"),
+            "Payment" => ("PersonId, CurrencyId, PaymentDate, CashAccountId",
+                "T.PersonId, T.CurrencyId, T.TradeDate, (select min(Id) from CashAccount)"),
+            "StockTrade" => ("WarehouseId, DocumentDate", "T.WarehouseId, T.TradeDate"),
+            "StockCount" => ("WarehouseId, CountDate", "T.WarehouseId, T.TradeDate"),
+            _ => throw new ArgumentOutOfRangeException(nameof(Table)),
+        };
+        foreach (ModuleDef Definition in Modules)
+        {
+            DataModule Module = Definition.Create(Context);
+            SelectDef List = Definition.SelectList[0];
+            string Id = Guid.NewGuid().ToString("D");
+            fStore.ExecSql($@"
+                insert into {Table} (Id, DocumentTypeId, Code, CreatedAt, CreatedBy, {Columns})
+                select :Id, D.Id, D.Code, T.CreatedAt, T.CreatedBy, {Values}
+                from Trade T cross join DocumentType D
+                where T.Code = 'DRAFT-SO-SAMPLE-001' and D.ModuleName = :Module",
+                new SqlParams().Add("Id", Id).Add("Module", Definition.Name));
+
+            Module.ListSelect(List);
+            DataRow Header = Assert.Single(Module.ListTable.Rows.Cast<DataRow>(), Row => Equals(Row["Id"], Id));
+            Assert.Equal(Users["CreatedBy"], Header["CreatedBy"]);
+            foreach (string Field in Fields.Skip(1))
+            {
+                Assert.True(Header.IsNull(Field));
+                fStore.ExecSql($@"
+                    update {Table} set {Field} = (select Id from SYS_APP_USER where UserName = :UserName)
+                    where Id = :Id", new SqlParams().Add("UserName", Users[Field]).Add("Id", Id));
+            }
+
+            Assert.True(Module.Edit(Id));
+            foreach (string Field in Fields)
+            {
+                object UserId = fStore.SelectResult("select Id from SYS_APP_USER where UserName = :UserName", null,
+                    new SqlParams().Add("UserName", Users[Field]));
+                Assert.Equal(UserId, Module.CurrentRow[Field]);
+                Assert.Equal(DataColumnType.Text, List.ColumnTypes[Field]);
+                SqlFilterDef Filter = Module.GetListFilterDefinitions(List).Get(Field);
+                Assert.Equal(DataFieldType.String, Filter.FilterDataType);
+                SqlFilterDefs Filters = new();
+                SqlFilterDef Active = Filters.Add(Filter.Name, Filter.FieldName, Filter.FilterDataType, Filter.BoolOp, Filter.ConditionOp);
+                Active.Value = Users[Field];
+                Module.ListSelect(List, Filters);
+                DataRow Match = Assert.Single(Module.ListTable.Rows.Cast<DataRow>(), Row => Equals(Row["Id"], Id));
+                Assert.Equal(Users[Field], Match[Field]);
+                Active.Value = UserId;
+                Assert.Equal(0, Module.ListSelect(List, Filters));
+            }
+        }
+    }
+
+    /// <summary>
     /// Checks the document list projections when searches find no matching rows.
     /// </summary>
     [Fact]

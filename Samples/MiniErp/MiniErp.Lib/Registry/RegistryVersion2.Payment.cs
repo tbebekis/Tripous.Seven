@@ -58,13 +58,13 @@ select
    Payment.CancelledPaymentId,
    Payment.CancellationPaymentId,
    Payment.CreatedAt,
-   Payment.CreatedBy,
+   CreatedBy.UserName as CreatedBy,
    Payment.ModifiedAt,
-   Payment.ModifiedBy,
+   ModifiedBy.UserName as ModifiedBy,
    Payment.PostedAt,
-   Payment.PostedBy,
+   PostedBy.UserName as PostedBy,
    Payment.CancelledAt,
-   Payment.CancelledBy,
+   CancelledBy.UserName as CancelledBy,
    COALESCE(DocumentType.Code, '') as DocumentType__Code,
    COALESCE(DocumentType.Name, '') as DocumentType__Name,
    COALESCE(Person.Code, '') as Person__Code,
@@ -173,6 +173,10 @@ where DocumentType.Code = '{DocumentCode}'
         Select.AddFilter("Amount", FieldName: "Amount", FilterDataType: DataFieldType.Decimal);
         Select.AddFilter("CancelledPayment__Code", FieldName: "CancelledPayment__Code", FilterDataType: DataFieldType.String);
         Select.AddFilter("CancellationPayment__Code", FieldName: "CancellationPayment__Code", FilterDataType: DataFieldType.String);
+        Select.AddFilter("CreatedBy", FieldName: "CreatedBy", FilterDataType: DataFieldType.String);
+        Select.AddFilter("ModifiedBy", FieldName: "ModifiedBy", FilterDataType: DataFieldType.String);
+        Select.AddFilter("PostedBy", FieldName: "PostedBy", FilterDataType: DataFieldType.String);
+        Select.AddFilter("CancelledBy", FieldName: "CancelledBy", FilterDataType: DataFieldType.String);
         Select.ColumnTypes["Id"] = DataColumnType.Text;
         Select.ColumnTypes["DocumentTypeId"] = DataColumnType.Text;
         Select.ColumnTypes["Code"] = DataColumnType.Text;
