@@ -33,7 +33,8 @@ select
    CashAccount.Code as CashAccount__Code,
    CashAccount.Name as CashAccount__Name,
    CompanyBankAccount.Code as CompanyBankAccount__Code,
-   CompanyBankAccount.Name as CompanyBankAccount__Name
+   CompanyBankAccount.Name as CompanyBankAccount__Name,
+   COALESCE(LastMovement.DocumentCode, '') as LastMovement__DocumentCode
 from
   FinanceBalance
     left join Currency Currency on Currency.Id = FinanceBalance.CurrencyId
@@ -73,6 +74,7 @@ from
         Select.AddFilter("Person__Name", FieldName: "Person__Name", FilterDataType: DataFieldType.String);
         Select.AddFilter("Person__Title", FieldName: "Person__Title", FilterDataType: DataFieldType.String);
         Select.AddFilter("TradeType", FieldName: "TradeType", FilterDataType: DataFieldType.String);
+        Select.AddFilter("LastMovement__DocumentCode", FieldName: "LastMovement__DocumentCode", FilterDataType: DataFieldType.String);
         Select.ColumnTypes["Id"] = DataColumnType.Text;
         Select.ColumnTypes["TradeTypeId"] = DataColumnType.Integer;
         Select.ColumnTypes["TradeType"] = DataColumnType.Text;
@@ -83,6 +85,7 @@ from
         Select.ColumnTypes["Balance"] = DataColumnType.Currency;
         Select.ColumnTypes["LastMovementDate"] = DataColumnType.Date;
         Select.ColumnTypes["LastMovementId"] = DataColumnType.Text;
+        Select.ColumnTypes["LastMovement__DocumentCode"] = DataColumnType.Text;
         Select.ColumnTypes["Currency__Code"] = DataColumnType.Text;
         Select.ColumnTypes["Currency__Name"] = DataColumnType.Text;
         Select.ColumnTypes["Person__Code"] = DataColumnType.Text;
@@ -139,9 +142,13 @@ select
    Currency.Code as Currency__Code,
    Currency.Name as Currency__Name,
    DocumentType.Code as DocumentType__Code,
-   DocumentType.Name as DocumentType__Name
+   DocumentType.Name as DocumentType__Name,
+   COALESCE(CancelledMovement.DocumentCode, '') as CancelledMovement__DocumentCode,
+   COALESCE(CancellationMovement.DocumentCode, '') as CancellationMovement__DocumentCode
 from
   FinanceMovement
+    left join FinanceMovement CancelledMovement on CancelledMovement.Id = FinanceMovement.CancelledMovementId
+    left join FinanceMovement CancellationMovement on CancellationMovement.Id = FinanceMovement.CancellationMovementId
     left join Person Person on Person.Id = FinanceMovement.PersonId
     left join CashAccount CashAccount on CashAccount.Id = FinanceMovement.CashAccountId
     left join CompanyBankAccount CompanyBankAccount on CompanyBankAccount.Id = FinanceMovement.CompanyBankAccountId
@@ -208,6 +215,8 @@ from
         Select.AddFilter("SourceModule", FieldName: "SourceModule", FilterDataType: DataFieldType.String);
         Select.AddFilter("SourceTable", FieldName: "SourceTable", FilterDataType: DataFieldType.String);
         Select.AddFilter("TradeType", FieldName: "TradeType", FilterDataType: DataFieldType.String);
+        Select.AddFilter("CancelledMovement__DocumentCode", FieldName: "CancelledMovement__DocumentCode", FilterDataType: DataFieldType.String);
+        Select.AddFilter("CancellationMovement__DocumentCode", FieldName: "CancellationMovement__DocumentCode", FilterDataType: DataFieldType.String);
         Select.ColumnTypes["Id"] = DataColumnType.Text;
         Select.ColumnTypes["TradeTypeId"] = DataColumnType.Integer;
         Select.ColumnTypes["TradeType"] = DataColumnType.Text;
@@ -227,6 +236,8 @@ from
         Select.ColumnTypes["SourceId"] = DataColumnType.Text;
         Select.ColumnTypes["CancelledMovementId"] = DataColumnType.Text;
         Select.ColumnTypes["CancellationMovementId"] = DataColumnType.Text;
+        Select.ColumnTypes["CancelledMovement__DocumentCode"] = DataColumnType.Text;
+        Select.ColumnTypes["CancellationMovement__DocumentCode"] = DataColumnType.Text;
         Select.ColumnTypes["Remarks"] = DataColumnType.Text;
         Select.ColumnTypes["CreatedAt"] = DataColumnType.DateTime;
         Select.ColumnTypes["CreatedBy"] = DataColumnType.Text;

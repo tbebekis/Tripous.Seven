@@ -29,9 +29,12 @@ select
       else ''
    end as NormalBalance,
    Account.IsPosting,
-   Account.IsActive
+   Account.IsActive,
+   COALESCE(ParentAccount.Code, '') as ParentAccount__Code,
+   COALESCE(ParentAccount.Name, '') as ParentAccount__Name
 from
   Account
+    left join Account ParentAccount on ParentAccount.Id = Account.ParentAccountId
 order by Account.Code";
         ModuleDef Module = DataRegistry.AddModule("Account", TitleKey: "Accounts", ListSelectSql: SqlText);
         TableDef tblTop = Module.Table;
@@ -53,10 +56,14 @@ order by Account.Code";
         Select.AddFilter("IsActive", FieldName: "IsActive", FilterDataType: DataFieldType.Boolean);
         Select.AddFilter("IsPosting", FieldName: "IsPosting", FilterDataType: DataFieldType.Boolean);
         Select.AddFilter("NormalBalance", FieldName: "NormalBalance", FilterDataType: DataFieldType.String);
+        Select.AddFilter("ParentAccount__Code", FieldName: "ParentAccount__Code", FilterDataType: DataFieldType.String);
+        Select.AddFilter("ParentAccount__Name", FieldName: "ParentAccount__Name", FilterDataType: DataFieldType.String);
         Select.ColumnTypes["Id"] = DataColumnType.Text;
         Select.ColumnTypes["Code"] = DataColumnType.Text;
         Select.ColumnTypes["Name"] = DataColumnType.Text;
         Select.ColumnTypes["ParentAccountId"] = DataColumnType.Text;
+        Select.ColumnTypes["ParentAccount__Code"] = DataColumnType.Text;
+        Select.ColumnTypes["ParentAccount__Name"] = DataColumnType.Text;
         Select.ColumnTypes["AccountTypeId"] = DataColumnType.Integer;
         Select.ColumnTypes["AccountType"] = DataColumnType.Text;
         Select.ColumnTypes["NormalBalanceId"] = DataColumnType.Integer;

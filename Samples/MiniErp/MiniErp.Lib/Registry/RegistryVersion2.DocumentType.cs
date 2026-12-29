@@ -38,9 +38,12 @@ select
    DocumentType.ReportName,
    DocumentType.DisplayOrder,
    NumberSeries.Code as NumberSeries__Code,
-   NumberSeries.Name as NumberSeries__Name
+   NumberSeries.Name as NumberSeries__Name,
+   COALESCE(CancellationTarget.Code, '') as CancellationTarget__Code,
+   COALESCE(CancellationTarget.Name, '') as CancellationTarget__Name
 from
   DocumentType
+    left join DocumentType CancellationTarget on CancellationTarget.Id = DocumentType.CancellationTargetId
     left join {DbConfig.SysNumberSeriesTableName} NumberSeries on NumberSeries.Id = DocumentType.NumberSeriesId
 ";
         ModuleDef Module = DataRegistry.AddModule("DocumentType", TitleKey: "Document Types", ListSelectSql: SqlText);
@@ -91,6 +94,8 @@ from
         Select.AddFilter("ReportName", FieldName: "ReportName", FilterDataType: DataFieldType.String);
         Select.AddFilter("StockDirection", FieldName: "StockDirection", FilterDataType: DataFieldType.Integer);
         Select.AddFilter("TradeType", FieldName: "TradeType", FilterDataType: DataFieldType.String);
+        Select.AddFilter("CancellationTarget__Code", FieldName: "CancellationTarget__Code", FilterDataType: DataFieldType.String);
+        Select.AddFilter("CancellationTarget__Name", FieldName: "CancellationTarget__Name", FilterDataType: DataFieldType.String);
         Select.ColumnTypes["Id"] = DataColumnType.Text;
         Select.ColumnTypes["Code"] = DataColumnType.Text;
         Select.ColumnTypes["Name"] = DataColumnType.Text;
@@ -110,6 +115,8 @@ from
         Select.ColumnTypes["AccountingDirection"] = DataColumnType.Integer;
         Select.ColumnTypes["IsCancellation"] = DataColumnType.Boolean;
         Select.ColumnTypes["CancellationTargetId"] = DataColumnType.Text;
+        Select.ColumnTypes["CancellationTarget__Code"] = DataColumnType.Text;
+        Select.ColumnTypes["CancellationTarget__Name"] = DataColumnType.Text;
         Select.ColumnTypes["PrintTemplate"] = DataColumnType.Text;
         Select.ColumnTypes["ReportName"] = DataColumnType.Text;
         Select.ColumnTypes["DisplayOrder"] = DataColumnType.Integer;

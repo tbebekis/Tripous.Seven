@@ -77,9 +77,13 @@ select
    COALESCE(CompanyBankAccount.Code, '') as CompanyBankAccount__Code,
    COALESCE(CompanyBankAccount.Name, '') as CompanyBankAccount__Name,
    COALESCE(Currency.Code, '') as Currency__Code,
-   COALESCE(Currency.Name, '') as Currency__Name
+   COALESCE(Currency.Name, '') as Currency__Name,
+   COALESCE(CancelledPayment.Code, '') as CancelledPayment__Code,
+   COALESCE(CancellationPayment.Code, '') as CancellationPayment__Code
 from
   Payment
+    left join Payment CancelledPayment on CancelledPayment.Id = Payment.CancelledPaymentId
+    left join Payment CancellationPayment on CancellationPayment.Id = Payment.CancellationPaymentId
     left join DocumentType DocumentType on DocumentType.Id = Payment.DocumentTypeId
     left join Person Person on Person.Id = Payment.PersonId
     left join PaymentMethod PaymentMethod on PaymentMethod.Id = Payment.PaymentMethodId
@@ -167,6 +171,8 @@ where DocumentType.Code = '{DocumentCode}'
         Select.AddFilter("Person__Name", FieldName: "Person__Name", FilterDataType: DataFieldType.String);
         Select.AddFilter("TradeStatus", FieldName: "TradeStatus", FilterDataType: DataFieldType.String);
         Select.AddFilter("Amount", FieldName: "Amount", FilterDataType: DataFieldType.Decimal);
+        Select.AddFilter("CancelledPayment__Code", FieldName: "CancelledPayment__Code", FilterDataType: DataFieldType.String);
+        Select.AddFilter("CancellationPayment__Code", FieldName: "CancellationPayment__Code", FilterDataType: DataFieldType.String);
         Select.ColumnTypes["Id"] = DataColumnType.Text;
         Select.ColumnTypes["DocumentTypeId"] = DataColumnType.Text;
         Select.ColumnTypes["Code"] = DataColumnType.Text;
@@ -192,6 +198,8 @@ where DocumentType.Code = '{DocumentCode}'
         Select.ColumnTypes["ExternalRef"] = DataColumnType.Text;
         Select.ColumnTypes["CancelledPaymentId"] = DataColumnType.Text;
         Select.ColumnTypes["CancellationPaymentId"] = DataColumnType.Text;
+        Select.ColumnTypes["CancelledPayment__Code"] = DataColumnType.Text;
+        Select.ColumnTypes["CancellationPayment__Code"] = DataColumnType.Text;
         Select.ColumnTypes["CreatedAt"] = DataColumnType.DateTime;
         Select.ColumnTypes["CreatedBy"] = DataColumnType.Text;
         Select.ColumnTypes["ModifiedAt"] = DataColumnType.DateTime;

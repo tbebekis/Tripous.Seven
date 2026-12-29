@@ -163,9 +163,12 @@ select
    Category.IsSystem,
    Category.IsActive,
    COALESCE(TaxProductGroup.Code, '') as TaxProductGroup__Code,
-   COALESCE(TaxProductGroup.Name, '') as TaxProductGroup__Name
+   COALESCE(TaxProductGroup.Name, '') as TaxProductGroup__Name,
+   COALESCE(ParentCategory.Code, '') as Parent__Code,
+   COALESCE(ParentCategory.Name, '') as Parent__Name
 from
   Category
+    left join Category ParentCategory on ParentCategory.Id = Category.ParentId
     left join TaxProductGroup TaxProductGroup on TaxProductGroup.Id = Category.TaxProductGroupId
 ";
         ModuleDef Module = DataRegistry.AddOrUpdateModule("Category", ListSelectSql: SqlText);
@@ -199,8 +202,12 @@ from
         SelectDef.AddFilter("SortNo", FieldName: "SortNo", FilterDataType: DataFieldType.Integer);
         SelectDef.AddFilter("TaxProductGroup__Code", FieldName: "TaxProductGroup__Code", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("TaxProductGroup__Name", FieldName: "TaxProductGroup__Name", FilterDataType: DataFieldType.String);
+        SelectDef.AddFilter("Parent__Code", FieldName: "Parent__Code", FilterDataType: DataFieldType.String);
+        SelectDef.AddFilter("Parent__Name", FieldName: "Parent__Name", FilterDataType: DataFieldType.String);
         SelectDef.ColumnTypes["Id"] = DataColumnType.Text;
         SelectDef.ColumnTypes["ParentId"] = DataColumnType.Text;
+        SelectDef.ColumnTypes["Parent__Code"] = DataColumnType.Text;
+        SelectDef.ColumnTypes["Parent__Name"] = DataColumnType.Text;
         SelectDef.ColumnTypes["Code"] = DataColumnType.Text;
         SelectDef.ColumnTypes["Name"] = DataColumnType.Text;
         SelectDef.ColumnTypes["LevelNo"] = DataColumnType.Integer;
@@ -1238,9 +1245,12 @@ select
    CostCenter.IsActive,
    COALESCE(ManagerPerson.Code, '') as ManagerPerson__Code,
    COALESCE(ManagerPerson.Name, '') as ManagerPerson__Name,
-   COALESCE(ManagerPerson.Title, '') as ManagerPerson__Title
+   COALESCE(ManagerPerson.Title, '') as ManagerPerson__Title,
+   COALESCE(ParentCostCenter.Code, '') as ParentCostCenter__Code,
+   COALESCE(ParentCostCenter.Name, '') as ParentCostCenter__Name
 from
   CostCenter
+    left join CostCenter ParentCostCenter on ParentCostCenter.Id = CostCenter.ParentCostCenterId
     left join Person ManagerPerson on ManagerPerson.Id = CostCenter.ManagerPersonId
 ";
         ModuleDef Module = DataRegistry.AddOrUpdateModule("CostCenter", ListSelectSql: SqlText);
@@ -1275,10 +1285,14 @@ from
         SelectDef.AddFilter("ManagerPerson__Name", FieldName: "ManagerPerson__Name", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("ManagerPerson__Title", FieldName: "ManagerPerson__Title", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("StartDate", FieldName: "StartDate", FilterDataType: DataFieldType.Date);
+        SelectDef.AddFilter("ParentCostCenter__Code", FieldName: "ParentCostCenter__Code", FilterDataType: DataFieldType.String);
+        SelectDef.AddFilter("ParentCostCenter__Name", FieldName: "ParentCostCenter__Name", FilterDataType: DataFieldType.String);
         SelectDef.ColumnTypes["Id"] = DataColumnType.Text;
         SelectDef.ColumnTypes["Code"] = DataColumnType.Text;
         SelectDef.ColumnTypes["Name"] = DataColumnType.Text;
         SelectDef.ColumnTypes["ParentCostCenterId"] = DataColumnType.Text;
+        SelectDef.ColumnTypes["ParentCostCenter__Code"] = DataColumnType.Text;
+        SelectDef.ColumnTypes["ParentCostCenter__Name"] = DataColumnType.Text;
         SelectDef.ColumnTypes["ManagerPersonId"] = DataColumnType.Text;
         SelectDef.ColumnTypes["StartDate"] = DataColumnType.Date;
         SelectDef.ColumnTypes["EndDate"] = DataColumnType.Date;
@@ -1475,9 +1489,12 @@ select
    TaxJurisdiction.PostalCodePattern,
    TaxJurisdiction.IsActive,
    COALESCE(Country.Code, '') as Country__Code,
-   COALESCE(Country.Name, '') as Country__Name
+   COALESCE(Country.Name, '') as Country__Name,
+   COALESCE(ParentTaxJurisdiction.Code, '') as Parent__Code,
+   COALESCE(ParentTaxJurisdiction.Name, '') as Parent__Name
 from
   TaxJurisdiction
+    left join TaxJurisdiction ParentTaxJurisdiction on ParentTaxJurisdiction.Id = TaxJurisdiction.ParentId
     left join Country Country on Country.Id = TaxJurisdiction.CountryId
 ";
         ModuleDef Module = DataRegistry.AddOrUpdateModule("TaxJurisdiction", ListSelectSql: SqlText);
@@ -1507,8 +1524,12 @@ from
         SelectDef.AddFilter("PostalCodePattern", FieldName: "PostalCodePattern", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("RegionCode", FieldName: "RegionCode", FilterDataType: DataFieldType.String);
         SelectDef.AddFilter("TaxJurisdictionType", FieldName: "TaxJurisdictionType", FilterDataType: DataFieldType.String);
+        SelectDef.AddFilter("Parent__Code", FieldName: "Parent__Code", FilterDataType: DataFieldType.String);
+        SelectDef.AddFilter("Parent__Name", FieldName: "Parent__Name", FilterDataType: DataFieldType.String);
         SelectDef.ColumnTypes["Id"] = DataColumnType.Text;
         SelectDef.ColumnTypes["ParentId"] = DataColumnType.Text;
+        SelectDef.ColumnTypes["Parent__Code"] = DataColumnType.Text;
+        SelectDef.ColumnTypes["Parent__Name"] = DataColumnType.Text;
         SelectDef.ColumnTypes["CountryId"] = DataColumnType.Text;
         SelectDef.ColumnTypes["Code"] = DataColumnType.Text;
         SelectDef.ColumnTypes["Name"] = DataColumnType.Text;

@@ -1099,6 +1099,134 @@ select 'case-price', :Product, Id, :Unit, 1, 124, 1 from PriceListType where Cod
     }
 
     /// <summary>
+    /// Checks the projected text against the referenced IDs and exercises the registered list filter.
+    /// </summary>
+    void CheckListReference(UserContext Context, string ModuleName, string Alias, string Target, string Field = "Code")
+    {
+        DataModule Module = DataRegistry.CreateModule(ModuleName, Context);
+        SelectDef List = Module.ModuleDef.SelectList[0];
+        string Column = $"{Alias}__{Field}";
+        string IdField = $"{Alias}Id";
+        Assert.Equal(DataColumnType.Text, List.ColumnTypes[IdField]);
+        Assert.Equal(DataColumnType.Text, List.ColumnTypes[Column]);
+        SqlFilterDef Filter = Module.GetListFilterDefinitions(List).Get(Column);
+        Assert.Equal(Column, Filter.FieldName);
+        Assert.Equal(DataFieldType.String, Filter.FilterDataType);
+
+        string Sql = Field == "DisplayName"
+            ? @"select S.Id, S.SupplierCode, P.Name from ProductSupplier S
+                join Product P on P.Id = S.ProductId"
+            : $"select Id, {Field} from {Target}";
+        using (DataTable tblLabels = fStore.Select(Sql))
+        {
+            Dictionary<string, string> Labels = tblLabels.Rows.Cast<DataRow>().ToDictionary(
+                Row => Row.Field<string>("Id"),
+                Row => Field == "DisplayName" ? Row.Field<string>("SupplierCode") ?? Row.Field<string>("Name") : Row.Field<string>(Field));
+            Module.ListSelect(List);
+            foreach (DataRow Row in Module.ListTable.Rows)
+            {
+                string Id = Row.Field<string>(IdField);
+                Assert.Equal(Id == null ? "" : Labels[Id], Convert.ToString(Row[Column]));
+            }
+        }
+
+        string Value = Module.ListTable.Rows.Cast<DataRow>().Select(Row => Row.Field<string>(Column))
+            .First(Text => !string.IsNullOrEmpty(Text));
+        string[] Expected = Module.ListTable.Rows.Cast<DataRow>().Where(Row => Equals(Row[Column], Value))
+            .Select(Row => Row.Field<string>("Id")).Order().ToArray();
+        if (ModuleName == "FinanceMovement")
+        {
+            // The partner and bank movements share a document code but have distinct IDs.
+            Assert.Equal(2, Expected.Length);
+        }
+        SqlFilterDefs Filters = new();
+        SqlFilterDef Active = Filters.Add(Filter.Name, Filter.FieldName, Filter.FilterDataType, Filter.BoolOp, Filter.ConditionOp);
+        Active.Value = Value;
+        Assert.Equal(Expected.Length, Module.ListSelect(List, Filters));
+        Assert.Equal(Expected, Module.ListTable.Rows.Cast<DataRow>().Select(Row => Row.Field<string>("Id")).Order().ToArray());
+        Active.Value = "no-matching-reference";
+        Assert.Equal(0, Module.ListSelect(List, Filters));
+    }
+
+    /// <summary>
+    /// Keeps root rows and filters children by both parent code and parent name.
+    /// </summary>
+    [Theory]
+    [InlineData("Category", "Parent")]
+    [InlineData("TaxJurisdiction", "Parent")]
+    [InlineData("CostCenter", "ParentCostCenter")]
+    [InlineData("Account", "ParentAccount")]
+    [InlineData("DocumentType", "CancellationTarget")]
+    public void ListsReferenceLabels(string Name, string Alias)
+    {
+        UserContext Context = OpenSampleOrder().UserContext;
+        DataModule Module = DataRegistry.CreateModule(Name, Context);
+        Assert.Equal(fStore.IntegerResult($"select count(*) from {Name}", 0), Module.ListSelect(Module.ModuleDef.SelectList[0]));
+        Assert.Contains(Module.ListTable.Rows.Cast<DataRow>(), Row => Row.IsNull($"{Alias}Id"));
+        CheckListReference(Context, Name, Alias, Name);
+        CheckListReference(Context, Name, Alias, Name, "Name");
+    }
+
+    /// <summary>
+    /// Retains assets without a supplier and searches the product name when the supplier code is null.
+    /// </summary>
+    [Fact]
+    public void ListsAssetSupplierLabels()
+    {
+        UserContext Context = OpenSampleOrder().UserContext;
+        DataModule Assets = DataRegistry.CreateModule("Asset", Context);
+        Assert.Equal(2, Assets.ListSelect(Assets.ModuleDef.SelectList[0]));
+        Assert.Contains(Assets.ListTable.Rows.Cast<DataRow>(), Row => Row.IsNull("SupplierId") && Row.IsNull("Supplier__DisplayName"));
+        CheckListReference(Context, "Asset", "Supplier", "ProductSupplier", "DisplayName");
+        fStore.ExecSql("update ProductSupplier set SupplierCode = null where Id in (select SupplierId from Asset)");
+        CheckListReference(Context, "Asset", "Supplier", "ProductSupplier", "DisplayName");
+    }
+
+    /// <summary>
+    /// Exercises both stock count reference directions on a pair of saved headers.
+    /// </summary>
+    [Fact]
+    public void ListsStockCountReferences()
+    {
+        UserContext Context = OpenSampleOrder().UserContext;
+        StockCountDataModule Count = (StockCountDataModule)DataRegistry.CreateModule("StockCount", Context);
+        Count.Insert();
+        AddStockCountLine(Count, "Coffee Machine", 5m);
+        Count.Commit(true);
+        object First = Count.Id;
+        Count.Insert();
+        AddStockCountLine(Count, "Coffee Machine", 6m);
+        Count.Commit(true);
+        fStore.ExecSql("update StockCount set CancelledDocumentId = :First where Id = :Second",
+            new SqlParams().Add("First", First).Add("Second", Count.Id));
+        fStore.ExecSql("update StockCount set CancellationDocumentId = :Second where Id = :First",
+            new SqlParams().Add("First", First).Add("Second", Count.Id));
+        CheckListReference(Context, "StockCount", "CancelledDocument", "StockCount");
+        CheckListReference(Context, "StockCount", "CancellationDocument", "StockCount");
+    }
+
+    /// <summary>
+    /// Retains an unrelated order and a stock balance without a last movement.
+    /// </summary>
+    [Fact]
+    public void ListsRowsWithoutDocumentReferences()
+    {
+        DataModule Order = OpenSampleOrder();
+        Assert.Equal(1, Order.ListSelect(Order.ModuleDef.SelectList[0]));
+        foreach (string Alias in new[] { "Source", "CancelsTrade", "CancelledByTrade" })
+        {
+            Assert.True(Order.ListTable.Rows[0].IsNull($"{Alias}Id"));
+            Assert.Equal("", Order.ListTable.Rows[0][$"{Alias}__Code"]);
+        }
+
+        fStore.ExecSql("update StockBalance set LastMovementId = null where Id = (select min(Id) from StockBalance)");
+        DataModule Balances = DataRegistry.CreateModule("StockBalance", Order.UserContext);
+        Assert.Equal(16, Balances.ListSelect(Balances.ModuleDef.SelectList[0]));
+        DataRow Row = Assert.Single(Balances.ListTable.Rows.Cast<DataRow>(), Item => Item.IsNull("LastMovementId"));
+        Assert.Equal("", Row["LastMovement__DocumentCode"]);
+    }
+
+    /// <summary>
     /// Checks the document list projections when searches find no matching rows.
     /// </summary>
     [Fact]
@@ -2007,6 +2135,10 @@ where J.SourceModule = 'SalesInvoice' and J.StatusId = 3 and R.CancelledDocument
         Assert.True(Delivery.CanCreateInvoice);
         Assert.All(Delivery.GetTable("TradeLine").Rows.Cast<DataRow>(), Line => Assert.Equal(0m, Line.Field<decimal>("InvoicedQuantity")));
         Assert.Equal(0, fStore.IntegerResult("select count(*) from StockMovement where SourceModule = 'SalesCancellation'", 0));
+
+        CheckListReference(Invoice.UserContext, "SalesInvoice", "Source", "Trade");
+        CheckListReference(Invoice.UserContext, "SalesInvoice", "CancelledByTrade", "Trade");
+        CheckListReference(Invoice.UserContext, "SalesCancellation", "CancelsTrade", "Trade");
     }
 
     /// <summary>
@@ -2948,6 +3080,14 @@ where J.SourceModule = 'CustomerReceipt' and J.StatusId = 3 and R.CancelledDocum
         Assert.Equal(359.72m, Convert.ToDecimal(fStore.SelectResult(@"
 select L.CreditAmount from JournalEntryLine L join Account A on A.Id = L.AccountId
 where L.SourceModule = 'CustomerReceiptCancellation' and A.Code = '10-2000'")));
+
+        CheckListReference(Invoice.UserContext, "CustomerReceipt", "CancellationPayment", "Payment");
+        CheckListReference(Invoice.UserContext, "CustomerReceiptCancellation", "CancelledPayment", "Payment");
+        CheckListReference(Invoice.UserContext, "FinanceMovement", "CancelledMovement", "FinanceMovement", "DocumentCode");
+        CheckListReference(Invoice.UserContext, "FinanceMovement", "CancellationMovement", "FinanceMovement", "DocumentCode");
+        CheckListReference(Invoice.UserContext, "FinanceBalance", "LastMovement", "FinanceMovement", "DocumentCode");
+        CheckListReference(Invoice.UserContext, "JournalEntry", "CancelledDocument", "JournalEntry");
+        CheckListReference(Invoice.UserContext, "JournalEntry", "CancellationDocument", "JournalEntry");
     }
 
     /// <summary>
@@ -3320,6 +3460,10 @@ values ('test-main', 'TEST-Z', 'Stock Test Main', :CompanyId, :MainType),
         Assert.Equal(300m, GetBeansBalance(Main));
         Assert.Equal(42m, GetBeansBalance(Retail));
         Assert.Equal(5, fStore.IntegerResult("select count(*) from StockMovement where SourceModule = 'StockTrade'", 0));
+
+        CheckListReference(Transfer.UserContext, "StockTrade", "CancelsStockTrade", "StockTrade");
+        CheckListReference(Transfer.UserContext, "StockTrade", "CancelledByStockTrade", "StockTrade");
+        CheckListReference(Transfer.UserContext, "StockBalance", "LastMovement", "StockMovement", "DocumentCode");
     }
 
     /// <summary>

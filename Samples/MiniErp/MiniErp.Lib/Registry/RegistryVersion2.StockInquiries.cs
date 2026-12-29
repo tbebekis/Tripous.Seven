@@ -18,7 +18,8 @@ select
    Product.Code as Product__Code,
    Product.Name as Product__Name,
    Warehouse.Code as Warehouse__Code,
-   Warehouse.Name as Warehouse__Name
+   Warehouse.Name as Warehouse__Name,
+   COALESCE(LastMovement.DocumentCode, '') as LastMovement__DocumentCode
 from
   StockBalance
     left join Product Product on Product.Id = StockBalance.ProductId
@@ -57,6 +58,7 @@ from
         Select.AddFilter("TotalCostAmount", FieldName: "TotalCostAmount", FilterDataType: DataFieldType.Decimal);
         Select.AddFilter("Warehouse__Code", FieldName: "Warehouse__Code", FilterDataType: DataFieldType.String);
         Select.AddFilter("Warehouse__Name", FieldName: "Warehouse__Name", FilterDataType: DataFieldType.String);
+        Select.AddFilter("LastMovement__DocumentCode", FieldName: "LastMovement__DocumentCode", FilterDataType: DataFieldType.String);
         Select.ColumnTypes["Id"] = DataColumnType.Text;
         Select.ColumnTypes["ProductId"] = DataColumnType.Text;
         Select.ColumnTypes["WarehouseId"] = DataColumnType.Text;
@@ -65,6 +67,7 @@ from
         Select.ColumnTypes["AverageUnitCost"] = DataColumnType.Decimal;
         Select.ColumnTypes["LastMovementDate"] = DataColumnType.Date;
         Select.ColumnTypes["LastMovementId"] = DataColumnType.Text;
+        Select.ColumnTypes["LastMovement__DocumentCode"] = DataColumnType.Text;
         Select.ColumnTypes["Product__Code"] = DataColumnType.Text;
         Select.ColumnTypes["Product__Name"] = DataColumnType.Text;
         Select.ColumnTypes["Warehouse__Code"] = DataColumnType.Text;

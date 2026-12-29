@@ -62,9 +62,13 @@ select
    COALESCE(Warehouse.Code, '') as Warehouse__Code,
    COALESCE(Warehouse.Name, '') as Warehouse__Name,
    COALESCE(ToWarehouse.Code, '') as ToWarehouse__Code,
-   COALESCE(ToWarehouse.Name, '') as ToWarehouse__Name
+   COALESCE(ToWarehouse.Name, '') as ToWarehouse__Name,
+   COALESCE(CancelsStockTrade.Code, '') as CancelsStockTrade__Code,
+   COALESCE(CancelledByStockTrade.Code, '') as CancelledByStockTrade__Code
 from
   StockTrade
+    left join StockTrade CancelsStockTrade on CancelsStockTrade.Id = StockTrade.CancelsStockTradeId
+    left join StockTrade CancelledByStockTrade on CancelledByStockTrade.Id = StockTrade.CancelledByStockTradeId
     left join DocumentType DocumentType on DocumentType.Id = StockTrade.DocumentTypeId
     left join Warehouse Warehouse on Warehouse.Id = StockTrade.WarehouseId
     left join Warehouse ToWarehouse on ToWarehouse.Id = StockTrade.ToWarehouseId
@@ -161,6 +165,8 @@ from
         Select.AddFilter("TradeType", FieldName: "TradeType", FilterDataType: DataFieldType.String);
         Select.AddFilter("Warehouse__Code", FieldName: "Warehouse__Code", FilterDataType: DataFieldType.String);
         Select.AddFilter("Warehouse__Name", FieldName: "Warehouse__Name", FilterDataType: DataFieldType.String);
+        Select.AddFilter("CancelsStockTrade__Code", FieldName: "CancelsStockTrade__Code", FilterDataType: DataFieldType.String);
+        Select.AddFilter("CancelledByStockTrade__Code", FieldName: "CancelledByStockTrade__Code", FilterDataType: DataFieldType.String);
         Select.ColumnTypes["Id"] = DataColumnType.Text;
         Select.ColumnTypes["DocumentTypeId"] = DataColumnType.Text;
         Select.ColumnTypes["Code"] = DataColumnType.Text;
@@ -180,6 +186,8 @@ from
         Select.ColumnTypes["Remarks"] = DataColumnType.Text;
         Select.ColumnTypes["CancelsStockTradeId"] = DataColumnType.Text;
         Select.ColumnTypes["CancelledByStockTradeId"] = DataColumnType.Text;
+        Select.ColumnTypes["CancelsStockTrade__Code"] = DataColumnType.Text;
+        Select.ColumnTypes["CancelledByStockTrade__Code"] = DataColumnType.Text;
         Select.ColumnTypes["CreatedAt"] = DataColumnType.DateTime;
         Select.ColumnTypes["CreatedBy"] = DataColumnType.Text;
         Select.ColumnTypes["ModifiedAt"] = DataColumnType.DateTime;

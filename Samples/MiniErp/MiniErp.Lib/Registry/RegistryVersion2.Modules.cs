@@ -156,9 +156,15 @@ select
    COALESCE(BillingCountry.Code, '') as BillingCountry__Code,
    COALESCE(BillingCountry.Name, '') as BillingCountry__Name,
    COALESCE(ShippingCountry.Code, '') as ShippingCountry__Code,
-   COALESCE(ShippingCountry.Name, '') as ShippingCountry__Name
+   COALESCE(ShippingCountry.Name, '') as ShippingCountry__Name,
+   COALESCE(SourceTrade.Code, '') as Source__Code,
+   COALESCE(CancelsTrade.Code, '') as CancelsTrade__Code,
+   COALESCE(CancelledByTrade.Code, '') as CancelledByTrade__Code
 from
   Trade
+    left join Trade SourceTrade on SourceTrade.Id = Trade.SourceId
+    left join Trade CancelsTrade on CancelsTrade.Id = Trade.CancelsTradeId
+    left join Trade CancelledByTrade on CancelledByTrade.Id = Trade.CancelledByTradeId
     left join DocumentType DocumentType on DocumentType.Id = Trade.DocumentTypeId
     left join Person Person on Person.Id = Trade.PersonId
     left join TaxBusinessGroup TaxBusinessGroup on TaxBusinessGroup.Id = Trade.TaxBusinessGroupId
@@ -313,6 +319,9 @@ where DocumentType.Code = '{DocumentCode}'
         Select.AddFilter("TradeStatus", FieldName: "TradeStatus", FilterDataType: DataFieldType.String);
         Select.AddFilter("ExternalRef", FieldName: "ExternalRef", FilterDataType: DataFieldType.String);
         Select.AddFilter("TotalAmount", FieldName: "TotalAmount", FilterDataType: DataFieldType.Decimal);
+        Select.AddFilter("Source__Code", FieldName: "Source__Code", FilterDataType: DataFieldType.String);
+        Select.AddFilter("CancelsTrade__Code", FieldName: "CancelsTrade__Code", FilterDataType: DataFieldType.String);
+        Select.AddFilter("CancelledByTrade__Code", FieldName: "CancelledByTrade__Code", FilterDataType: DataFieldType.String);
         Select.ColumnTypes["Id"] = DataColumnType.Text;
         Select.ColumnTypes["DocumentTypeId"] = DataColumnType.Text;
         Select.ColumnTypes["Code"] = DataColumnType.Text;
@@ -358,6 +367,9 @@ where DocumentType.Code = '{DocumentCode}'
         Select.ColumnTypes["SourceId"] = DataColumnType.Text;
         Select.ColumnTypes["CancelsTradeId"] = DataColumnType.Text;
         Select.ColumnTypes["CancelledByTradeId"] = DataColumnType.Text;
+        Select.ColumnTypes["Source__Code"] = DataColumnType.Text;
+        Select.ColumnTypes["CancelsTrade__Code"] = DataColumnType.Text;
+        Select.ColumnTypes["CancelledByTrade__Code"] = DataColumnType.Text;
         Select.ColumnTypes["LinesAmount"] = DataColumnType.Currency;
         Select.ColumnTypes["DiscountPercent"] = DataColumnType.Decimal;
         Select.ColumnTypes["DiscountAmount"] = DataColumnType.Currency;

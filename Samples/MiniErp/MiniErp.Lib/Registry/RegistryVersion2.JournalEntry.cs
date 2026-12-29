@@ -50,9 +50,13 @@ select
    JournalEntry.CancelledAt,
    CancelledBy.UserName as CancelledBy,
    DocumentType.Code as DocumentType__Code,
-   DocumentType.Name as DocumentType__Name
+   DocumentType.Name as DocumentType__Name,
+   COALESCE(CancelledDocument.Code, '') as CancelledDocument__Code,
+   COALESCE(CancellationDocument.Code, '') as CancellationDocument__Code
 from
   JournalEntry
+    left join JournalEntry CancelledDocument on CancelledDocument.Id = JournalEntry.CancelledDocumentId
+    left join JournalEntry CancellationDocument on CancellationDocument.Id = JournalEntry.CancellationDocumentId
     left join DocumentType DocumentType on DocumentType.Id = JournalEntry.DocumentTypeId
     left join {DbConfig.SysAppUserTableName} CreatedBy on CreatedBy.Id = JournalEntry.CreatedBy
     left join {DbConfig.SysAppUserTableName} ModifiedBy on ModifiedBy.Id = JournalEntry.ModifiedBy
@@ -123,6 +127,8 @@ from
         Select.AddFilter("TotalDebit", FieldName: "TotalDebit", FilterDataType: DataFieldType.Decimal);
         Select.AddFilter("TradeStatus", FieldName: "TradeStatus", FilterDataType: DataFieldType.String);
         Select.AddFilter("TradeType", FieldName: "TradeType", FilterDataType: DataFieldType.String);
+        Select.AddFilter("CancelledDocument__Code", FieldName: "CancelledDocument__Code", FilterDataType: DataFieldType.String);
+        Select.AddFilter("CancellationDocument__Code", FieldName: "CancellationDocument__Code", FilterDataType: DataFieldType.String);
         Select.ColumnTypes["Id"] = DataColumnType.Text;
         Select.ColumnTypes["Code"] = DataColumnType.Text;
         Select.ColumnTypes["DocumentTypeId"] = DataColumnType.Text;
@@ -142,6 +148,8 @@ from
         Select.ColumnTypes["DocumentCode"] = DataColumnType.Text;
         Select.ColumnTypes["CancelledDocumentId"] = DataColumnType.Text;
         Select.ColumnTypes["CancellationDocumentId"] = DataColumnType.Text;
+        Select.ColumnTypes["CancelledDocument__Code"] = DataColumnType.Text;
+        Select.ColumnTypes["CancellationDocument__Code"] = DataColumnType.Text;
         Select.ColumnTypes["CreatedAt"] = DataColumnType.DateTime;
         Select.ColumnTypes["CreatedBy"] = DataColumnType.Text;
         Select.ColumnTypes["ModifiedAt"] = DataColumnType.DateTime;

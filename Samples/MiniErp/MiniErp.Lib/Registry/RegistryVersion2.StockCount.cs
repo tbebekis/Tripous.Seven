@@ -42,9 +42,13 @@ select
    COALESCE(DocumentType.Code, '') as DocumentType__Code,
    COALESCE(DocumentType.Name, '') as DocumentType__Name,
    COALESCE(Warehouse.Code, '') as Warehouse__Code,
-   COALESCE(Warehouse.Name, '') as Warehouse__Name
+   COALESCE(Warehouse.Name, '') as Warehouse__Name,
+   COALESCE(CancelledDocument.Code, '') as CancelledDocument__Code,
+   COALESCE(CancellationDocument.Code, '') as CancellationDocument__Code
 from
   StockCount
+    left join StockCount CancelledDocument on CancelledDocument.Id = StockCount.CancelledDocumentId
+    left join StockCount CancellationDocument on CancellationDocument.Id = StockCount.CancellationDocumentId
     left join DocumentType DocumentType on DocumentType.Id = StockCount.DocumentTypeId
     left join Warehouse Warehouse on Warehouse.Id = StockCount.WarehouseId
     left join {DbConfig.SysAppUserTableName} CreatedBy on CreatedBy.Id = StockCount.CreatedBy
@@ -110,6 +114,8 @@ from
         Select.AddFilter("TradeType", FieldName: "TradeType", FilterDataType: DataFieldType.String);
         Select.AddFilter("Warehouse__Code", FieldName: "Warehouse__Code", FilterDataType: DataFieldType.String);
         Select.AddFilter("Warehouse__Name", FieldName: "Warehouse__Name", FilterDataType: DataFieldType.String);
+        Select.AddFilter("CancelledDocument__Code", FieldName: "CancelledDocument__Code", FilterDataType: DataFieldType.String);
+        Select.AddFilter("CancellationDocument__Code", FieldName: "CancellationDocument__Code", FilterDataType: DataFieldType.String);
         Select.ColumnTypes["Id"] = DataColumnType.Text;
         Select.ColumnTypes["DocumentTypeId"] = DataColumnType.Text;
         Select.ColumnTypes["Code"] = DataColumnType.Text;
@@ -121,6 +127,8 @@ from
         Select.ColumnTypes["CountDate"] = DataColumnType.Date;
         Select.ColumnTypes["CancelledDocumentId"] = DataColumnType.Text;
         Select.ColumnTypes["CancellationDocumentId"] = DataColumnType.Text;
+        Select.ColumnTypes["CancelledDocument__Code"] = DataColumnType.Text;
+        Select.ColumnTypes["CancellationDocument__Code"] = DataColumnType.Text;
         Select.ColumnTypes["CreatedAt"] = DataColumnType.DateTime;
         Select.ColumnTypes["CreatedBy"] = DataColumnType.Text;
         Select.ColumnTypes["ModifiedAt"] = DataColumnType.DateTime;

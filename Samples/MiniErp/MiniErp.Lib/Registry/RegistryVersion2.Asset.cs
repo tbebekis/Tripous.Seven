@@ -38,9 +38,12 @@ select
    Modifier.UserName as ModifiedBy,
    AssetCategory.Name as AssetCategory__Name,
    AssetLocation.Name as AssetLocation__Name,
-   DepreciationMethod.Name as DepreciationMethod__Name
+   DepreciationMethod.Name as DepreciationMethod__Name,
+   COALESCE(Supplier.SupplierCode, Product.Name) as Supplier__DisplayName
 from
   Asset
+    left join ProductSupplier Supplier on Supplier.Id = Asset.SupplierId
+    left join Product Product on Product.Id = Supplier.ProductId
     left join AssetCategory AssetCategory on AssetCategory.Id = Asset.AssetCategoryId
     left join AssetLocation AssetLocation on AssetLocation.Id = Asset.AssetLocationId
     left join AssetDepreciationMethod DepreciationMethod on DepreciationMethod.Id = Asset.DepreciationMethodId
@@ -99,6 +102,7 @@ from
         Select.AddFilter("SalvageValue", FieldName: "SalvageValue", FilterDataType: DataFieldType.Decimal);
         Select.AddFilter("SerialNumber", FieldName: "SerialNumber", FilterDataType: DataFieldType.String);
         Select.AddFilter("UsefulLifeMonths", FieldName: "UsefulLifeMonths", FilterDataType: DataFieldType.Integer);
+        Select.AddFilter("Supplier__DisplayName", FieldName: "Supplier__DisplayName", FilterDataType: DataFieldType.String);
         Select.ColumnTypes["Id"] = DataColumnType.Text;
         Select.ColumnTypes["Code"] = DataColumnType.Text;
         Select.ColumnTypes["Name"] = DataColumnType.Text;
@@ -116,6 +120,7 @@ from
         Select.ColumnTypes["BookValue"] = DataColumnType.Decimal;
         Select.ColumnTypes["SerialNumber"] = DataColumnType.Text;
         Select.ColumnTypes["SupplierId"] = DataColumnType.Text;
+        Select.ColumnTypes["Supplier__DisplayName"] = DataColumnType.Text;
         Select.ColumnTypes["CreatedAt"] = DataColumnType.DateTime;
         Select.ColumnTypes["CreatedBy"] = DataColumnType.Text;
         Select.ColumnTypes["ModifiedAt"] = DataColumnType.DateTime;
