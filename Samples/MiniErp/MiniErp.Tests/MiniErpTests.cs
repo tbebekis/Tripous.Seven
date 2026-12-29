@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.DataProtection;
 using Samples.SharedWebLib;
+using Tripous.RemoteOps;
 
 namespace MiniErp.Tests;
 
@@ -717,6 +718,7 @@ select TotalDebit, TotalCredit from JournalEntry where DocumentCode = :Code", ne
         TypeStore.RegisterLoadedAssemblies();
         Registry.RegisterDescriptors();
         AppSettings.RegisterDesktopPreferences();
+        RemoteOperations.Register(typeof(MiniErp.WebApi.GetDesktopRegistryOperation));
     }
     /// <summary>
     /// Creates a private connection and applies the shared system schema.
@@ -1075,6 +1077,32 @@ select 'case-price', :Product, Id, :Unit, 1, 124, 1 from PriceListType where Cod
             Assert.Equal(2m * Ratio, Convert.ToDecimal(Saved["PrimaryUnitQuantity"]));
             Assert.Equal(Price, Convert.ToDecimal(Saved["UnitPrice"]));
         }
+    }
+
+    /// <summary>
+    /// Checks the exported desktop commands and toolbar order for each access level.
+    /// </summary>
+    [Theory]
+    [InlineData(UserLevel.User)]
+    [InlineData(UserLevel.Admin)]
+    public void DesktopRegistryExportsAuthorizedCommandsInOrder(UserLevel Level)
+    {
+        AppUser User = new() { Id = Guid.NewGuid().ToString(), IsActive = true, UserLevel = Level };
+        RemoteRequest Request = new()
+        {
+            Id = Guid.NewGuid().ToString(),
+            OperationName = "App.GetDesktopRegistry",
+            ClientType = RemoteClientType.Desktop,
+        };
+        RemoteResponse Response = RemoteOperations.Execute(Request, new UserContext(User));
+        Assert.True(Response.IsSuccess, Response.ErrorText);
+        string[] Names = Response.ToJsonObject()["Commands"].AsArray()
+            .Select(Item => Item["Name"].GetValue<string>()).ToArray();
+        string[] AdminOnly = ["LogSql", "StringResources", "ConnectionInfo"];
+        string[] Expected = MiniErpCommands.Create(Desktop: true)
+            .Select(Definition => Definition.Name)
+            .Where(Name => Level == UserLevel.Admin || !AdminOnly.Contains(Name)).ToArray();
+        Assert.Equal(Expected, Names);
     }
 
     /// <summary>

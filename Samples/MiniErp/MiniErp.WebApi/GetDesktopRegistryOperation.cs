@@ -51,7 +51,9 @@ internal sealed class GetDesktopRegistryOperation : RemoteOperation
         };
 
         RemoteResponse Result = new();
-        Result["Commands"] = MiniErpCommands.Create(Desktop: true).ToArray();
+        Result["Commands"] = MiniErpCommands.Create(Desktop: true)
+            .Where(Definition => new Command(Definition).CanAccess(UserContext))
+            .ToArray();
         Result["SelectViews"] = JsonSerializer.SerializeToElement(DataRegistry.SelectViews.Where(View => View.CanAccess(User)).ToArray(), fClientOptions);
         Result["OpenDashboard"] = bool.TryParse(Config.GetValue(AppSettings.OpenDashboardOnStartup, UserContext),
             out bool OpenDashboard) && OpenDashboard;

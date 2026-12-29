@@ -349,10 +349,19 @@ static internal partial class AppHost
         Commands.Register(Catalog["ToggleLog"], Owner.ToggleLog);
         Commands.Register(Catalog["ClearLog"], LogBox.Clear);
         Commands.Register(Catalog["ToggleCommands"], Owner.ToggleLeftSidebar);
-        Commands.Register(Catalog["LogSql"], _ => ToggleSqlLogAsync(Api));
+        if (Catalog.TryGetValue("LogSql", out CommandDef LogSql))
+        {
+            Commands.Register(LogSql, _ => ToggleSqlLogAsync(Api));
+        }
         Commands.Register(Catalog["Logout"], Owner.Close);
-        Commands.Register(Catalog["StringResources"], () => OpenTranslations(Owner, Pager, Api));
-        Commands.Register(Catalog["ConnectionInfo"], _ => ShowConnectionInfoAsync(Owner, Api));
+        if (Catalog.TryGetValue("StringResources", out CommandDef Resources))
+        {
+            Commands.Register(Resources, () => OpenTranslations(Owner, Pager, Api));
+        }
+        if (Catalog.TryGetValue("ConnectionInfo", out CommandDef ConnectionInfo))
+        {
+            Commands.Register(ConnectionInfo, _ => ShowConnectionInfoAsync(Owner, Api));
+        }
 
         List<CommandDef> Available = Definitions.Where(Definition => Commands.CanAccess(Definition.Name, Session.CurrentUser)).ToList();
         CommandDef About = Commands.Register("About", "About", "emotion_question.png", CommandPlace.ToolBar,
