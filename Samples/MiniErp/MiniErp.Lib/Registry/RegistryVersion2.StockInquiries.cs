@@ -32,13 +32,13 @@ from
         tblTop.KeyField = "Id";
         tblTop.IsUiVisible = false;
         tblTop.AddId("Id").SetNullable(false);
-        tblTop.AddString("ProductId", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
+        tblTop.AddString("ProductId", MaxLength: 40, TitleKey: "Product", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
         tblTop.AddString("WarehouseId", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).LookupSource = "Warehouse";
         tblTop.AddDecimal("PrimaryQuantity", Decimals: 4, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetDefaultValue("0");
         tblTop.AddDecimal("TotalCostAmount", Decimals: 4, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetDefaultValue("0");
         tblTop.AddDecimal("AverageUnitCost", Decimals: 4, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetDefaultValue("0");
         tblTop.AddDate("LastMovementDate", Flags: FieldFlags.ReadOnlyUI).SetNullable(true);
-        tblTop.AddString("LastMovementId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).Locator = "StockMovement";
+        tblTop.AddString("LastMovementId", MaxLength: 40, TitleKey: "Last Movement", Flags: FieldFlags.ReadOnlyUI).SetNullable(true).Locator = "StockMovement";
         TableDef tblProduct = tblTop.AddJoin("ProductId", "Product", "Product", "Id");
         tblTop.Fields.Get("ProductId").Locator = "Product";
         tblProduct.AddId("Id").SetNullable(false);
@@ -133,7 +133,7 @@ from
         tblTop.AddId("Id").SetNullable(false);
         tblTop.AddInteger("TradeTypeId", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI)
             .SetNullable(false).SetDefaultValue("0").LookupSource = nameof(TradeType);
-        tblTop.AddString("ProductId", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
+        tblTop.AddString("ProductId", MaxLength: 40, TitleKey: "Product", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
         tblTop.AddString("WarehouseId", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).LookupSource = "Warehouse";
         tblTop.AddDate("MovementDate", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
         tblTop.AddInteger("Direction", Flags: FieldFlags.Required).SetNullable(false);
@@ -250,7 +250,7 @@ from
         tblTop.KeyField = "Id";
         tblTop.IsUiVisible = false;
         tblTop.AddId("Id").SetNullable(false);
-        tblTop.AddString("ProductId", MaxLength: 40, Flags: FieldFlags.Required).SetNullable(false);
+        tblTop.AddString("ProductId", MaxLength: 40, TitleKey: "Product", Flags: FieldFlags.Required).SetNullable(false);
         tblTop.AddString("WarehouseId", MaxLength: 40, Flags: FieldFlags.Required).SetNullable(false).LookupSource = "Warehouse";
         tblTop.AddDecimal("ReservedQuantity", Decimals: 4, Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("0");
         tblTop.AddDecimal("ExecutedQuantity", Decimals: 4, Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("0");

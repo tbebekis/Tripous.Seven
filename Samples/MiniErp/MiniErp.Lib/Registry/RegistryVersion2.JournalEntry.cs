@@ -86,8 +86,8 @@ from
         tblTop.AddString("SourceId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI | FieldFlags.Hidden).SetNullable(true).SetGroup("Source");
         tblTop.AddString("DocumentCode", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).SetGroup("Document");
         tblTop.AddTextBlob("Remarks", Flags: FieldFlags.None).SetNullable(true).SetLargeMemo().SetGroup("Notes");
-        tblTop.AddString("CancelledDocumentId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).SetGroup("Relations").Locator = "JournalEntry";
-        tblTop.AddString("CancellationDocumentId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).SetGroup("Relations").Locator = "JournalEntry";
+        tblTop.AddString("CancelledDocumentId", MaxLength: 40, TitleKey: "Cancels Document", Flags: FieldFlags.ReadOnlyUI).SetNullable(true).SetGroup("Relations").Locator = "JournalEntry";
+        tblTop.AddString("CancellationDocumentId", MaxLength: 40, TitleKey: "Cancelled By Document", Flags: FieldFlags.ReadOnlyUI).SetNullable(true).SetGroup("Relations").Locator = "JournalEntry";
         tblTop.AddDateTime("CreatedAt", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetGroup("Audit");
         tblTop.AddString("CreatedBy", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetGroup("Audit").LookupSource = DbConfig.SysAppUserTableName;
         tblTop.AddDateTime("ModifiedAt", Flags: FieldFlags.ReadOnlyUI).SetNullable(true).SetGroup("Audit");

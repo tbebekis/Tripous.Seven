@@ -130,12 +130,13 @@ where DocumentType.Code = '{DocumentCode}'
         Table.AddDecimal("UnappliedAmount", Group: "Settlement", Decimals: 4, Flags: FieldFlags.ReadOnlyUI).SetDefaultValue("0");
         Table.AddString("ExternalRef", MaxLength: 96);
         Table.AddString("Remarks", MaxLength: 512, Group: "Notes", Flags: FieldFlags.Memo);
-        foreach ((string Field, string Alias) in new[]
+        foreach ((string Field, string Alias, string Label) in new[]
         {
-            ("CancelledPaymentId", "CancelledPayment"), ("CancellationPaymentId", "CancellationPayment")
+            ("CancelledPaymentId", "CancelledPayment", "Cancels Document"),
+            ("CancellationPaymentId", "CancellationPayment", "Cancelled By Document")
         })
         {
-            Table.AddString(Field, MaxLength: 40, Group: "Relations", Flags: FieldFlags.ReadOnlyUI).Locator = "Payment";
+            Table.AddString(Field, MaxLength: 40, TitleKey: Label, Group: "Relations", Flags: FieldFlags.ReadOnlyUI).Locator = "Payment";
             TableDef Relation = Table.AddJoin(Field, "Payment", Alias, "Id");
             Relation.AddString("Code", MaxLength: 40);
         }

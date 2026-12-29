@@ -1078,6 +1078,22 @@ select 'case-price', :Product, Id, :Unit, 1, 124, 1 from PriceListType where Cod
     }
 
     /// <summary>
+    /// Checks the direction of document references on every sales and purchase form.
+    /// </summary>
+    [Fact]
+    public void TradeDocumentLocatorsDescribeTheRelatedDocument()
+    {
+        ModuleDef[] Documents = DataRegistry.Modules.Where(Item => Item.Table.Name == "Trade").ToArray();
+        Assert.Equal(12, Documents.Length);
+        foreach (ModuleDef Document in Documents)
+        {
+            Assert.Equal("Source Document", Document.Table.Fields.Get("SourceId").TitleKey);
+            Assert.Equal("Cancels Document", Document.Table.Fields.Get("CancelsTradeId").TitleKey);
+            Assert.Equal("Cancelled By Document", Document.Table.Fields.Get("CancelledByTradeId").TitleKey);
+        }
+    }
+
+    /// <summary>
     /// Checks the common item layout and read-only status across sales and purchase documents.
     /// </summary>
     [Fact]

@@ -57,7 +57,7 @@ from
         tblTop.AddString("CompanyBankAccountId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).LookupSource = "CompanyBankAccount";
         tblTop.AddDecimal("Balance", Decimals: 4, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false).SetDefaultValue("0");
         tblTop.AddDate("LastMovementDate", Flags: FieldFlags.ReadOnlyUI).SetNullable(true);
-        tblTop.AddString("LastMovementId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).Locator = "FinanceMovement";
+        tblTop.AddString("LastMovementId", MaxLength: 40, TitleKey: "Last Movement", Flags: FieldFlags.ReadOnlyUI).SetNullable(true).Locator = "FinanceMovement";
         TableDef tblLastMovement = tblTop.AddJoin("LastMovementId", "FinanceMovement", "LastMovement", "Id");
         tblLastMovement.AddId("Id").SetNullable(false);
         tblLastMovement.AddString("DocumentCode", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
@@ -179,8 +179,8 @@ from
         tblTop.AddString("SourceModule", MaxLength: 64, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
         tblTop.AddString("SourceTable", MaxLength: 64, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
         tblTop.AddString("SourceId", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI | FieldFlags.Hidden).SetNullable(false);
-        tblTop.AddString("CancelledMovementId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).Locator = "FinanceMovement";
-        tblTop.AddString("CancellationMovementId", MaxLength: 40, Flags: FieldFlags.ReadOnlyUI).SetNullable(true).Locator = "FinanceMovement";
+        tblTop.AddString("CancelledMovementId", MaxLength: 40, TitleKey: "Cancels Movement", Flags: FieldFlags.ReadOnlyUI).SetNullable(true).Locator = "FinanceMovement";
+        tblTop.AddString("CancellationMovementId", MaxLength: 40, TitleKey: "Cancelled By Movement", Flags: FieldFlags.ReadOnlyUI).SetNullable(true).Locator = "FinanceMovement";
         tblTop.AddString("Remarks", MaxLength: 512, Flags: FieldFlags.ReadOnlyUI).SetNullable(true);
         tblTop.AddDateTime("CreatedAt", Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI).SetNullable(false);
         tblTop.AddString("CreatedBy", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyUI)

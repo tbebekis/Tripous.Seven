@@ -1038,7 +1038,7 @@ from
         Table.AddString("CountryId", MaxLength: 40, Flags: FieldFlags.None).SetNullable(true).SetGroup("Address").LookupSource = "Country";
         Table.AddString("Phone", MaxLength: 32, Flags: FieldFlags.None).SetNullable(true).SetGroup("Address");
         Table.AddString("Email", MaxLength: 96, Flags: FieldFlags.None).SetNullable(true).SetGroup("Address");
-        Table.AddString("ResponsiblePersonId", MaxLength: 40, Flags: FieldFlags.None).SetNullable(true).SetGroup("Settings");
+        Table.AddString("ResponsiblePersonId", MaxLength: 40, TitleKey: "Responsible Person", Flags: FieldFlags.None).SetNullable(true).SetGroup("Settings");
         Table.AddBoolean("IsActive", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("true").SetGroup("Settings");
         Table.AddBoolean("IsVirtual", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("false").SetGroup("Settings");
         Table.AddBoolean("AllowNegativeStock", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("false").SetGroup("Settings");
@@ -1265,7 +1265,7 @@ from
         Table.AddString("Code", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyEdit).SetNullable(false);
         Table.AddString("Name", MaxLength: 96, Flags: FieldFlags.Required).SetNullable(false);
         Table.AddString("ParentCostCenterId", MaxLength: 40, Flags: FieldFlags.None).SetNullable(true).LookupSource = "CostCenter";
-        Table.AddString("ManagerPersonId", MaxLength: 40, Flags: FieldFlags.None).SetNullable(true);
+        Table.AddString("ManagerPersonId", MaxLength: 40, TitleKey: "Manager", Flags: FieldFlags.None).SetNullable(true);
         Table.AddDate("StartDate", Flags: FieldFlags.None).SetNullable(true);
         Table.AddDate("EndDate", Flags: FieldFlags.None).SetNullable(true);
         Table.AddBoolean("IsActive", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("true");
@@ -1353,12 +1353,12 @@ from
         Table.AddId("Id").SetNullable(false);
         Table.AddString("Code", MaxLength: 40, Flags: FieldFlags.Required | FieldFlags.ReadOnlyEdit | FieldFlags.ReadOnlyUI).SetNullable(false);
         Table.AddString("Name", MaxLength: 96, Flags: FieldFlags.Required).SetNullable(false);
-        Table.AddString("CustomerId", MaxLength: 40, Flags: FieldFlags.None).SetNullable(true);
+        Table.AddString("CustomerId", MaxLength: 40, TitleKey: "Customer", Flags: FieldFlags.None).SetNullable(true);
         Table.AddInteger("ProjectStatusId", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("0").LookupSource = nameof(ProjectStatus);
         Table.AddDate("StartDate", Flags: FieldFlags.None).SetNullable(true);
         Table.AddDate("EndDate", Flags: FieldFlags.None).SetNullable(true);
         Table.AddString("CostCenterId", MaxLength: 40, Flags: FieldFlags.None).SetNullable(true).LookupSource = "CostCenter";
-        Table.AddString("ManagerPersonId", MaxLength: 40, Flags: FieldFlags.None).SetNullable(true);
+        Table.AddString("ManagerPersonId", MaxLength: 40, TitleKey: "Manager", Flags: FieldFlags.None).SetNullable(true);
         Table.AddBoolean("IsActive", Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("true");
         Table.AddTextBlob("Remarks", Flags: FieldFlags.None).SetNullable(true);
         TableDef tblCustomer = Table.AddJoin("CustomerId", "Person", "Customer", "Id");

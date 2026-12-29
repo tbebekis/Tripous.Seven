@@ -16,6 +16,38 @@ namespace Tripous.Avalon.Desktop.Tests;
 public class ReferenceTests
 {
     /// <summary>
+    /// Shows prompts only for editable search fields without changing locator values.
+    /// </summary>
+    [Fact]
+    public async Task LocatorPromptsFollowEditorState()
+    {
+        using (HeadlessUnitTestSession Session = HeadlessUnitTestSession.StartNew(typeof(AvaloniaAssetsTests)))
+        {
+            await Session.Dispatch(() =>
+            {
+                LocatorDef Definition = new() { KeyField = "Id", ResultFields = ["Id", "Code", "Name"] };
+                Definition.AddSearchFields("Code");
+                LocatorBox Box = new() { IsReadOnly = true, LocatorDef = Definition };
+                Grid Panel = Assert.IsType<Grid>(Box.Content);
+                TextBox Code = Assert.Single(Panel.Children.OfType<TextBox>(), Item => Equals(Item.Tag, "Code"));
+                TextBox Name = Assert.Single(Panel.Children.OfType<TextBox>(), Item => Equals(Item.Tag, "Name"));
+                Assert.Null(Code.PlaceholderText);
+                Assert.Null(Name.PlaceholderText);
+                Code.Text = "C1";
+                Name.Text = "Customer";
+
+                Box.IsReadOnly = false;
+                Assert.Equal("Code", Code.PlaceholderText);
+                Assert.Null(Name.PlaceholderText);
+                Box.IsReadOnly = true;
+                Assert.Null(Code.PlaceholderText);
+                Assert.Equal("C1", Code.Text);
+                Assert.Equal("Customer", Name.Text);
+            }, CancellationToken.None);
+        }
+    }
+
+    /// <summary>
     /// Tracks View dispatch while inheriting the standard Edit command.
     /// </summary>
     public sealed class ViewPage : ItemPage

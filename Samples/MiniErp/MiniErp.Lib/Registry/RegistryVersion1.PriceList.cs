@@ -43,8 +43,8 @@ from
         tblTop.AddId("Id").SetNullable(false);
         tblTop.AddString("PriceListTypeId", MaxLength: 40, Flags: FieldFlags.Required).SetNullable(false).LookupSource = "PriceListType";
         tblTop.AddString("DiscountCategoryId", MaxLength: 40, Flags: FieldFlags.None).SetNullable(true).LookupSource = "DiscountCategory";
-        tblTop.AddString("CustomerId", MaxLength: 40, Flags: FieldFlags.None).SetNullable(true);
-        tblTop.AddString("ProductId", MaxLength: 40, Flags: FieldFlags.Required).SetNullable(false);
+        tblTop.AddString("CustomerId", MaxLength: 40, TitleKey: "Customer", Flags: FieldFlags.None).SetNullable(true);
+        tblTop.AddString("ProductId", MaxLength: 40, TitleKey: "Product", Flags: FieldFlags.Required).SetNullable(false);
         tblTop.AddString("UnitOfMeasureId", MaxLength: 40, Flags: FieldFlags.Required).SetNullable(false).LookupSource = "UnitOfMeasure";
         tblTop.AddDecimal("MinQuantity", Decimals: 4, Flags: FieldFlags.Required).SetNullable(false).SetDefaultValue("0");
         tblTop.AddDecimal("UnitPrice", Decimals: 4, Flags: FieldFlags.Required).SetNullable(false);

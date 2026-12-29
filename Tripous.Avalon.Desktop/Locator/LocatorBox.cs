@@ -67,7 +67,17 @@ public class LocatorBox: UserControl
     protected virtual void ApplyReadOnly()
     {
         foreach (KeyValuePair<string, TextBox> Entry in fTextBoxMap)
-            Entry.Value.IsReadOnly = IsReadOnly || !IsSearchField(Entry.Key);
+        {
+            ApplyEditorState(Entry.Value, Entry.Key);
+        }
+    }
+    /// <summary>
+    /// Shows a search prompt only while the field accepts input.
+    /// </summary>
+    void ApplyEditorState(TextBox Editor, string FieldName)
+    {
+        Editor.IsReadOnly = IsReadOnly || !IsSearchField(FieldName);
+        Editor.PlaceholderText = Editor.IsReadOnly ? null : FieldName;
     }
     /// <summary>
     /// Returns the display width for a locator field.
@@ -133,8 +143,7 @@ public class LocatorBox: UserControl
     {
         TextBox Result = new();
         Result.Tag = FieldName;
-        Result.PlaceholderText = FieldName;
-        Result.IsReadOnly = IsReadOnly || !IsSearchField(FieldName);
+        ApplyEditorState(Result, FieldName);
         Result.KeyDown += TextBox_KeyDown;
         Result.TextChanging += TextBox_TextChanging;
         return Result;

@@ -235,12 +235,14 @@ where DocumentType.Code = '{DocumentCode}'
             Table.AddString(Group + "PostalCode", MaxLength: 20, Group: Group, TitleKey: "Postal Code");
             Table.AddString(Group + "CountryId", MaxLength: 40, Group: Group, TitleKey: "Country").LookupSource = "Country";
         }
-        foreach ((string Field, string Alias) in new[]
+        foreach ((string Field, string Alias, string Label) in new[]
         {
-            ("SourceId", "Source"), ("CancelsTradeId", "CancelsTrade"), ("CancelledByTradeId", "CancelledByTrade")
+            ("SourceId", "Source", "Source Document"),
+            ("CancelsTradeId", "CancelsTrade", "Cancels Document"),
+            ("CancelledByTradeId", "CancelledByTrade", "Cancelled By Document")
         })
         {
-            Table.AddString(Field, MaxLength: 40, Group: "Relations", Flags: FieldFlags.ReadOnlyUI).Locator = "Trade";
+            Table.AddString(Field, MaxLength: 40, TitleKey: Label, Group: "Relations", Flags: FieldFlags.ReadOnlyUI).Locator = "Trade";
             TableDef Relation = Table.AddJoin(Field, "Trade", Alias, "Id");
             Relation.AddString("Code", MaxLength: 40);
         }

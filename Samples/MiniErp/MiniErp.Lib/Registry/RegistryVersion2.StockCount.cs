@@ -71,9 +71,9 @@ from
         Table.AddString("WarehouseId", MaxLength: 40, Flags: FieldFlags.Required).LookupSource = "Warehouse";
         Table.AddDate("CountDate", Flags: FieldFlags.Required);
         Table.AddTextBlob("Remarks", Group: "Notes");
-        Table.AddString("CancelledDocumentId", MaxLength: 40, Group: "Relations", Flags: FieldFlags.ReadOnlyUI).Locator = "StockCount";
+        Table.AddString("CancelledDocumentId", MaxLength: 40, TitleKey: "Cancels Document", Group: "Relations", Flags: FieldFlags.ReadOnlyUI).Locator = "StockCount";
         Table.AddJoin("CancelledDocumentId", "StockCount", "CancelledDocument", "Id").AddString("Code", MaxLength: 40);
-        Table.AddString("CancellationDocumentId", MaxLength: 40, Group: "Relations", Flags: FieldFlags.ReadOnlyUI).Locator = "StockCount";
+        Table.AddString("CancellationDocumentId", MaxLength: 40, TitleKey: "Cancelled By Document", Group: "Relations", Flags: FieldFlags.ReadOnlyUI).Locator = "StockCount";
         Table.AddJoin("CancellationDocumentId", "StockCount", "CancellationDocument", "Id").AddString("Code", MaxLength: 40);
         Table.AddDateTime("CreatedAt", Group: "Audit", Flags: FieldFlags.ReadOnlyUI | FieldFlags.Required);
         Table.AddString("CreatedBy", MaxLength: 40, Group: "Audit", Flags: FieldFlags.ReadOnlyUI | FieldFlags.Required)

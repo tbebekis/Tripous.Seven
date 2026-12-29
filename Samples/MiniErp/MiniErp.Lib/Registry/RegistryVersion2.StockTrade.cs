@@ -100,9 +100,9 @@ from
         Table.AddBoolean("IsCancelled", Flags: FieldFlags.ReadOnlyUI).SetDefaultValue("false");
         Table.AddDecimal("TotalCostAmount", Group: "Totals", Decimals: 4, Flags: FieldFlags.ReadOnlyUI).SetDefaultValue("0");
         Table.AddString("Remarks", MaxLength: 512, Group: "Notes", Flags: FieldFlags.Memo);
-        Table.AddString("CancelsStockTradeId", MaxLength: 40, Group: "Relations", Flags: FieldFlags.ReadOnlyUI).Locator = "StockTrade";
+        Table.AddString("CancelsStockTradeId", MaxLength: 40, TitleKey: "Cancels Document", Group: "Relations", Flags: FieldFlags.ReadOnlyUI).Locator = "StockTrade";
         Table.AddJoin("CancelsStockTradeId", "StockTrade", "CancelsStockTrade", "Id").AddString("Code", MaxLength: 40);
-        Table.AddString("CancelledByStockTradeId", MaxLength: 40, Group: "Relations", Flags: FieldFlags.ReadOnlyUI).Locator = "StockTrade";
+        Table.AddString("CancelledByStockTradeId", MaxLength: 40, TitleKey: "Cancelled By Document", Group: "Relations", Flags: FieldFlags.ReadOnlyUI).Locator = "StockTrade";
         Table.AddJoin("CancelledByStockTradeId", "StockTrade", "CancelledByStockTrade", "Id").AddString("Code", MaxLength: 40);
         Table.AddDateTime("CreatedAt", Group: "Audit", Flags: FieldFlags.ReadOnlyUI | FieldFlags.Required);
         Table.AddString("CreatedBy", MaxLength: 40, Group: "Audit", Flags: FieldFlags.ReadOnlyUI | FieldFlags.Required)
