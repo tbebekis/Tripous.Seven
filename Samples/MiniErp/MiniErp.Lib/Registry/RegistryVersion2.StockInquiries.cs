@@ -179,8 +179,12 @@ from
         Select.AddFilter("TradeType", FieldName: "TradeType", FilterDataType: DataFieldType.String);
         Select.AddFilter("UnitCost", FieldName: "UnitCost", FilterDataType: DataFieldType.Decimal);
         Select.AddFilter("UnitOfMeasure__Code", FieldName: "UnitOfMeasure__Code", FilterDataType: DataFieldType.String);
-        Select.AddFilter("UnitOfMeasure__Name", FieldName: "UnitOfMeasure__Name", FilterDataType: DataFieldType.String);
-        Select.AddFilter("UnitOfMeasureName", FieldName: "UnitOfMeasureName", FilterDataType: DataFieldType.String);
+        Select.DisplayLabels["UnitOfMeasure__Name"] = "Current Unit";
+        Select.DisplayLabels["UnitOfMeasureName"] = "Recorded Unit";
+        Select.AddFilter("UnitOfMeasure__Name", FieldName: "UnitOfMeasure__Name", FilterDataType: DataFieldType.String,
+            TitleKey: Select.DisplayLabels["UnitOfMeasure__Name"]);
+        Select.AddFilter("UnitOfMeasureName", FieldName: "UnitOfMeasureName", FilterDataType: DataFieldType.String,
+            TitleKey: Select.DisplayLabels["UnitOfMeasureName"]);
         Select.AddFilter("UnitRatio", FieldName: "UnitRatio", FilterDataType: DataFieldType.Decimal);
         Select.AddFilter("Warehouse__Code", FieldName: "Warehouse__Code", FilterDataType: DataFieldType.String);
         Select.AddFilter("Warehouse__Name", FieldName: "Warehouse__Name", FilterDataType: DataFieldType.String);

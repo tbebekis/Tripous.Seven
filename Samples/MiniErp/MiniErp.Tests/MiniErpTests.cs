@@ -1305,6 +1305,25 @@ select 'case-price', :Product, Id, :Unit, 1, 124, 1 from PriceListType where Cod
     }
 
     /// <summary>
+    /// Checks that movement columns and filters distinguish the recorded unit from its current name.
+    /// </summary>
+    [Fact]
+    public void StockMovementDistinguishesRecordedAndCurrentUnits()
+    {
+        SelectDef Select = DataRegistry.Modules.Get("StockMovement").SelectList[0];
+        foreach ((string Field, string Label) in new[]
+        {
+            ("UnitOfMeasureName", "Recorded Unit"),
+            ("UnitOfMeasure__Name", "Current Unit")
+        })
+        {
+            Assert.Contains(Field, Select.ColumnTypes.Keys);
+            Assert.Equal(Label, Select.DisplayLabels[Field]);
+            Assert.Equal(Label, Assert.Single(Select.FilterDefs, Filter => Filter.FieldName == Field).Title);
+        }
+    }
+
+    /// <summary>
     /// Checks the document list projections when searches find no matching rows.
     /// </summary>
     [Fact]
