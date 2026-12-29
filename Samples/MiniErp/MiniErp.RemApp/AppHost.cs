@@ -489,21 +489,23 @@ static internal partial class AppHost
             await Task.Yield();
             try
             {
-                if (Pager?.Pager.Items.OfType<TabItem>().Any(Tab =>
-                    Tab.Tag is DataForm Form && Form.DataFormContext.DataSource.HasChanges()) == true &&
-                    !await MessageBox.YesNo("Close MiniErp Remote and discard unsaved changes?", Owner))
+                if (Pager != null && !await Pager.ConfirmDiscardChangesAsync("Close MiniErp Remote and discard unsaved changes?"))
                 {
                     return;
                 }
 
+                Owner.IsEnabled = false;
                 using (CancellationTokenSource Timeout = new(TimeSpan.FromSeconds(3)))
                 {
-                    await Api.SignOutAsync(Timeout.Token);
+                    try
+                    {
+                        await Api.SignOutAsync(Timeout.Token);
+                    }
+                    catch (Exception Error) when (Error is HttpRequestException or OperationCanceledException or InvalidOperationException)
+                    {
+                        Sys.LogWarn("The MiniErp API did not confirm logout.");
+                    }
                 }
-            }
-            catch (Exception Error) when (Error is HttpRequestException or OperationCanceledException or InvalidOperationException)
-            {
-                Sys.LogWarn("The MiniErp API did not confirm logout.");
             }
             finally
             {

@@ -839,26 +839,34 @@ static internal class AppHost
 
         Window Owner = (Window)Sender;
         fSigningOut = true;
-        Owner.IsEnabled = false;
         // Let Avalonia finish cancelling this close before closing the window again.
         await Task.Yield();
-        using (CancellationTokenSource Timeout = new(TimeSpan.FromSeconds(3)))
+        try
         {
-            try
+            if (fContentHandler != null && !await fContentHandler.ConfirmDiscardChangesAsync("Close Mini CRM Remote and discard unsaved changes?"))
             {
-                await Api.SignOutAsync(Timeout.Token);
+                return;
             }
-            catch (Exception Error) when (Error is HttpRequestException or OperationCanceledException or JsonException or InvalidOperationException)
+
+            Owner.IsEnabled = false;
+            using (CancellationTokenSource Timeout = new(TimeSpan.FromSeconds(3)))
             {
-                Sys.LogWarn("The Mini CRM API did not confirm logout.");
-            }
-            finally
-            {
-                fSignedIn = false;
-                fSigningOut = false;
-                Owner.Close();
+                try
+                {
+                    await Api.SignOutAsync(Timeout.Token);
+                }
+                catch (Exception Error) when (Error is HttpRequestException or OperationCanceledException or JsonException or InvalidOperationException)
+                {
+                    Sys.LogWarn("The Mini CRM API did not confirm logout.");
+                }
             }
         }
+        finally
+        {
+            fSigningOut = false;
+        }
+        fSignedIn = false;
+        Owner.Close();
     }
 
     // ● static public

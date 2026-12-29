@@ -412,6 +412,24 @@ public class AppFormPagerHandler
     
     // ● public
     /// <summary>
+    /// Asks once before discarding pending changes across all data tabs.
+    /// The active form restores its editor if the user declines.
+    /// </summary>
+    public async Task<bool> ConfirmDiscardChangesAsync(string Message)
+    {
+        if (!Pager.Items.OfType<TabItem>().Any(Tab => Tab.Tag is DataForm Form && Form.HasPendingEdits()))
+        {
+            return true;
+        }
+
+        if (Pager.SelectedItem is TabItem { Tag: DataForm ActiveForm })
+        {
+            return await ActiveForm.ConfirmDiscardAsync(Message);
+        }
+        return await MessageBox.YesNo(Message, Pager);
+    }
+
+    /// <summary>
     /// Finds a tab item by form identifier.
     /// </summary>
     /// <param name="FormId">The form identifier.</param>

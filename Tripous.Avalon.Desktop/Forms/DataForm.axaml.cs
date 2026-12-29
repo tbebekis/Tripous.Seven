@@ -1107,14 +1107,14 @@ public partial class DataForm : AppForm
     /// <summary>
     /// Checks both the data source and editors that have not posted their input yet.
     /// </summary>
-    bool HasPendingEdits()
+    internal bool HasPendingEdits()
     {
         return HasChanges() || HasEditorDraft();
     }
     /// <summary>
     /// Restores the focused input if opening the question reset an incomplete value.
     /// </summary>
-    async Task<bool> ConfirmDiscardAsync(string Message)
+    internal async Task<bool> ConfirmDiscardAsync(string Message)
     {
         TextBox Input = ItemPage?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(Item => Item.IsFocused);
         string Draft = Input?.Text;

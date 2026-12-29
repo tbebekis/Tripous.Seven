@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Tripous.Data;
 using Xunit;
 
@@ -312,6 +313,53 @@ public class ReferenceTests
     [InlineData(true)]
     public async Task ChecksReferencePermissions(bool Remote)
     {
+        await RunFormCheck(Remote, (Form, Owner, Target, Choices, Pager) =>
+        {
+            ItemPage Page = Form.ItemPage;
+            ControlBinding Binding = Page.Binders.SelectMany(Item => Item.Bindings).Single(Item => Item.FieldName == "ChoiceId");
+            CheckDialog(Page, Binding, Target, Choices, Owner, Remote);
+            CheckLookup(Binding);
+            Binding.LookupSource = null;
+            Binding.LocatorDef = new LocatorDef { Name = "Choice", Form = Target.Name };
+            CheckDialog(Page, Binding, Target, Choices, Owner, Remote);
+        });
+    }
+
+    /// <summary>
+    /// Declining a workspace close preserves invalid input that has not reached the remote row.
+    /// </summary>
+    [Fact]
+    public async Task WorkspaceClosePreservesInvalidDraft()
+    {
+        await RunFormCheck(true, (Form, Owner, Target, Choices, Pager) =>
+        {
+            Task<bool> Clean = Pager.ConfirmDiscardChangesAsync("Discard changes?");
+            Assert.True(Clean.IsCompletedSuccessfully);
+            Assert.True(Clean.Result);
+            ControlBinding Binding = Form.ItemPage.ItemBinder.Bindings.Single(Item => Item.FieldName == "Quantity");
+            TextBox Input = Assert.IsType<TextBox>(Binding.Control);
+            Input.Focus();
+            Input.Text = "invalid";
+            Flush();
+            Assert.False(Form.DataFormContext.DataSource.HasChanges());
+            Task<bool> Question = Pager.ConfirmDiscardChangesAsync("Discard changes?");
+            Flush();
+            MessageBox Dialog = Assert.IsType<MessageBox>(Assert.Single(Owner.OwnedWindows));
+            Button No = Dialog.GetVisualDescendants().OfType<Button>().Single(Item => Equals(Item.Content, "No"));
+            No.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Flush();
+            Assert.True(Question.IsCompletedSuccessfully);
+            Assert.False(Question.Result);
+            Assert.Equal("invalid", Input.Text);
+            Assert.True(Input.IsFocused);
+        });
+    }
+
+    /// <summary>
+    /// Opens a bound form and runs the supplied check on the UI thread.
+    /// </summary>
+    static async Task RunFormCheck(bool Remote, Action<DataForm, Window, FormDef, ModuleDef, AppFormPagerHandler> Check)
+    {
         using (HeadlessUnitTestSession Session = HeadlessUnitTestSession.StartNew(typeof(AvaloniaAssetsTests)))
         {
             await Session.Dispatch(() =>
@@ -339,8 +387,8 @@ public class ReferenceTests
                     SqlStore Store = new(Info);
                     Store.ExecSql("create table Choices (Id text primary key, Name text)");
                     Store.ExecSql("insert into Choices values ('A','Alpha'), ('B','Beta')");
-                    Store.ExecSql("create table Work (Id text primary key, ChoiceId text)");
-                    Store.ExecSql("insert into Work values ('1','A')");
+                    Store.ExecSql("create table Work (Id text primary key, ChoiceId text, Quantity integer)");
+                    Store.ExecSql("insert into Work values ('1','A',1)");
                     Choices.Table.Name = Choices.Name;
                     Choices.Table.AddId();
                     Choices.Table.AddString("Name");
@@ -348,6 +396,7 @@ public class ReferenceTests
                     Work.Table.Name = Work.Name;
                     Work.Table.AddId();
                     Work.Table.AddString("ChoiceId").LookupSource = Lookup.Name;
+                    Work.Table.AddInteger("Quantity");
                     Work.SelectList.Add("AllRows", "select Id, ChoiceId from Work").UseFilters = false;
                     DataRegistry.Modules.Add(Work);
                     DataRegistry.Modules.Add(Choices);
@@ -365,20 +414,15 @@ public class ReferenceTests
                     }
                     DataFormContext Context = DataFormContext.CreateWithDataSource(Parent.Name, Source, Owner);
                     Context.UserContext = Remote ? User : null;
-                    Context.ParentControl = Owner;
                     Context.StartAction = DataFormAction.Edit;
                     Context.RowId = "1";
-                    DataForm Form = (DataForm)Context.CreateForm();
-                    Form.Setup(Context);
+                    TabControl Tabs = new();
+                    Owner.Content = Tabs;
+                    AppFormPagerHandler Pager = new(Tabs);
+                    DataForm Form = Pager.ShowDataForm(Context);
                     Owner.Show();
                     Flush();
-                    ItemPage Page = Form.ItemPage;
-                    ControlBinding Binding = Page.Binders.SelectMany(Item => Item.Bindings).Single(Item => Item.FieldName == "ChoiceId");
-                    CheckDialog(Page, Binding, Target, Choices, Owner, Remote);
-                    CheckLookup(Binding);
-                    Binding.LookupSource = null;
-                    Binding.LocatorDef = new LocatorDef { Name = "Choice", Form = Target.Name };
-                    CheckDialog(Page, Binding, Target, Choices, Owner, Remote);
+                    Check(Form, Owner, Target, Choices, Pager);
                 }
                 finally
                 {
