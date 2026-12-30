@@ -10,6 +10,26 @@ Developers describe tables, relationships, list queries, forms and reference sel
 
 The data layer uses **provider-neutral SQL without an ORM** and supports six relational database engines. Avalonia desktop clients, ASP.NET Core web clients and HTTPS services can share the same application schema and business logic.
 
+## NuGet packages
+
+Both libraries work independently of the rest of Tripous.Seven. Run the command for your application from its project directory.
+
+### Avalonia desktop
+
+[Tripous.Avalon.Controls 7.26.1230.1](https://www.nuget.org/packages/Tripous.Avalon.Controls/7.26.1230.1) provides GroupGrid, PivotGrid and ChartControl for .NET 10. [Add the theme styles and bind your first grid](Tripous.Avalon.Controls/Tripous.Avalon.Controls/ReadMe.md).
+
+```sh
+dotnet add package Tripous.Avalon.Controls --version 7.26.1230.1
+```
+
+### ASP.NET Core web
+
+[TripousJS 1.0.0](https://www.nuget.org/packages/TripousJS/1.0.0) provides JavaScript controls, CSS and SVG icons for ASP.NET Core 10. [Load the assets in Razor](https://github.com/tbebekis/TripousJS#use-the-assets-from-aspnet-core) or [try two-way data binding in plain HTML](https://github.com/tbebekis/TripousJS#your-first-tripousjs-project).
+
+```sh
+dotnet add package TripousJS --version 1.0.0
+```
+
 ## Download the desktop apps
 
 The latest GitHub Release includes self-contained **MiniCrm** and **MiniErp** desktop apps for **Linux x64** and **Windows x64**, with sample data and local SQLite. [Download MiniCrm and MiniErp](https://github.com/tbebekis/Tripous.Seven/releases/latest)

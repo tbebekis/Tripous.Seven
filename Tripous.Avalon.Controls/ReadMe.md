@@ -8,7 +8,19 @@ The library currently contains:
 - `PivotGrid`: a custom-painted pivot grid for interactive cross-tab analysis.
 - `ChartControl`: a custom-painted BI chart control for aggregated SQL-style result data.
 
-## Try the NuGet package locally
+## Install from NuGet
+
+Run this command in your Avalonia project directory to install [Tripous.Avalon.Controls 7.26.1230.1](https://www.nuget.org/packages/Tripous.Avalon.Controls/7.26.1230.1).
+
+```sh
+dotnet add package Tripous.Avalon.Controls --version 7.26.1230.1
+```
+
+Next, [add the theme styles](#theme-styles) and [bind a GroupGrid to a DataTable](Tripous.Avalon.Controls/ReadMe.md#show-a-table-in-groupgrid).
+
+For ASP.NET Core applications, the separate [TripousJS 1.0.0 package](https://www.nuget.org/packages/TripousJS/1.0.0) provides browser controls and data binding. See the [web installation guide](https://github.com/tbebekis/TripousJS#use-the-assets-from-aspnet-core).
+
+### Test a local build
 
 From the repository root, build the package and add it to an Avalonia application. Replace the example project path with your own.
 
@@ -16,8 +28,6 @@ From the repository root, build the package and add it to an Avalonia applicatio
 dotnet pack Tripous.Avalon.Controls/Tripous.Avalon.Controls -c Release
 dotnet add /path/to/MyApp.csproj package Tripous.Avalon.Controls --source "$PWD/Tripous.Avalon.Controls/Tripous.Avalon.Controls/bin/Release"
 ```
-
-See the [package guide](Tripous.Avalon.Controls/ReadMe.md) for a working GroupGrid example.
 
 ## Projects
 
