@@ -13,20 +13,26 @@ app.DocumentItemPageBuilder = class extends app.ItemPageBuilder {
 
 /** Opens MiniErp document forms with the actions available for each document type. */
 app.DocumentForm = class extends tp.WebDataForm {
-    /** Creates the document toolbar and its transformation menu. */
+    /** Keeps document actions in the Save group, before Cancel and Close. */
     CreateToolBar(Element) {
         super.CreateToolBar(Element);
-        this.AddToolBarButton("Recalculate", "Recalculate", "table_refresh.png");
-        this.AddToolBarButton("Post", "Post Document", "document_mark_as_final.png");
+        const Post = this.AddToolBarButton("Post", "Post Document", "document_mark_as_final.png");
+        const Recalculate = this.AddToolBarButton("Recalculate", "Recalculate", "table_refresh.png");
+        this.ToolBar.PlaceControlAfter(this.Buttons.Save, Post);
+        this.ToolBar.PlaceControlAfter(Post, Recalculate);
 
         this.UpdateToolBar();
     }
 
     /** Adds the available transformations once WebDesk has assigned the form context. */
     async StartAsync() {
-        const Targets = app.DocumentForm.Transformations[this.GetWebFormName()] ?? [];
+        const FormName = this.GetWebFormName();
+        const Targets = app.DocumentForm.Transformations[FormName] ?? [];
         if (Targets.length > 0) {
-            this.CreateDocumentButton = this.AddToolBarButton("Create", "Create Document", "table_add.png");
+            const CancellationOnly = ["CustomerReceipt", "SupplierPayment", "StockTrade"].includes(FormName);
+            const Icon = CancellationOnly ? "document_torn.png" : "document_export.png";
+            this.CreateDocumentButton = this.AddToolBarButton("Create", "Create Document", Icon);
+            this.ToolBar.PlaceControlAfter(this.Buttons.Post, this.CreateDocumentButton);
             this.TransformMenu = new tp.ContextMenu();
             for (const [Target, Caption] of Targets) {
                 this.TransformMenu.AddMenuItem(Caption, Target);
