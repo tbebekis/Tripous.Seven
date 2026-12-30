@@ -31,7 +31,15 @@ Tripous is designed for business applications where users work with related reco
 
 ## MiniErp
 
-MiniErp is the largest sample in the repository. It covers sales, purchases, inventory, finance, accounting and fixed assets. Its workflows include transforming orders into deliveries and invoices, posting and reversing documents, recording receipts and payments, and reconciling stock.
+Open a sales order in MiniErp, choose a customer and enter quantities and prices in the detail grid. You can turn the order into a delivery note and invoice the delivered items.
+
+![MiniErp sales order for a coffee machine and espresso beans in Avalonia desktop with the Slate theme](MiniErpDesktop.png)
+
+The browser client applies the same business rules to that order.
+
+![The same two sales order lines in MiniErp Web with the Slate theme](MiniErpWeb.png)
+
+MiniErp also covers purchases, inventory, finance, accounting and fixed assets. You can run either client locally or connect through the HTTPS API.
 
 | Client | Direct database connection | Remote through HTTPS |
 | --- | --- | --- |
@@ -39,14 +47,6 @@ MiniErp is the largest sample in the repository. It covers sales, purchases, inv
 | ASP.NET Core and TripousJS | [MiniErp.WebApp](Samples/MiniErp/MiniErp.WebApp/ReadMe.md) | [MiniErp.WebRemApp](Samples/MiniErp/MiniErp.WebRemApp/ReadMe.md) |
 
 The two remote clients use [MiniErp.WebApi](Samples/MiniErp/MiniErp.WebApi/ReadMe.md). The [MiniErp guide](Samples/MiniErp/ReadMe.md) explains first-run setup, the optional SQLite sample data and how to start each host.
-
-### Browser
-
-![MiniErp running in the browser](MiniErpWeb.jpg)
-
-### Desktop
-
-![MiniErp running as an Avalonia desktop application](MiniErpDesktop.jpg)
 
 ## Live Demos
 
