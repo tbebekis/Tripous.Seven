@@ -199,7 +199,7 @@ Tripous.Seven/
 
 Tripous.Seven supplies the .NET side of a web application. Its WebDesk layer prepares the workspace and form definitions and runs data operations on the server. TripousJS renders the interactive workspace in the browser and binds the controls to the records the server supplies. Both the direct web hosts and the remote web clients use it.
 
-The web projects reference the sibling `TripousJS.Assets` project, which supplies the JavaScript bundles, styles, fonts and images served under `/_content/TripousJS/`. Clone [TripousJS](https://github.com/tbebekis/TripousJS) into the same parent folder as Tripous.Seven when building the web projects from source.
+The web projects reference the sibling `TripousJS.Assets` project, which supplies the JavaScript bundles, styles and images served under `/_content/TripousJS/`. Clone [TripousJS](https://github.com/tbebekis/TripousJS) into the same parent folder as Tripous.Seven when building the web projects from source.
 
 ```text
 parent/
@@ -231,3 +231,5 @@ dotnet test Tools/RegBuilder.Tests
 ## License
 
 Tripous.Seven is distributed under the [MIT License](LICENSE).
+
+Desktop applications include the Inter typeface via `Avalonia.Fonts.Inter`. The [Inter copyright notice and SIL Open Font License 1.1](Licenses/Inter.txt) accompany desktop builds and published applications.

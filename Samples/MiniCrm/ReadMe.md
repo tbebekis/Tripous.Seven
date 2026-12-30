@@ -45,7 +45,7 @@ parent/
 TripousJS supplies the browser controls and data binding for the web
 workspace, including editable grids, forms and dialogs. Both
 `MiniCrm.WebApp` and `MiniCrm.WebRemApp` reference the sibling
-`TripousJS.Assets` project, which provides the JavaScript, CSS, fonts and
+`TripousJS.Assets` project, which provides the JavaScript, CSS and
 images served under `/_content/TripousJS/`.
 
 ## Run the samples in development

@@ -1,0 +1,6 @@
+<Project>
+  <ItemGroup Condition="'@(PackageReference->WithMetadataValue('Identity', 'Avalonia.Fonts.Inter'))' != ''">
+    <None Include="$(MSBuildThisFileDirectory)Licenses/Inter.txt" Link="Licenses/Inter.txt"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
