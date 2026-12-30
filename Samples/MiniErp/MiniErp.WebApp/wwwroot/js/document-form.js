@@ -17,9 +17,7 @@ app.DocumentForm = class extends tp.WebDataForm {
     CreateToolBar(Element) {
         super.CreateToolBar(Element);
         const Post = this.AddToolBarButton("Post", "Post Document", "document_mark_as_final.png");
-        const Recalculate = this.AddToolBarButton("Recalculate", "Recalculate", "table_refresh.png");
         this.ToolBar.PlaceControlAfter(this.Buttons.Save, Post);
-        this.ToolBar.PlaceControlAfter(Post, Recalculate);
 
         this.UpdateToolBar();
     }
@@ -49,13 +47,20 @@ app.DocumentForm = class extends tp.WebDataForm {
             this.ItemPageBuilder = new app.DocumentItemPageBuilder(this);
         }
 
+        this.StopWatchingDraft();
         await super.RenderItemPageAsync();
-        const Row = this.Module?.Row;
-        this.LoadedPartnerId = Row?.Table?.Name === "Trade" ? Row.Get("PersonId") : null;
+        this.WatchDraft();
+    }
+
+    /** Stop listening before the module restores the original values. */
+    CancelChanges() {
+        this.StopWatchingDraft();
+        super.CancelChanges();
     }
 
     /** Releases the popup menu along with the form. */
     DoDispose() {
+        this.StopWatchingDraft();
         this.TransformMenu?.Dispose();
         super.DoDispose();
     }
@@ -74,7 +79,6 @@ app.DocumentForm = class extends tp.WebDataForm {
         const IsEdit = this.FormState === tp.WebDataFormState.Edit;
         const Status = this.GetDocumentStatus();
         const IsSaved = IsEdit && !this.HasChanges();
-        this.SetButtonEnabled("Recalculate", CanAct && Status === 1);
         this.SetButtonEnabled("Post", CanAct && IsSaved && Status === 1);
         this.SetButtonEnabled("Create", CanAct && IsSaved && Status === 2);
         if (this.DocumentActionRunning || (IsEdit && Status !== 1)) {
@@ -85,11 +89,6 @@ app.DocumentForm = class extends tp.WebDataForm {
     /** Dispatches document toolbar actions and leaves standard actions to WebDesk. */
     async HandleToolBarButtonClick(Args) {
         switch (Args?.Command) {
-            case "Recalculate":
-                if (this.IsButtonExecutable("Recalculate")) {
-                    await this.RecalculateAsync();
-                }
-                break;
             case "Post":
                 if (this.IsButtonExecutable("Post")) {
                     await this.PostAsync();
@@ -144,55 +143,160 @@ app.DocumentForm = class extends tp.WebDataForm {
         await super.OkAsync();
     }
 
-    /** Returns the server field-change context when the user has selected a different partner. */
-    GetPartnerChange() {
-        const Row = this.Module?.Row;
-        if (Row?.Table?.Name === "Trade" && Row.Get("PersonId") && Row.Get("PersonId") !== this.LoadedPartnerId) {
-            return { TableName: "Trade", FieldName: "PersonId" };
-        }
-
-        return null;
-    }
-
-    /** Calculates the working draft and applies the returned packet without saving it. */
-    async ApplyDraftCalculationAsync(Change) {
-        const Draft = this.Module.toDataJSON();
-        const Before = JSON.stringify(Draft);
-        const Packet = await this.ExecuteWithSpinner(function () {
-            return tp.AjaxRequest.Execute("Document.Calculate", {
-                ModuleName: this.ModuleName,
-                WebFormName: this.GetWebFormName(),
-                DataModule: Draft,
-                ...Change
-            });
-        });
-        if (JSON.stringify(this.Module.toDataJSON()) !== Before) {
-            throw new Error("The draft changed during calculation. Recalculate again.");
-        }
-
-        this.Module.Assign(Packet.DataModule);
-        await this.RenderItemPageAsync();
-    }
-
-    /** Runs the explicit Recalculate action. */
-    async RecalculateAsync() {
-        await this.RunDocumentActionAsync(async () => {
-            await this.ApplyDraftCalculationAsync(this.GetPartnerChange());
-            this.ReportSuccess("Document recalculated.");
-        }, "Calculation failed");
-    }
-
-    /** Applies the selected partner's defaults before saving a trade document. */
-    async SaveAsync() {
-        const Change = this.GetPartnerChange();
-        if (Change && this.IsReadOnly !== true && this.GetDocumentStatus() === 1) {
-            await this.RunDocumentActionAsync(async () => {
-                await this.ApplyDraftCalculationAsync(Change);
-                await super.SaveAsync();
-            }, "Save failed");
+    /** Observe only the current editable draft. Grid editors post to the row on commit. */
+    WatchDraft() {
+        if (this.IsReadOnly || !this.IsItemState() || this.GetDocumentStatus() !== 1) {
             return;
         }
 
+        const Draft = { Row: this.Module.Row, Listeners: [], Changes: [], Applying: false };
+        this.Draft = Draft;
+        for (const Table of this.Module.DataSet.Tables) {
+            if (Table === this.Module.tblList) {
+                continue;
+            }
+
+            const Listen = (Name, Handler) => {
+                const Listener = Table.On(Name, Handler);
+                Draft.Listeners.push(() => Table.Off(Name, Listener));
+            };
+            Listen("RowModified", Args => {
+                const Field = Args.Column.Name;
+                if (app.DocumentForm.CalculationFields.has(Field) || Field.startsWith("Billing") || Field.startsWith("Shipping")) {
+                    this.QueueCalculation(Draft, Args.Row, Field);
+                }
+            });
+            if (Table !== this.Module.tblItem) {
+                Listen("RowAdded", () => this.QueueCalculation(Draft));
+                Listen("RowRemoved", () => this.QueueCalculation(Draft));
+            }
+        }
+    }
+
+    /** Invalidate pending responses before leaving or rebuilding the item. */
+    StopWatchingDraft() {
+        if (this.Draft) {
+            clearTimeout(this.Draft.Timer);
+            for (const Remove of this.Draft.Listeners) {
+                Remove();
+            }
+            this.Draft = null;
+        }
+    }
+
+    /** Coalesce repeated edits without losing the field that drives discounts or defaults. */
+    QueueCalculation(Draft, Row, Field) {
+        if (Draft.Applying || this.Draft !== Draft || !this.IsItemState()) {
+            return;
+        }
+
+        const Changes = Draft.Changes;
+        const Previous = Changes.findIndex(Change => Change.Row === Row && Change.Field === Field);
+        if (Previous >= 0) {
+            Changes.splice(Previous, 1);
+        }
+        Changes.push({ Row, Field });
+        clearTimeout(Draft.Timer);
+        Draft.Timer = setTimeout(() => this.FlushCalculations(Draft), 150);
+    }
+
+    /** Drain one request at a time. Save shares the same promise and retries a failed preview. */
+    FlushCalculations(Draft) {
+        clearTimeout(Draft.Timer);
+        if (!Draft.Pending) {
+            Draft.Pending = this.CalculateDraftAsync(Draft).catch(Error => {
+                if (this.Draft === Draft) {
+                    this.ReportError("Calculation failed: " + tp.ExceptionText(Error));
+                }
+                return false;
+            }).finally(() => {
+                Draft.Pending = null;
+            });
+        }
+        return Draft.Pending;
+    }
+
+    /** Ignore replies for an old document or a packet changed while the request was in flight. */
+    async CalculateDraftAsync(Draft) {
+        const Active = () => this.Draft === Draft && this.Module.Row === Draft.Row && this.IsItemState();
+        while (Draft.Changes.length > 0) {
+            if (!Active()) {
+                return false;
+            }
+            const Change = Draft.Changes[0];
+            const { Row, Field } = Change;
+            if (Row && !Row.Table.Rows.includes(Row)) {
+                Draft.Changes.shift();
+                continue;
+            }
+
+            const DataModule = this.Module.toDataJSON();
+            const Before = JSON.stringify(DataModule);
+            const Packet = await tp.AjaxRequest.Execute("Document.Calculate", {
+                ModuleName: this.ModuleName,
+                WebFormName: this.GetWebFormName(),
+                DataModule,
+                TableName: Row?.Table.Name,
+                FieldName: Field,
+                RowKey: Row && Row !== Draft.Row ? Row.Get(Row.Table.KeyField) : undefined
+            });
+            if (!Active()) {
+                return false;
+            }
+            if (Change !== Draft.Changes[0] || JSON.stringify(this.Module.toDataJSON()) !== Before) {
+                continue;
+            }
+
+            Draft.Applying = true;
+            try {
+                this.ApplyCalculatedValues(new tp.DataModule(Packet.DataModule), Draft.Changes.slice(1));
+                Draft.Changes.shift();
+            } finally {
+                Draft.Applying = false;
+            }
+        }
+        return true;
+    }
+
+    /** Update bound cells in place so the current grid, selection and editors survive. */
+    ApplyCalculatedValues(Calculated, Pending) {
+        for (const Source of Calculated.DataSet.Tables) {
+            const Table = this.Module.FindTable(Source.Name);
+            if (!Table || Table === this.Module.tblList) {
+                continue;
+            }
+
+            const Rows = new Map(Table.Rows.map(Row => [Row.Get(Table.KeyField), Row]));
+            for (const Result of Source.Rows) {
+                const Row = Rows.get(Result.Get(Source.KeyField));
+                if (!Row) {
+                    continue;
+                }
+
+                for (const Column of Source.Columns) {
+                    const Value = Result.Get(Column);
+                    const Current = Row.Get(Column.Name);
+                    // A later edit (e.g. a discount amount after a quantity change) takes precedence.
+                    if (Value?.valueOf() !== Current?.valueOf()
+                        && !Pending.some(Change => Change.Row === Row && Change.Field === Column.Name)) {
+                        Row.Set(Column.Name, Value);
+                    }
+                }
+            }
+        }
+    }
+
+    /** Finish pending field calculations before committing the working packet. */
+    async SaveAsync() {
+        const Draft = this.Draft;
+        if (Draft?.Changes.length) {
+            await this.RunDocumentActionAsync(async () => {
+                if (await this.FlushCalculations(Draft) && this.Draft === Draft) {
+                    await super.SaveAsync();
+                }
+            }, "Save failed");
+            return;
+        }
         await super.SaveAsync();
     }
 
@@ -242,6 +346,14 @@ app.DocumentForm = class extends tp.WebDataForm {
         }, "Could not create document");
     }
 };
+
+// Inputs handled by the commercial, inventory, payment and journal modules.
+app.DocumentForm.CalculationFields = new Set([
+    "ProductId", "UnitOfMeasureId", "Quantity", "UnitPrice", "DiscountPercent", "DiscountAmount",
+    "TaxProductGroupId", "ChargesAmount", "TradeDate", "BranchId", "PersonId", "TaxBusinessGroupId",
+    "OriginTaxJurisdictionId", "DestinationTaxJurisdictionId", "WarehouseId", "CountedQuantity",
+    "UnitCost", "Amount", "DebitAmount", "CreditAmount"
+]);
 
 app.DocumentForm.Transformations = {
     SalesOrder: [["SalesDeliveryNote", "Create Delivery Note"]],

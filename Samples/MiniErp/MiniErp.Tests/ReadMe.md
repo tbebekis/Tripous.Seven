@@ -13,3 +13,13 @@ From the repository root with the .NET 10 SDK:
 ```bash
 dotnet test "Samples/MiniErp/MiniErp.Tests"
 ```
+
+## Web document calculations
+
+With Node.js 24 and the sibling TripousJS checkout used by the web projects, run
+
+```bash
+node --test --test-isolation=none Samples/MiniErp/MiniErp.Tests/document-form.test.cjs
+```
+
+These tests use the shared WebApp and WebRemApp form with TripousJS data rows and controlled AJAX replies. They cover automatic calculation, rapid edits, row deletion, saving during a request, cancellation, retry and read-only forms. The .NET suite checks server calculations against SQLite.
