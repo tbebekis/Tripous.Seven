@@ -10,12 +10,20 @@ static public class TripousImages
     /// </summary>
     static public Stream Open(string FileName)
     {
+        return Open(FileName, false);
+    }
+    /// <summary>
+    /// Opens the requested palette of a common icon. The caller owns the stream.
+    /// </summary>
+    static public Stream Open(string FileName, bool Dark)
+    {
         if (string.IsNullOrEmpty(FileName) || FileName.IndexOfAny(['/', '\\']) >= 0
             || !FileName.EndsWith(".png", StringComparison.Ordinal))
         {
             return null;
         }
 
-        return typeof(TripousImages).Assembly.GetManifestResourceStream("Tripous.Images." + FileName);
+        string Prefix = Dark ? "Tripous.DarkImages." : "Tripous.Images.";
+        return typeof(TripousImages).Assembly.GetManifestResourceStream(Prefix + FileName);
     }
 }

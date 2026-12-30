@@ -1,14 +1,7 @@
 # Tripous icons
 
-Original Tripous SVG artwork. Keep the existing PNG filenames for desktop applications and the Web DataForm. The light edge keeps the same transparent image usable on dark toolbars.
+Each SVG defines the geometry and light colors for one icon. The two item16 resources share one source. The light edge keeps legacy consumers readable on mixed backgrounds. The dark palette removes that edge and uses solid off-white strokes and brighter action colors.
 
-Export at the SVG's native size. For example, from the repository root on Linux with librsvg and GdkPixbuf installed, run
+Run `python3 Tools/TripousIcons/render.py` from the repository root on Linux with librsvg and GdkPixbuf installed. The script uses the existing PNG filenames as the export list. To add an icon, add its SVG and a matching PNG in the target directory.
 
-```bash
-for file in Tripous/Images/*.png Tripous.Avalon.Desktop/Images16/*.png; do
-    name=$(basename "$file" .png)
-    gdk-pixbuf-thumbnailer -s "$(case "$name" in *16|Tree_*) echo 16 ;; *) echo 32 ;; esac)" "Tools/TripousIcons/$name.svg" "$file"
-done
-```
-
-The two item16 resources share one source. Commit the rendered files and synchronize them with JavaFX. The application build needs no SVG tools.
+Commit both PNG sets. Keep filenames and native dimensions identical when synchronizing with JavaFX. The application build needs no SVG tools.

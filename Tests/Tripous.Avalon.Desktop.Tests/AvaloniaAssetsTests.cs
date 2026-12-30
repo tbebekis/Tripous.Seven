@@ -60,6 +60,104 @@ public class AvaloniaAssetsTests
     }
 
     /// <summary>
+    /// Checks that every embedded light PNG has a matching dark resource and vice versa.
+    /// </summary>
+    [Fact]
+    public void EmbeddedIconPalettesMatch()
+    {
+        const string Light = "Tripous.Images.";
+        const string Dark = "Tripous.DarkImages.";
+        string[] Names = typeof(TripousImages).Assembly.GetManifestResourceNames();
+        string[] Files = Names.Where(Name => Name.StartsWith(Light, StringComparison.Ordinal))
+            .Select(Name => Name[Light.Length..]).Order().ToArray();
+        Assert.NotEmpty(Files);
+        Assert.Equal(Files, Names.Where(Name => Name.StartsWith(Dark, StringComparison.Ordinal))
+            .Select(Name => Name[Dark.Length..]).Order());
+        foreach (string FileName in Files)
+        {
+            using (Stream Original = TripousImages.Open(FileName))
+            {
+                using (Stream Alternate = TripousImages.Open(FileName, true))
+                {
+                    byte[] Header = new byte[24];
+                    byte[] DarkHeader = new byte[24];
+                    Original.ReadExactly(Header);
+                    Alternate.ReadExactly(DarkHeader);
+                    Assert.Equal(Header, DarkHeader);
+                }
+            }
+        }
+        Assert.Null(TripousImages.Open("dark/table.png"));
+        Assert.Null(TripousImages.Open("../table.png", true));
+    }
+
+    /// <summary>
+    /// Checks live changes for common, XAML and local icons without replacing the controls.
+    /// </summary>
+    [Fact]
+    public async Task SwitchesOpenToolBarIcons()
+    {
+        using (HeadlessUnitTestSession Session = HeadlessUnitTestSession.StartNew(typeof(AvaloniaAssetsTests)))
+        {
+            await Session.Dispatch(() =>
+            {
+                string[] PreviousThemes = Ui.SupportedThemes;
+                Ui.SupportedThemes = Ui.StandardThemes;
+                Ui.ApplyTheme("Light");
+                Image Common = AvaloniaAssets.FindImage32("table_add.png");
+                Image Small = AvaloniaAssets.FindImage16("folder16.png");
+                Image Other = AvaloniaAssets.FindImage16("pair.png");
+                DbConnectionExplorerControl Explorer = new();
+                Image FromXaml = Assert.IsType<Image>(Explorer.FindControl<Button>("btnInsert").Content);
+                Window Window = new()
+                {
+                    Content = new StackPanel { Children = { Common, Small, Other, Explorer } }
+                };
+                Window.Show();
+                try
+                {
+                    Image[] Icons = [Common, Small, FromXaml];
+                    var Light = Icons.Select(Item => Assert.IsType<Bitmap>(Item.Source)).ToArray();
+                    var Original = Other.Source;
+                    Ui.ApplyTheme("Dark");
+                    var Dark = Icons.Select(Item => Assert.IsType<Bitmap>(Item.Source)).ToArray();
+                    for (int Index = 0; Index < Icons.Length; Index++)
+                    {
+                        Assert.NotSame(Light[Index], Dark[Index]);
+                        Assert.Equal(Light[Index].PixelSize, Dark[Index].PixelSize);
+                    }
+                    foreach (string Theme in new[] { "Slate", "Forest", "Coffee" })
+                    {
+                        Ui.ApplyTheme(Theme);
+                        Assert.Equal(Dark, Icons.Select(Item => Item.Source));
+                    }
+                    Ui.ApplyTheme("Light");
+                    Assert.Equal(Light, Icons.Select(Item => Item.Source));
+                    Assert.Same(Original, Other.Source);
+                    Assert.True(AvaloniaAssets.SetImage(Common, "accept.png"));
+                    var Replacement = Common.Source;
+                    Ui.ApplyTheme("Forest");
+                    Assert.NotSame(Replacement, Common.Source);
+                    Assert.NotSame(Dark[0], Common.Source);
+                    Ui.ApplyTheme("Light");
+                    Assert.Same(Replacement, Common.Source);
+                    Assert.True(AvaloniaAssets.SetImage(Common, "pair.png"));
+                    var Custom = Common.Source;
+                    Ui.ApplyTheme("Dark");
+                    Assert.Same(Custom, Common.Source);
+                    Assert.Empty(Common.Resources.MergedDictionaries);
+                }
+                finally
+                {
+                    Window.Close();
+                    Ui.ApplyTheme("Default");
+                    Ui.SupportedThemes = PreviousThemes;
+                }
+            }, CancellationToken.None);
+        }
+    }
+
+    /// <summary>
     /// Verifies the icons on table columns, indexes, constraints, triggers and view columns.
     /// </summary>
     [Fact]

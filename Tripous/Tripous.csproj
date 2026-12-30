@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Images/*.png" />
+    <EmbeddedResource Include="Images/dark/*.png" LogicalName="Tripous.DarkImages.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

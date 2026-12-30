@@ -124,14 +124,26 @@ static public class AvaloniaAssets
     /// </summary>
     static public bool SetImage(Image Image, Uri Uri)
     {
-        if (Image != null && Uri != null)
+        if (Image == null || Uri == null)
         {
-            using (Stream Stream = AssetLoader.Open(Uri))
-                Image.Source = new Bitmap(Stream);
-            return true;
+            return false;
         }
 
-        return false;
+        using (Stream Source = AssetLoader.Open(Uri))
+        {
+            Func<Stream> OpenDark = null;
+            if (Uri.Host.Equals("Tripous.Avalon.Desktop", StringComparison.OrdinalIgnoreCase)
+                && Uri.AbsolutePath.StartsWith("/Images16/", StringComparison.Ordinal))
+            {
+                Uri Variant = new(Uri, "dark/" + Uri.Segments[^1]);
+                if (AssetLoader.Exists(Variant))
+                {
+                    OpenDark = () => AssetLoader.Open(Variant);
+                }
+            }
+            SetSource(Image, Source, OpenDark);
+        }
+        return true;
     }
     /// <summary>
     /// Sets the <see cref="Image.Source"/> of a specified image.
@@ -143,42 +155,82 @@ static public class AvaloniaAssets
             return false;
         }
 
-        using (Stream Source = FindAsset(FileName, Image.Width, Image.Height))
+        using (Stream Source = TripousImages.Open(FileName))
         {
-            if (Source == null)
+            if (Source != null)
             {
-                return false;
+                SetSource(Image, Source, () => TripousImages.Open(FileName, true));
+                return true;
             }
+        }
+        return SetImage(Image, FindImageUri(FileName, Image.Width, Image.Height));
+    }
+    /// <summary>
+    /// Identifies the palette owned by this loader among the image's other resources.
+    /// </summary>
+    sealed class IconResources : ResourceDictionary
+    {
+    }
+    /// <summary>
+    /// Replaces only the previous icon palette. Custom assets keep their own bitmap.
+    /// </summary>
+    static void SetSource(Image Image, Stream Source, Func<Stream> OpenDark)
+    {
+        Bitmap Light = new(Source);
+        if (OpenDark == null)
+        {
+            RemoveIconResources(Image);
+            Image.Source = Light;
+            return;
+        }
 
-            Image.Source = new Bitmap(Source);
-            return true;
+        Image.Bind(Image.SourceProperty, IconBinding(Image, Light, OpenDark));
+    }
+    /// <summary>
+    /// Drops the old variant resources when a button changes its command image.
+    /// </summary>
+    static void RemoveIconResources(Image Image)
+    {
+        var Dictionaries = Image.Resources.MergedDictionaries;
+        IconResources Previous = Dictionaries.OfType<IconResources>().FirstOrDefault();
+        if (Previous != null)
+        {
+            Dictionaries.Remove(Previous);
         }
     }
-    
+    /// <summary>
+    /// Binds the icon to the actual theme of its control. Decode the dark image only on first use.
+    /// </summary>
+    static internal Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension IconBinding(Image Image, Bitmap Light, Func<Stream> OpenDark)
+    {
+        const string Key = "Tripous.IconSource";
+        IconResources Resources = new();
+        Resources.ThemeDictionaries[ThemeVariant.Default] = new ResourceDictionary
+        {
+            [Key] = Light
+        };
+        ResourceDictionary Dark = new();
+        Dark.AddDeferred(Key, Services =>
+        {
+            using (Stream Source = OpenDark())
+            {
+                return Source == null ? Light : new Bitmap(Source);
+            }
+        });
+        Resources.ThemeDictionaries[ThemeVariant.Dark] = Dark;
+        RemoveIconResources(Image);
+        Image.Resources.MergedDictionaries.Add(Resources);
+        return new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension(Key);
+    }
+
     /// <summary>
     /// Returns an image of a specified size, if found in assets, else null.
     /// <para>NOTE: It searches the application assemblies too.</para>
     /// </summary>
     static public Image FindImage(string FileName, ImageSizeType SizeType, Size? Size = null)
     {
-        Size Requested = SizeType switch
-        {
-            ImageSizeType.Icon16 => new Size(16, 16),
-            ImageSizeType.Icon32 => new Size(32, 32),
-            ImageSizeType.Defined => Size.GetValueOrDefault(),
-            _ => default
-        };
-        using (Stream Source = FindAsset(FileName, Requested.Width, Requested.Height))
-        {
-            if (Source == null)
-            {
-                return null;
-            }
-
-            Image Result = CreateImage(SizeType, Size);
-            Result.Source = new Bitmap(Source);
-            return Result;
-        }
+        Image Result = CreateImage(SizeType, Size);
+        return SetImage(Result, FileName) ? Result : null;
     }
     /// <summary>
     /// Returns an image of a specified size, if found in assets, else null.
@@ -208,38 +260,26 @@ static public class AvaloniaAssets
     /// </summary>
     static public Stream FindAsset(string FileName)
     {
-        return FindAsset(FileName, double.NaN, double.NaN);
-    }
-    /// <summary>
-    /// Prefers common icons, then the requested icon size across assemblies before falling back.
-    /// Other sizes retain the ordinary asset search order.
-    /// </summary>
-    static Stream FindAsset(string FileName, double Width, double Height)
-    {
         Stream Icon = TripousImages.Open(FileName);
         if (Icon != null)
         {
             return Icon;
         }
-
-        Uri Uri;
+        Uri Uri = FindUri(FileName);
+        return Uri == null ? null : AssetLoader.Open(Uri);
+    }
+    /// <summary>
+    /// Prefers the requested icon size across assemblies before falling back.
+    /// Other sizes retain the ordinary asset search order.
+    /// </summary>
+    static Uri FindImageUri(string FileName, double Width, double Height)
+    {
         if (Width == Height && Width is 16 or 32)
         {
-            Uri = FindUri(Width == 16 ? "Images16" : "Images32", FileName)
+            return FindUri(Width == 16 ? "Images16" : "Images32", FileName)
                 ?? FindUri(Width == 16 ? "Images32" : "Images16", FileName)
                 ?? FindUri(["Images", "Assets", "Binaries", "Files"], FileName);
         }
-        else
-        {
-            Uri = FindUri(FileName);
-        }
-        if (Uri != null)
-        {
-            Stream Stream = AssetLoader.Open(Uri);
-            return Stream;
-        }
-
-        return null;
+        return FindUri(FileName);
     }
- 
 }
