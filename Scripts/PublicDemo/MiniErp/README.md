@@ -35,12 +35,15 @@ from one hop at IPv4 loopback. Keep the environment file outside the release.
 When changing the local port, adjust Caddy and set `MINIERP_HEALTH_URL`
 for both manual lifecycle commands and the reset service.
 
+For an existing installation that uses the old version format, reinstall the
+updated `manage.sh` as shown above before deploying a `7.YY.MMDD.N` release.
+
 Pass the directory containing the archive, its manifest and checksum file
 to the deploy command. Replace the example path and version with the
 actual values.
 
 ```bash
-sudo /usr/local/sbin/minierp-public-demo deploy /path/to/verified/MiniErp 26.12.10.4
+sudo /usr/local/sbin/minierp-public-demo deploy /path/to/verified/MiniErp 7.26.1230.1
 sudo systemctl enable minierp-public-demo.service
 sudo systemctl enable --now minierp-public-demo-reset.timer
 curl --fail --silent --show-error --output /dev/null https://erp.tripous.dev/

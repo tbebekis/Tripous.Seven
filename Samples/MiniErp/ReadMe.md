@@ -120,10 +120,10 @@ The [test project](MiniErp.Tests/ReadMe.md) provisions its own databases.
 From the repository root on Linux, run:
 
 ```bash
-./Scripts/publish-minierp-desktop.sh 26.12.10.2
+./Scripts/publish-minierp-desktop.sh 7.26.1230.1
 ```
 
-The script takes a release version in `YY.MM.DD.N` format and an optional
+The script takes a release version in `7.YY.MMDD.N` format and an optional
 second argument for the publish root. It needs the .NET 10 SDK, Git, Bash,
 `tar`, `zip` and GNU core utilities. The default publish root is
 `/home/teo/Dev/Tripous.Seven.Publish/`.

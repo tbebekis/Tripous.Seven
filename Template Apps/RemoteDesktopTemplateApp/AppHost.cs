@@ -205,7 +205,7 @@ static internal class AppHost
                 {
                     Title = $"RemoteDesktopTemplateApp — {Login.UserName}",
                 };
-                Main.UpdateSessionStatus(typeof(AppHost).Assembly.GetName().Version.ToString(2),
+                Main.UpdateSessionStatus(Tripous.Sys.GetAssemblyReleaseVersion(typeof(AppHost).Assembly),
                     ApiAddress.GetLeftPart(UriPartial.Authority), Login.UserName, UserLevel, Login.CultureCode);
                 RegisterCommands(Main, Login.UserName, UserLevel);
                 Main.Closing += MainWindowClosing;

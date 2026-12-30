@@ -93,7 +93,7 @@ public demo for Linux x64, run the following command from the repository root
 with the desired release version:
 
 ```bash
-./Scripts/publish-minicrm-web-demo.sh 26.12.10.3
+./Scripts/publish-minicrm-web-demo.sh 7.26.1230.1
 ```
 
 The versioned output goes to

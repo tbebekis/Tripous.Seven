@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if (( $# < 2 || $# > 3 )) || [[ ! $2 =~ ^[0-9]{2}\.[0-9]{2}\.[0-9]{2}\.[1-9][0-9]*$ ]]; then
-    echo "Usage: $0 (MiniCrm|MiniErp) YY.MM.DD.N [publish-root]" >&2
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+source "$repo/Scripts/release-version.sh"
+
+if (( $# < 2 || $# > 3 )) || ! valid_release_version "$2"; then
+    echo "Usage: $0 (MiniCrm|MiniErp) 7.YY.MMDD.N [publish-root]" >&2
     exit 2
 fi
 
@@ -13,7 +16,6 @@ case "$app" in
 esac
 version=$2
 publish_root=${3:-/home/teo/Dev/Tripous.Seven.Publish}
-repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 destination="$publish_root/$version/desktop/$app"
 app_dir="$repo/Samples/$app/$app.App"
 project="$app_dir/$app.App.csproj"
@@ -34,7 +36,7 @@ mkdir -- "$stage/artifacts"
 for rid in linux-x64 win-x64; do
     files="$stage/$rid"
     dotnet publish "$project" -c Release -r "$rid" --self-contained true \
-        -p:Version="$version" -p:PublishSingleFile=false -p:DebugType=None \
+        -p:TripousReleaseVersion="$version" -p:PublishSingleFile=false -p:DebugType=None \
         -p:DebugSymbols=false -o "$files"
 
     cp -- "$app_dir/DesktopReleaseReadMe.md" "$files/README.md"

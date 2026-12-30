@@ -108,10 +108,10 @@ workflow in the direct and remote clients.
 From the repository root on Linux, run:
 
 ```bash
-./Scripts/publish-minicrm-desktop.sh 26.12.10.1
+./Scripts/publish-minicrm-desktop.sh 7.26.1230.1
 ```
 
-The script takes a release version in `YY.MM.DD.N` format and an optional
+The script takes a release version in `7.YY.MMDD.N` format and an optional
 second argument for the publish root. It needs the .NET 10 SDK, Git, Bash,
 `tar`, `zip` and GNU core utilities. The default publish root is
 `/home/teo/Dev/Tripous.Seven.Publish/`.

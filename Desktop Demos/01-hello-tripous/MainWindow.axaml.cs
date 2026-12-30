@@ -93,7 +93,7 @@ public partial class MainWindow : Window
     private void UpdateStatusBar(string Message)
     {
         lblStatus.Text = Message;
-        lblDetails.Text = "Hello Tripous v1.0";
+        lblDetails.Text = $"Hello Tripous v{Tripous.Sys.GetAssemblyReleaseVersion(typeof(MainWindow).Assembly)}";
     }
     /// <summary>
     /// Shows a hello message.

@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if (( $# < 2 || $# > 3 )) || [[ ! $2 =~ ^[0-9]{2}\.[0-9]{2}\.[0-9]{2}\.[1-9][0-9]*$ ]]; then
-    echo "Usage: $0 (MiniCrm|MiniErp) YY.MM.DD.N [publish-root]" >&2
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+source "$repo/Scripts/release-version.sh"
+
+if (( $# < 2 || $# > 3 )) || ! valid_release_version "$2"; then
+    echo "Usage: $0 (MiniCrm|MiniErp) 7.YY.MMDD.N [publish-root]" >&2
     exit 2
 fi
 
@@ -13,7 +16,6 @@ case "$app" in
 esac
 version=$2
 publish_root=${3:-/home/teo/Dev/Tripous.Seven.Publish}
-repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 parent="$publish_root/$version/web"
 destination="$parent/$app"
 project="$repo/Samples/$app/$app.WebApp/$app.WebApp.csproj"
@@ -36,7 +38,7 @@ mkdir -- "$stage/package" "$stage/artifacts"
 package="$stage/package"
 
 dotnet publish "$project" -c Release -r linux-x64 --self-contained true \
-    -p:Version="$version" -p:PublishSingleFile=false -p:DebugType=None -p:DebugSymbols=false -o "$package/app"
+    -p:TripousReleaseVersion="$version" -p:PublishSingleFile=false -p:DebugType=None -p:DebugSymbols=false -o "$package/app"
 test -x "$package/app/$app.WebApp"
 test -s "$package/app/wwwroot/_content/TripousJS/js/tp-WebDesk.js"
 test -s "$package/app/wwwroot/images/Tripous.jpg"

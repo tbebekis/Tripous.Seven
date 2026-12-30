@@ -71,7 +71,7 @@ public partial class MainWindow : Window
     private void UpdateStatusBar(string Message)
     {
         lblStatus.Text = Message;
-        lblDetails.Text = "Notes v1.0";
+        lblDetails.Text = $"Notes v{Tripous.Sys.GetAssemblyReleaseVersion(typeof(MainWindow).Assembly)}";
     }
     /// <summary>
     /// Shows the Note data form.

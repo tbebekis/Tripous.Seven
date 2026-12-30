@@ -215,7 +215,7 @@ public sealed class HomeController : Controller
         UserContext Context = HttpContext.RequestServices.GetRequiredService<WebSession>().UserContext;
         string Theme = Config.GetValue(AppSettings.Theme, Context);
         ViewData["Theme"] = AppSettings.Themes.FirstOrDefault(Item => Item.IsSameText(Theme)) ?? "Dark";
-        ViewData["ApplicationVersion"] = typeof(AppHost).Assembly.GetName().Version.ToString(2);
+        ViewData["ApplicationVersion"] = Tripous.Sys.GetAssemblyReleaseVersion(typeof(HomeController).Assembly);
         DbConnectionInfo Connection = Database.GetReadyConnection();
         ViewData["ConnectionDisplay"] = Connection == null ? null : $"{Connection.Name} · {Connection.DbServerType}";
         ViewData["LogSql"] = (Context.CurrentUser.IsAdmin || Context.CurrentUser.IsGod) && Db.Settings.LogSqlStatements;

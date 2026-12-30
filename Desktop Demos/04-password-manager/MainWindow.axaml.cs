@@ -71,7 +71,7 @@ public partial class MainWindow : Window
     private void UpdateStatusBar(string Message)
     {
         lblStatus.Text = Message;
-        lblDetails.Text = "Password Manager v1.0";
+        lblDetails.Text = $"Password Manager v{Tripous.Sys.GetAssemblyReleaseVersion(typeof(MainWindow).Assembly)}";
     }
     /// <summary>
     /// Shows the credentials form.

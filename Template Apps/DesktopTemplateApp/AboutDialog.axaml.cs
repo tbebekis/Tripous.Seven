@@ -15,7 +15,7 @@ public partial class AboutDialog : Window
     public AboutDialog()
     {
         InitializeComponent();
-        string Version = typeof(AboutDialog).Assembly.GetName().Version.ToString(2);
+        string Version = Tripous.Sys.GetAssemblyReleaseVersion(typeof(AboutDialog).Assembly);
         lblVersion.Text = $"Desktop Template App v{Version}";
     }
 }

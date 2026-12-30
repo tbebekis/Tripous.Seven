@@ -14,6 +14,10 @@ The data layer uses **provider-neutral SQL without an ORM** and supports six rel
 
 The latest GitHub Release includes self-contained **MiniCrm** and **MiniErp** desktop apps for **Linux x64** and **Windows x64**, with sample data and local SQLite. [Download MiniCrm and MiniErp](https://github.com/tbebekis/Tripous.Seven/releases/latest)
 
+## Release versions
+
+Tripous.Seven libraries and applications share the version in [Directory.Build.props](Directory.Build.props). In `7.YY.MMDD.N`, the first number identifies Tripous.Seven and the last counts releases on the same day, starting at 1. Write the month and day as one number without a leading zero. For example, December 30, 2026 starts with `7.26.1230.1`, followed by `7.26.1230.2`. January 1, 2027 starts with `7.27.101.1`. TripousJS has its own release cycle.
+
 ## Why Tripous?
 
 Tripous takes its name from the tripod at Delphi, where the Pythia, Apollo’s priestess, sat to deliver her oracles. We borrowed the name for a reason familiar to anyone who writes SQL. You never quite know what a `SELECT` will return until you run it.

@@ -37,7 +37,7 @@
       <Grid ColumnDefinitions="*,Auto,150">
         <TextBlock Name="lblStatus" Grid.Column="0" Text="Ready" VerticalAlignment="Center" Margin="5,0" />
         <Rectangle Grid.Column="1" Width="1" Margin="2" />
-        <TextBlock Name="lblDetails" Classes="StatusDetails" Grid.Column="2" Text="v1.0" VerticalAlignment="Center" HorizontalAlignment="Center" />
+        <TextBlock Name="lblDetails" Classes="StatusDetails" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Center" />
       </Grid>
     </Border>
 

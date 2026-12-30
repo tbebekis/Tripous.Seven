@@ -266,7 +266,7 @@ public sealed class HomeController : Controller
         }
 
         ViewData["Theme"] = Session.Theme;
-        ViewData["ApplicationVersion"] = "1.0";
+        ViewData["ApplicationVersion"] = Tripous.Sys.GetAssemblyReleaseVersion(typeof(HomeController).Assembly);
         ViewData["ConnectionDisplay"] = "Web API";
         ViewData["LogSql"] = false;
         return View(Session.User);

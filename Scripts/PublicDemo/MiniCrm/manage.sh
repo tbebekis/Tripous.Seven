@@ -13,6 +13,18 @@ service=minicrm-public-demo.service
 log() { printf '%s %s\n' "$(date --iso-8601=seconds)" "$*" >&2; }
 fail() { log "$*"; exit 1; }
 
+# Installed standalone on the server. Keep in sync with Scripts/release-version.sh.
+# Tripous.Seven uses 7.YY.MMDD.N with no leading zero on the combined month and day.
+valid_release_version() {
+    local version=$1 year month_day sequence
+    [[ $version =~ ^7\.([0-9]{2})\.([1-9][0-9]{2,3})\.([1-9][0-9]{0,4})$ ]] || return 1
+    year=20${BASH_REMATCH[1]}
+    month_day=${BASH_REMATCH[2]}
+    sequence=${BASH_REMATCH[3]}
+    (( sequence <= 65534 )) || return 1
+    date -u -d "$year-$((month_day / 100))-$((month_day % 100))" +%F >/dev/null 2>&1
+}
+
 operation=${1:-}
 case "$operation:$#" in
     deploy:3|reset:1|rollback:1) ;;
@@ -86,7 +98,7 @@ case "$operation" in
     deploy)
         bundle=$(realpath -- "$2")
         version=$3
-        [[ $version =~ ^[0-9]{2}\.[0-9]{2}\.[0-9]{2}\.[1-9][0-9]*$ ]] || fail "Invalid release version."
+        valid_release_version "$version" || fail "Invalid release version."
         archive="MiniCrm-$version-web-linux-x64.tar.gz"
         release="$release_root/$version"
         [[ ! -e $release && ! -L $release ]] || fail "Release $version is already installed. Use rollback to reactivate an existing generation."

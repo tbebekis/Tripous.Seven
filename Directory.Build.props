@@ -1,5 +1,6 @@
 <Project>
-  <PropertyGroup Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(MSBuildProjectName)', '^(Tripous(\.(Avalon\.Controls|Avalon\.Desktop|Data|Data\.Logging|Logging|RemoteOps|Web))?|MiniCrm\.(App|Desktop|Lib|RemApp|RemClient|WebApi|WebApp|WebRemApp)|MiniErp\.(App|Common|Desktop|Lib|RemApp|WebApi|WebApp|WebRemApp)|RegBuilder\.Sample)$'))">
-    <Version>26.12.10.4</Version>
+  <PropertyGroup>
+    <TripousReleaseVersion Condition="'$(TripousReleaseVersion)' == ''">7.26.1230.1</TripousReleaseVersion>
+    <Version>$(TripousReleaseVersion)</Version>
   </PropertyGroup>
 </Project>

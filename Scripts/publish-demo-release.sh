@@ -7,9 +7,10 @@ if (( $# > 1 )); then
 fi
 
 scripts=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+source "$scripts/release-version.sh"
 root=${1:-/home/teo/Dev/Tripous.Seven.Publish}
 version=$(dotnet msbuild "$scripts/../Tripous/Tripous.csproj" -getProperty:Version)
-if [[ ! $version =~ ^[0-9]{2}\.[0-9]{2}\.[0-9]{2}\.[1-9][0-9]*$ ]]; then
+if ! valid_release_version "$version"; then
     echo "Invalid release version from Directory.Build.props: $version" >&2
     exit 1
 fi

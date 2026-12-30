@@ -60,7 +60,7 @@ public partial class MainWindow : Window
     /// </summary>
     internal void UpdateStatus(AppUser User)
     {
-        string Version = typeof(MainWindow).Assembly.GetName().Version.ToString(2);
+        string Version = Tripous.Sys.GetAssemblyReleaseVersion(typeof(MainWindow).Assembly);
         lblApplication.Text = $"Desktop Template App v{Version}";
         lblUser.Text = $"User: {User.UserName}";
         lblUserRole.Text = $"User Role: {User.UserLevel}";
