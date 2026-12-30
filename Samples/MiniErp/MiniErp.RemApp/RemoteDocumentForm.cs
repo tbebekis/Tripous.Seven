@@ -11,7 +11,6 @@ public sealed class RemoteDocumentForm : RemoteDataForm
     Button fCalculate;
     Button fPost;
     Button fTransform;
-    Button fEditProductName;
     bool fCalculating;
     bool fExecutingDocumentAction;
 
@@ -81,11 +80,6 @@ public sealed class RemoteDocumentForm : RemoteDataForm
             fTransform.ContextMenu = Menu;
             ToolBar.PlaceControlAfter(fPost, fTransform);
         }
-        if (ModuleDef.Table.Name == "Trade")
-        {
-            fEditProductName = ToolBar.AddButton("table_edit.png", "Edit Product Name", EditProductNameAsync);
-            ToolBar.PlaceControlAfter(fTransform ?? fPost, fEditProductName);
-        }
         return true;
     }
 
@@ -107,11 +101,6 @@ public sealed class RemoteDocumentForm : RemoteDataForm
             fTransform.IsEnabled = CanRunSavedAction(TradeStatus.Posted);
         }
 
-        if (fEditProductName != null)
-        {
-            fEditProductName.IsEnabled = CanEditDraft();
-        }
-
         if (FormState.In(DataFormState.Insert | DataFormState.Edit))
         {
             bool Locked = CurrentStatus != TradeStatus.Draft;
@@ -128,48 +117,6 @@ public sealed class RemoteDocumentForm : RemoteDataForm
         return !fCalculating && !fExecutingDocumentAction && IsEnabled && IsEditableForm &&
             FormState.In(DataFormState.Insert | DataFormState.Edit) &&
             CurrentStatus == TradeStatus.Draft;
-    }
-
-    /// <summary>
-    /// Edits the product snapshot on the selected commercial draft line.
-    /// </summary>
-    async Task EditProductNameAsync()
-    {
-        if (!CanEditDraft())
-        {
-            return;
-        }
-
-        GroupGrid Grid = ItemPage?.GetVisualDescendants().OfType<GroupGrid>()
-            .FirstOrDefault(Item => GroupGridBinder.GetCurrentRowView(Item)?.Row.Table.TableName == "TradeLine");
-        if (Grid?.IsEditing == true)
-        {
-            await MessageBox.Info("Finish editing the current cell before changing the product name.", this);
-            return;
-        }
-
-        DataRow Line = Grid == null ? null : GroupGridBinder.GetCurrentRowView(Grid)?.Row;
-        if (Line == null || Line.RowState is DataRowState.Deleted or DataRowState.Detached || Line.IsNull("ProductId"))
-        {
-            await MessageBox.Info("Select a line with a product first.", this);
-            return;
-        }
-
-        InputBoxData Input = await InputBox.ShowModal("Product Name", Line.Field<string>("ProductName") ?? "", this);
-        if (!Input.Result || !CanEditDraft() || !ReferenceEquals(Line, GroupGridBinder.GetCurrentRowView(Grid)?.Row))
-        {
-            return;
-        }
-
-        int MaxLength = Line.Table.Columns["ProductName"].MaxLength;
-        if (string.IsNullOrWhiteSpace(Input.Value) || Input.Value.Length > MaxLength)
-        {
-            await MessageBox.Error($"Enter a product name between 1 and {MaxLength} characters.", this);
-            return;
-        }
-
-        Line["ProductName"] = Input.Value;
-        UpdateUi();
     }
 
     /// <summary>

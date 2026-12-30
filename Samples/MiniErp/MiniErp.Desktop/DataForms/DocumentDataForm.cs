@@ -11,7 +11,6 @@ public abstract class DocumentDataForm : AppDataForm
     // ● private fields
     readonly GroupGrid fListGrid;
     protected Button btnPost;
-    Button btnEditProductName;
 
     // ● private
     /// <summary>
@@ -89,64 +88,6 @@ public abstract class DocumentDataForm : AppDataForm
     }
 
     /// <summary>
-    /// Indicates whether the current document allows product name changes.
-    /// </summary>
-    bool CanEditProductName()
-    {
-        return IsEditableForm && Module is TradeDataModule && !IsDocumentLocked()
-            && FormState is DataFormState.Insert or DataFormState.Edit;
-    }
-
-    /// <summary>
-    /// Returns the selected trade line if it still references a product.
-    /// </summary>
-    DataRow SelectedProductLine()
-    {
-        DataRow Row = ItemPage?.GetVisualDescendants().OfType<GroupGrid>()
-            .Select(GroupGridBinder.GetCurrentRowView)
-            .FirstOrDefault(View => View?.Row.Table.TableName == "TradeLine")?.Row;
-        if (Row == null || Row.RowState is DataRowState.Deleted or DataRowState.Detached || Row.IsNull("ProductId"))
-        {
-            return null;
-        }
-        return Row;
-    }
-
-    /// <summary>
-    /// Edits the product name stored on the current commercial document line.
-    /// </summary>
-    async Task ExecuteEditProductName()
-    {
-        if (!CanEditProductName())
-        {
-            return;
-        }
-
-        DataRow Row = SelectedProductLine();
-        if (Row == null)
-        {
-            await MessageBox.Info("Select a line with a product first.", this);
-            return;
-        }
-
-        object ProductId = Row["ProductId"];
-        InputBoxData Input = await InputBox.ShowModal("Product Name", Row.Field<string>("ProductName") ?? "", this);
-        if (!Input.Result || !HasOpenOwner() || !CanEditProductName()
-            || !ReferenceEquals(Row, SelectedProductLine()) || !Equals(ProductId, Row["ProductId"]))
-        {
-            return;
-        }
-        if (string.IsNullOrWhiteSpace(Input.Value) || Input.Value.Length > Row.Table.Columns["ProductName"].MaxLength)
-        {
-            await MessageBox.Error("Enter a product name between 1 and 128 characters.", this);
-            return;
-        }
-
-        Row["ProductName"] = Input.Value;
-        UpdateUi();
-    }
-
-    /// <summary>
     /// Checks that the original document is still open for transformation.
     /// </summary>
     bool IsCurrentSource(DataRow Source, object SourceId)
@@ -207,11 +148,6 @@ public abstract class DocumentDataForm : AppDataForm
         btnPost = ToolBar.AddButton("document_mark_as_final.png", PostCommandTitle, ExecutePost);
         btnPost.AddHandler(PointerPressedEvent, PreserveDraftOnPost, RoutingStrategies.Tunnel);
         ToolBar.PlaceControlAfter(btnSave, btnPost);
-        if (Module is TradeDataModule)
-        {
-            btnEditProductName = ToolBar.AddButton("table_edit.png", "Edit Product Name", ExecuteEditProductName);
-            ToolBar.PlaceControlAfter(btnPost, btnEditProductName);
-        }
         return true;
     }
 
@@ -223,10 +159,6 @@ public abstract class DocumentDataForm : AppDataForm
         base.EnableCommands();
         btnSave.IsEnabled = btnSave.IsEnabled && !IsDocumentLocked();
         btnPost.IsEnabled = CanPost();
-        if (btnEditProductName != null)
-        {
-            btnEditProductName.IsEnabled = CanEditProductName();
-        }
         btnDelete.IsEnabled = btnDelete.IsEnabled &&
             ListCurrentRow is DataRow Row && Row.Table.Columns.Contains("TradeStatus") &&
             Equals(Row["TradeStatus"], nameof(TradeStatus.Draft));
