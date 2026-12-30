@@ -1,16 +1,6 @@
 # Tripous.Avalon.Controls
 
-> [!IMPORTANT]
->
-> The project is **developed as a completely independent Avalonia controls library** and has **no dependency on the Tripous framework or any other external library**.
->
-> It lives inside the Tripous.Seven repository solely to simplify development, continuous integration (CI), documentation generation, and future maintenance. It will continue to evolve as a standalone library and will be released as an independent NuGet package.
->
-> **Licensing**
->
-> Although the project is now hosted inside the Tripous.Seven repository, **Tripous.Avalon.Controls continues to be licensed under the MIT License**. The remainder of the Tripous.Seven repository is licensed under the **MIT**. Please refer to the corresponding `LICENSE` files for details.
-
-Reusable Avalonia controls with no external dependencies.
+This [MIT-licensed](LICENSE) library targets .NET 10. Its only direct package dependency is Avalonia 12.0.4. You can use it independently of the rest of Tripous.Seven.
 
 The library currently contains:
 
@@ -18,7 +8,16 @@ The library currently contains:
 - `PivotGrid`: a custom-painted pivot grid for interactive cross-tab analysis.
 - `ChartControl`: a custom-painted BI chart control for aggregated SQL-style result data.
 
-The controls are clean Avalonia controls that can later be adapted by external frameworks, but the library itself remains framework-neutral.
+## Try the NuGet package locally
+
+From the repository root, build the package and add it to an Avalonia application. Replace the example project path with your own.
+
+```bash
+dotnet pack Tripous.Avalon.Controls/Tripous.Avalon.Controls -c Release
+dotnet add /path/to/MyApp.csproj package Tripous.Avalon.Controls --source "$PWD/Tripous.Avalon.Controls/Tripous.Avalon.Controls/bin/Release"
+```
+
+See the [package guide](Tripous.Avalon.Controls/ReadMe.md) for a working GroupGrid example.
 
 ## Projects
 

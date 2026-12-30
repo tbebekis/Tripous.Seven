@@ -4,7 +4,23 @@
         <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>disable</Nullable>
+        <PackageId>Tripous.Avalon.Controls</PackageId>
+        <Authors>Theodoros Bebekis</Authors>
+        <Description>GroupGrid, PivotGrid and ChartControl for Avalonia. Build editable grids with grouped summaries, interactive pivot tables and charts without depending on the Tripous framework.</Description>
+        <PackageTags>Avalonia;GroupGrid;PivotGrid;ChartControl;DataGrid;Charts</PackageTags>
+        <PackageProjectUrl>https://github.com/tbebekis/Tripous.Seven/tree/main/Tripous.Avalon.Controls</PackageProjectUrl>
+        <RepositoryUrl>https://github.com/tbebekis/Tripous.Seven.git</RepositoryUrl>
+        <RepositoryType>git</RepositoryType>
+        <PackageLicenseExpression>MIT</PackageLicenseExpression>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <PackageIcon>Tripous.jpg</PackageIcon>
     </PropertyGroup>
+
+    <ItemGroup>
+        <None Include="../LICENSE" Pack="true" PackagePath="/" />
+        <None Include="../../Tripous.jpg" Pack="true" PackagePath="/" />
+        <None Update="ReadMe.md" Pack="true" PackagePath="README.md" />
+    </ItemGroup>
 
     <ItemGroup>
         <PackageReference Include="Avalonia" Version="12.0.4" />
