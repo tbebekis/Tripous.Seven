@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <clipPath id="base"><path d="M0 0H24V10H10V24H0Z"/></clipPath>
+  <g clip-path="url(#base)">
+  <path d="M5 3H19Q21 3 21 5V19Q21 21 19 21H5Q3 21 3 19V5Q3 3 5 3ZM3 8H21M7 5.5H8" stroke="#f4f9ff" stroke-width="3.75"/>
+  <path d="M5 3H19Q21 3 21 5V19Q21 21 19 21H5Q3 21 3 19V5Q3 3 5 3ZM3 8H21M7 5.5H8" stroke="#36536e" stroke-width="1.85"/>
+  </g>
+  <path d="M17 12V22M12 17H22" stroke="#f4f9ff" stroke-width="4.35"/>
+  <path d="M17 12V22M12 17H22" stroke="#00835c" stroke-width="2.45"/>
+</svg>

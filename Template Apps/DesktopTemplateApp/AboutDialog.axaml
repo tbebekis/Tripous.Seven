@@ -24,8 +24,6 @@
                            NavigateUri="https://avaloniaui.net/" Padding="0" />
           <TextBlock Text="Copyright © 2026 Theodoros Bebekis" Margin="0,8,0,0" />
           <TextBlock Text="Licensed under the MIT License." />
-          <TextBlock Text="Icons include Silk by Mark James and Farm Fresh by FatCow Web Hosting."
-                     FontSize="12" TextWrapping="Wrap" />
         </StackPanel>
       </Grid>
       <Button Grid.Row="1" Content="Close" HorizontalAlignment="Right" MinWidth="90"
