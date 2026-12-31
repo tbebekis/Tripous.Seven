@@ -41,10 +41,7 @@ static internal class Program
     static void ConfigureServices(WebApplicationBuilder Builder, AppDb Database)
     {
         RemOp.Initialize();
-        ReadModelOperation.Register();
-        RemoteOperations.Register(typeof(DocumentCalculateOperation));
-        RemoteOperations.Register(typeof(DocumentPostOperation));
-        RemoteOperations.Register(typeof(DocumentTransformOperation));
+        MiniErpRemoteOps.Initialize();
         RemoteOperations.Register(typeof(GetDesktopRegistryOperation));
         RemoteOperations.Register(typeof(ToggleLogSqlOperation));
         RemoteOperations.Register(typeof(LoadSettingsOperation));

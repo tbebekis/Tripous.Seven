@@ -1,4 +1,4 @@
-namespace MiniErp.WebApi;
+namespace MiniErp.RemoteOps;
 
 /// <summary>
 /// Recalculates an unsaved MiniErp document packet.

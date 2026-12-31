@@ -2,6 +2,8 @@
 
 Direct ASP.NET Core MVC browser host for MiniErp. The web host connects to the database and uses the common ERP modules.
 
+[AppHost.cs](AppHost.cs) registers the [MiniErp.RemoteOps](../MiniErp.RemoteOps/ReadMe.md) handlers shared with MiniErp.WebApi. The browser host checks form access and renders query results locally.
+
 ## Local setup
 
 Complete [first installation](../ReadMe.md#first-installation) over local HTTPS before publishing the application.

@@ -2,6 +2,8 @@
 
 ASP.NET Core HTTPS host for the remote desktop and browser clients. It applies the ERP business rules from MiniErp.Lib to requests from signed-in sessions.
 
+[MiniErp.RemoteOps](../MiniErp.RemoteOps/ReadMe.md) supplies the document, query and dashboard handlers shared with MiniErp.WebApp. [Program.cs](Program.cs) registers them alongside the API-specific operations.
+
 ## Configuration
 
 The Development profile listens on `https://localhost:7543/`. Follow the [MiniErp setup guide](../ReadMe.md#remote-desktop-and-web) to trust the development certificate and choose a remote client.

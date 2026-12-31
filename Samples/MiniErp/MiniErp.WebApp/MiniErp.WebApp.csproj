@@ -7,12 +7,9 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../Samples.SharedWebLib/Samples.SharedWebLib.csproj" />
-    <Compile Include="../MiniErp.WebApi/DocumentCalculateOperation.cs" Link="DocumentCalculateOperation.cs" />
-    <Compile Include="../MiniErp.WebApi/DocumentTransformOperation.cs" Link="DocumentTransformOperation.cs" />
-    <Compile Include="../MiniErp.WebApi/DocumentPostOperation.cs" Link="DocumentPostOperation.cs" />
-    <Compile Include="../MiniErp.WebApi/ReadModelOperation.cs" Link="ReadModelOperation.cs" />
     <ProjectReference Include="../../../Tripous.Web/Tripous.Web.csproj" />
     <ProjectReference Include="../MiniErp.Lib/MiniErp.Lib.csproj" />
+    <ProjectReference Include="../MiniErp.RemoteOps/MiniErp.RemoteOps.csproj" />
     <ProjectReference Include="../../../../TripousJS/TripousJS.Assets/TripousJS.Assets.csproj" />
   </ItemGroup>
 </Project>

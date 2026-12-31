@@ -194,10 +194,7 @@ static internal class AppHost
         }
         AppSettings.RegisterDesktopPreferences();
         Tripous.RemoteOps.RemOp.Initialize();
-        MiniErp.WebApi.ReadModelOperation.Register();
-        RemoteOperations.Register(typeof(MiniErp.WebApi.DocumentCalculateOperation));
-        RemoteOperations.Register(typeof(MiniErp.WebApi.DocumentPostOperation));
-        RemoteOperations.Register(typeof(MiniErp.WebApi.DocumentTransformOperation));
+        MiniErpRemoteOps.Initialize();
         Tripous.WebDesk.AjaxOperations AjaxRegistry = new();
         AjaxRegistry.Register(typeof(Tripous.WebDesk.AjaxOperations).Assembly);
         AjaxRegistry.Register(typeof(AppHost).Assembly);

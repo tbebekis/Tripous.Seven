@@ -18,3 +18,4 @@ global using Tripous.Web;
 global using Tripous.WebDesk;
 
 global using MiniErp.Lib;
+global using MiniErp.RemoteOps;

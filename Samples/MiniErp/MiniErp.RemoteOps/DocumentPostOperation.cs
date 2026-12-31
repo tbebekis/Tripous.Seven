@@ -1,4 +1,4 @@
-namespace MiniErp.WebApi;
+namespace MiniErp.RemoteOps;
 
 /// <summary>
 /// Posts a saved MiniErp draft through its document module.

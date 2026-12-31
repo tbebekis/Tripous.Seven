@@ -92,6 +92,7 @@
     <Project Path="Samples/MiniErp/MiniErp.Desktop/MiniErp.Desktop.csproj" />
     <Project Path="Samples/MiniErp/MiniErp.Lib/MiniErp.Lib.csproj" />
     <Project Path="Samples/MiniErp/MiniErp.App/MiniErp.App.csproj" />
+    <Project Path="Samples/MiniErp/MiniErp.RemoteOps/MiniErp.RemoteOps.csproj" />
     <Project Path="Samples/MiniErp/MiniErp.WebApi/MiniErp.WebApi.csproj" />
     <Project Path="Samples/MiniErp/MiniErp.WebApp/MiniErp.WebApp.csproj" />
     <Project Path="Samples/MiniErp/MiniErp.WebRemApp/MiniErp.WebRemApp.csproj" />

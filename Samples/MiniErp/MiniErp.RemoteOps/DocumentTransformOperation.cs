@@ -1,4 +1,4 @@
-namespace MiniErp.WebApi;
+namespace MiniErp.RemoteOps;
 
 /// <summary>
 /// Prepares a draft using one of the MiniErp document transformations.

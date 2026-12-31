@@ -70,7 +70,7 @@ MiniErp also covers purchases, inventory, finance, accounting and fixed assets. 
 | Avalonia desktop | [MiniErp.App](Samples/MiniErp/MiniErp.App/ReadMe.md) | [MiniErp.RemApp](Samples/MiniErp/MiniErp.RemApp/ReadMe.md) |
 | ASP.NET Core and TripousJS | [MiniErp.WebApp](Samples/MiniErp/MiniErp.WebApp/ReadMe.md) | [MiniErp.WebRemApp](Samples/MiniErp/MiniErp.WebRemApp/ReadMe.md) |
 
-The two remote clients use [MiniErp.WebApi](Samples/MiniErp/MiniErp.WebApi/ReadMe.md). The [MiniErp guide](Samples/MiniErp/ReadMe.md) explains first-run setup, the optional SQLite sample data and how to start each host.
+The two remote clients use [MiniErp.WebApi](Samples/MiniErp/MiniErp.WebApi/ReadMe.md). The API and direct web host share the [MiniErp.RemoteOps](Samples/MiniErp/MiniErp.RemoteOps/ReadMe.md) handlers for documents, queries and dashboards. The [MiniErp guide](Samples/MiniErp/ReadMe.md) explains first-run setup, the optional SQLite sample data and how to start each host.
 
 ## Live Demos
 

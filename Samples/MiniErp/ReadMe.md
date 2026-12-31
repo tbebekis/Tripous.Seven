@@ -8,6 +8,7 @@ a remote version.
 | --- | --- |
 | [MiniErp.Common](MiniErp.Common/ReadMe.md) | Business types and rules shared by the hosts and clients. |
 | [MiniErp.Lib](MiniErp.Lib/ReadMe.md) | Database schemas, sample data, data modules and business logic. |
+| [MiniErp.RemoteOps](MiniErp.RemoteOps/ReadMe.md) | Shared document, query and dashboard handlers for WebApi and WebApp. |
 | [MiniErp.Desktop](MiniErp.Desktop/ReadMe.md) | Avalonia forms and commands for the direct desktop app. |
 | [MiniErp.App](MiniErp.App/ReadMe.md) | Avalonia desktop app with a direct database connection. |
 | [MiniErp.WebApp](MiniErp.WebApp/ReadMe.md) | ASP.NET Core MVC app with a direct database connection and a TripousJS workspace. |

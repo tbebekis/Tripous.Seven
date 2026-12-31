@@ -8,6 +8,7 @@
     <ProjectReference Include="../../Samples.SharedWebLib/Samples.SharedWebLib.csproj" />
     <InternalsVisibleTo Include="MiniErp.Tests" />
     <ProjectReference Include="../MiniErp.Lib/MiniErp.Lib.csproj" />
+    <ProjectReference Include="../MiniErp.RemoteOps/MiniErp.RemoteOps.csproj" />
     <ProjectReference Include="../../../Tripous.RemoteOps/Tripous.RemoteOps.csproj" />
   </ItemGroup>
 </Project>

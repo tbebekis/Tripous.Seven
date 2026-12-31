@@ -1,4 +1,4 @@
-namespace MiniErp.WebApi;
+namespace MiniErp.RemoteOps;
 
 /// <summary>
 /// Supplies the shared MiniErp view and dashboard tables to authenticated clients.

@@ -718,6 +718,7 @@ select TotalDebit, TotalCredit from JournalEntry where DocumentCode = :Code", ne
         TypeStore.RegisterLoadedAssemblies();
         Registry.RegisterDescriptors();
         AppSettings.RegisterDesktopPreferences();
+        MiniErpRemoteOps.Initialize();
         RemoteOperations.Register(typeof(MiniErp.WebApi.GetDesktopRegistryOperation));
     }
     /// <summary>
@@ -1077,6 +1078,22 @@ select 'case-price', :Product, Id, :Unit, 1, 124, 1 from PriceListType where Cod
             Assert.Equal(2m * Ratio, Convert.ToDecimal(Saved["PrimaryUnitQuantity"]));
             Assert.Equal(Price, Convert.ToDecimal(Saved["UnitPrice"]));
         }
+    }
+
+    /// <summary>
+    /// Verifies the operation names used by both hosts and repeated initialization.
+    /// </summary>
+    [Theory]
+    [InlineData("Document.Calculate", typeof(DocumentCalculateOperation))]
+    [InlineData("Document.Post", typeof(DocumentPostOperation))]
+    [InlineData("Document.Transform", typeof(DocumentTransformOperation))]
+    [InlineData("SelectView.Execute", typeof(ReadModelOperation))]
+    [InlineData("Dashboard.Load", typeof(ReadModelOperation))]
+    public void RegistersSharedOperationsOnce(string Name, Type Handler)
+    {
+        MiniErpRemoteOps.Initialize();
+        Assert.Same(Handler, RemoteOperations.Get(Name));
+        Assert.Same(typeof(MiniErpRemoteOps).Assembly, Handler.Assembly);
     }
 
     /// <summary>

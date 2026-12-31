@@ -3,8 +3,8 @@ namespace MiniErp.WebApp;
 /// <summary>
 /// Renders the dashboard and select-view tables inside the browser workspace.
 /// </summary>
-[AjaxOperation(MiniErp.WebApi.ReadModelOperation.SelectViewOperation)]
-[AjaxOperation(MiniErp.WebApi.ReadModelOperation.DashboardOperation)]
+[AjaxOperation(ReadModelOperation.SelectViewOperation)]
+[AjaxOperation(ReadModelOperation.DashboardOperation)]
 public sealed class ReadModelAjaxOperation : AjaxOperation
 {
     /// <summary>
@@ -15,7 +15,7 @@ public sealed class ReadModelAjaxOperation : AjaxOperation
         RemoteResponse Response = RemoteOperations.Execute(Request, Context.UserContext);
         if (Response.IsSuccess)
         {
-            string Partial = Request.OperationName.IsSameText(MiniErp.WebApi.ReadModelOperation.DashboardOperation)
+            string Partial = Request.OperationName.IsSameText(ReadModelOperation.DashboardOperation)
                 ? "/Views/WebForms/AppDashboardTables.cshtml" : "/Views/WebForms/ReadModelTables.cshtml";
             Response["Html"] = await Context.Controller.ViewToStringAsync(Partial, Response["Tables"]);
         }

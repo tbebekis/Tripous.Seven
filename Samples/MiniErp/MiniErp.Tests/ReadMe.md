@@ -6,6 +6,8 @@ Tests for the MiniErp schema and business workflows.
 
 [MiniErpTests.cs](MiniErpTests.cs) contains end-to-end business tests through the data layer, including sales, purchases, inventory and posting. The tests prepare their own SQLite data. Run a focused scenario with `dotnet test "Samples/MiniErp/MiniErp.Tests" --filter "FullyQualifiedName~UpgradesVersionOneWithoutReplacingExistingData"`.
 
+The registration tests check all five [MiniErp.RemoteOps](../MiniErp.RemoteOps/ReadMe.md) operation names, their handler types and repeated initialization.
+
 ## Run the tests
 
 From the repository root with the .NET 10 SDK:

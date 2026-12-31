@@ -12,5 +12,6 @@
   <ItemGroup>
     <ProjectReference Include="../MiniErp.WebApi/MiniErp.WebApi.csproj" />
     <ProjectReference Include="../MiniErp.Lib/MiniErp.Lib.csproj" />
+    <ProjectReference Include="../MiniErp.RemoteOps/MiniErp.RemoteOps.csproj" />
   </ItemGroup>
 </Project>
