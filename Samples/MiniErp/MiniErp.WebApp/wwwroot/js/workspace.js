@@ -3,13 +3,10 @@
 /** Initializes navigation and the form tabs for the signed-in workspace. */
 app.InitializeWorkspace = async function () {
     const Workspace = document.getElementById("Workspace");
-    const Status = app.InitializeWorkspaceStatusBar();
     const Sidebar = document.getElementById("CommandsSidebar");
     const edtLog = document.getElementById("WorkspaceLog");
     const LogoutForm = document.getElementById("LogoutForm");
     const Token = LogoutForm.querySelector("input[name=__RequestVerificationToken]").value;
-    const ToolBar = new tp.ToolBar({ ElementOrSelector: "#ApplicationToolBar" });
-    ToolBar.NoText = true;
     const IsAdministrator = Workspace.dataset.canShowDataFactBox === "true";
     tp.CurrentUserIsAdmin = IsAdministrator;
     const IconsUrl = Workspace.dataset.iconsUrl;
@@ -23,11 +20,28 @@ app.InitializeWorkspace = async function () {
         }
     };
 
+    try {
+        const Packet = await tp.AjaxRequest.Execute("App.GetStringResources");
+        const Culture = Packet.CultureCode || "en-US";
+        const Language = new tp.Language(Culture, Culture.split("-")[0], Culture);
+        Language.AddStringList(Packet.StringResources);
+        tp.Languages.Current = Language;
+        document.documentElement.lang = Culture;
+    } catch (Error) {
+        tp.Languages.Current = new tp.Language("English", "en", "en-US");
+        document.documentElement.lang = "en-US";
+        console.warn("Could not load translations.", Error);
+    }
+
+    document.getElementById("CommandsTitle").textContent = tp._L("Commands");
+    const Status = app.InitializeWorkspaceStatusBar();
+    const ToolBar = new tp.ToolBar({ ElementOrSelector: "#ApplicationToolBar" });
+    ToolBar.NoText = true;
     const CommandsSplitter = new tp.Splitter({ ElementOrSelector: "#CommandsSplitter" });
     const LogSplitter = new tp.Splitter({ ElementOrSelector: "#LogSplitter" });
     LogSplitter.IsHorizontal = true;
     tp.LogBox.Initialize(edtLog, { MaxLines: 1000 });
-    tp.LogBox.AppendLine("Application started.");
+    tp.LogBox.AppendLine(tp._L("ApplicationStarted", "Application started."));
 
     const Tabs = new tp.TabControl({
         ElementOrSelector: "#WorkspaceTabs",
@@ -62,6 +76,7 @@ app.InitializeWorkspace = async function () {
     try {
         const Packet = await tp.AjaxRequest.Execute("App.GetCommands");
         for (const Command of Packet.Commands) {
+            Command.Title = tp._L(Command.TitleKey || Command.Title, Command.Title);
             if (!(Command.PlaceIn & tp.CommandPlace.ToolBar)) {
                 continue;
             }
@@ -77,14 +92,14 @@ app.InitializeWorkspace = async function () {
 
         const TreeCommands = Packet.Commands.filter(Command => Command.PlaceIn & tp.CommandPlace.TreeView);
         app.BuildWorkspaceCommands(TreeCommands, ExecuteCommand, IconsUrl);
-        Status.Message = "Ready.";
-        tp.LogBox.AppendLine("Ready.");
+        Status.Message = tp._L("Ready", "Ready.");
+        tp.LogBox.AppendLine(tp._L("Ready", "Ready."));
         const Dashboard = TreeCommands.find(Command => Command.Name === "Dashboard");
         if (Dashboard && Workspace.dataset.openDashboard === "true") {
             await ExecuteCommand(Dashboard);
         }
     } catch (Error) {
-        Status.Message = "Could not load commands.";
+        Status.Message = tp._L("Could not load commands.");
         console.error(Error);
     }
 
@@ -134,7 +149,7 @@ app.InitializeWorkspace = async function () {
                 await Handler();
             }
         } catch (Error) {
-            Status.Message = "Could not execute " + Command.Title + ".";
+            Status.Message = tp._L("Could not execute") + " " + Command.Title + ".";
             console.error(Error);
         } finally {
             if (Button) {
@@ -155,10 +170,10 @@ app.InitializeWorkspaceStatusBar = function () {
     const Items = [
         { Name: "Application", Text: Details.application, Width: "minmax(0, .8fr)" },
         { Name: "Connection", Text: Details.connection, Width: "minmax(0, .65fr)", TextAlign: "center", Visible: Boolean(Details.connection) },
-        { Name: "User", Text: "User: " + Details.user, Width: "minmax(0, 1fr)", TextAlign: "center" },
-        { Name: "Role", Text: "User Role: " + Details.roleName, Width: "minmax(0, 1fr)", TextAlign: "center" },
-        { Name: "Language", Text: "Language: " + Details.language, Width: "minmax(0, .85fr)", TextAlign: "center", Visible: Boolean(Details.language) },
-        { Name: "Message", Text: "Loading commands...", Width: "minmax(0, 2fr)" },
+        { Name: "User", Text: tp._L("User") + ": " + Details.user, Width: "minmax(0, 1fr)", TextAlign: "center" },
+        { Name: "Role", Text: tp._L("User Role") + ": " + Details.roleName, Width: "minmax(0, 1fr)", TextAlign: "center" },
+        { Name: "Language", Text: tp._L("Language") + ": " + Details.language, Width: "minmax(0, .85fr)", TextAlign: "center", Visible: Boolean(Details.language) },
+        { Name: "Message", Text: tp._L("Loading commands..."), Width: "minmax(0, 2fr)" },
     ];
     return new tp.StatusBar({ ElementOrSelector: Element, Items: Items });
 };
@@ -172,6 +187,8 @@ app.InitializeWorkspaceStatusBar = function () {
 app.InitializeThemeSelector = function (ToolBar, Status) {
     const Template = document.getElementById("ThemeSelector");
     const cboTheme = Template.content.firstElementChild.cloneNode(true);
+    cboTheme.title = tp._L("Theme");
+    cboTheme.setAttribute("aria-label", cboTheme.title);
     ToolBar.Handle.appendChild(cboTheme);
     cboTheme.addEventListener("change", async function () {
         const PreviousTheme = document.body.dataset.theme;
@@ -183,7 +200,7 @@ app.InitializeThemeSelector = function (ToolBar, Status) {
         } catch (Error) {
             document.body.dataset.theme = PreviousTheme;
             cboTheme.value = PreviousTheme;
-            Status.Message = "Could not save the theme.";
+            Status.Message = tp._L("Could not save the theme.");
             console.error(Error);
         } finally {
             cboTheme.disabled = false;
@@ -212,9 +229,9 @@ app.BuildWorkspaceCommands = function (Commands, RunCommand, IconsUrl) {
     const tvCommands = new tp.TreeView("#WorkspaceCommands");
     const ToolBar = new tp.ToolBar("#CommandTreeToolBar");
     ToolBar.NoText = true;
-    const btnExpand = app.AddToolBarCommand(ToolBar, IconsUrl, "ExpandCommands", "Expand", "arrow_out.png");
-    const btnCollapse = app.AddToolBarCommand(ToolBar, IconsUrl, "CollapseCommands", "Collapse", "arrow_in.png");
-    const btnExecute = app.AddToolBarCommand(ToolBar, IconsUrl, "ExecuteCommand", "Execute", "lightning.png");
+    const btnExpand = app.AddToolBarCommand(ToolBar, IconsUrl, "ExpandCommands", tp._L("Expand"), "arrow_out.png");
+    const btnCollapse = app.AddToolBarCommand(ToolBar, IconsUrl, "CollapseCommands", tp._L("Collapse"), "arrow_in.png");
+    const btnExecute = app.AddToolBarCommand(ToolBar, IconsUrl, "ExecuteCommand", tp._L("Execute"), "lightning.png");
     const ExecuteButton = tp.GetComponent(btnExecute);
     const Groups = new Map();
     const Pending = new Set();
@@ -231,7 +248,7 @@ app.BuildWorkspaceCommands = function (Commands, RunCommand, IconsUrl) {
     for (const Command of SortedCommands) {
         let Group = Groups.get(Command.Group);
         if (!Group) {
-            Group = app.AddCommandNode(tvCommands, Command.Group, IconsUrl + "folder.png");
+            Group = app.AddCommandNode(tvCommands, tp._L(Command.Group), IconsUrl + "folder.png");
             Groups.set(Command.Group, Group);
         }
 
@@ -314,3 +331,18 @@ app.AddCommandNode = function (Parent, Title, ImageUrl) {
 };
 
 app.InitializeWorkspace();
+
+/**
+ * Translates static dialog labels before the form receives any user data.
+ * @param {HTMLElement} Form The dialog form.
+ * @returns {void}
+ */
+app.LocalizeDialog = function (Form) {
+    for (const Element of Form.querySelectorAll("label, legend, button, p")) {
+        const Label = Element.firstChild;
+        if (Label?.nodeType === Node.TEXT_NODE && Label.textContent.trim()) {
+            const Key = Label.textContent.trim();
+            Label.textContent = Label.textContent.replace(Key, () => tp._L(Key));
+        }
+    }
+};

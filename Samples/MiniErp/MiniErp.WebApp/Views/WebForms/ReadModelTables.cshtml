@@ -15,7 +15,7 @@
                     {
                         string Title = string.IsNullOrEmpty(Column.Title) || Column.Title == Column.Name
                             ? string.Join(" ", Tripous.StringExtensions.SplitToWordList(Column.Name)) : Column.Title;
-                        <th scope="col" class="@(IsNumeric(Column) ? "read-model-number" : null)">@Title</th>
+                        <th scope="col" data-title-key="@Column.TitleKey" class="@(IsNumeric(Column) ? "read-model-number" : null)">@Title</th>
                     }
                 </tr>
             </thead>

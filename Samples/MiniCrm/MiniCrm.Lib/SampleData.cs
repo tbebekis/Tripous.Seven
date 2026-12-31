@@ -7,19 +7,90 @@ static public class SampleData
 {
     // ● private
     /// <summary>
-    /// Adds a language and a translated command title to a fresh system language catalog.
+    /// Adds English and Greek workspace captions to a fresh system language catalog.
     /// </summary>
     static void LoadLanguages(SqlStore Store, System.Data.Common.DbTransaction Transaction)
     {
         string Languages = DbConfig.SysLangTableName;
         string Resources = DbConfig.SysStrResTableName;
         if (Store.Int64Result(Transaction, $"SELECT COUNT(*) FROM {Languages}", 0) > 0)
+        {
             return;
+        }
 
         Store.ExecSql(Transaction, $"INSERT INTO {Languages} (Id, Code, Name, CultureName, IsDefault, IsActive) VALUES ('CRM-EN', 'en', 'English', 'en-US', 1, 1)");
         Store.ExecSql(Transaction, $"INSERT INTO {Languages} (Id, Code, Name, CultureName, IsDefault, IsActive) VALUES ('CRM-EL', 'el', 'Greek', 'el-GR', 0, 1)");
-        Store.ExecSql(Transaction, $"INSERT INTO {Resources} (Id, LanguageId, ResKey, ResValue) VALUES ('CRM-EN-CUSTOMERS', 'CRM-EN', 'Customers', 'Customers')");
-        Store.ExecSql(Transaction, $"INSERT INTO {Resources} (Id, LanguageId, ResKey, ResValue) VALUES ('CRM-EL-CUSTOMERS', 'CRM-EL', 'Customers', 'Πελάτες')");
+        Dictionary<string, string> Captions = new()
+        {
+            ["About"] = "Σχετικά",
+            ["Commands"] = "Εντολές",
+            ["General"] = "Γενικά",
+            ["System"] = "Σύστημα",
+            ["Setup"] = "Ρυθμίσεις",
+            ["Application Settings"] = "Ρυθμίσεις εφαρμογής",
+            ["Change Password"] = "Αλλαγή κωδικού",
+            ["Connection Info"] = "Πληροφορίες σύνδεσης",
+            ["String Resources"] = "Μεταφράσεις",
+            ["Logout"] = "Αποσύνδεση",
+            ["Log"] = "Καταγραφή",
+            ["Clear Log"] = "Καθαρισμός καταγραφής",
+            ["Log SQL"] = "Καταγραφή SQL",
+            ["Expand"] = "Ανάπτυξη",
+            ["Collapse"] = "Σύμπτυξη",
+            ["Execute"] = "Εκτέλεση",
+            ["Home"] = "Αρχική",
+            ["List"] = "Λίστα",
+            ["Refresh List"] = "Ανανέωση λίστας",
+            ["Find"] = "Εύρεση",
+            ["Toggle Ids"] = "Εμφάνιση αναγνωριστικών",
+            ["Insert"] = "Εισαγωγή",
+            ["Edit"] = "Επεξεργασία",
+            ["Delete"] = "Διαγραφή",
+            ["Refresh Item"] = "Ανανέωση εγγραφής",
+            ["Save"] = "Αποθήκευση",
+            ["Cancel"] = "Ακύρωση",
+            ["Close"] = "Κλείσιμο",
+            ["Show FactBox"] = "Εμφάνιση πληροφοριών",
+            ["Copy FactBox"] = "Αντιγραφή πληροφοριών",
+            ["Ready"] = "Έτοιμο.",
+            ["User"] = "Χρήστης",
+            ["User Role"] = "Ρόλος χρήστη",
+            ["Language"] = "Γλώσσα",
+            ["Name"] = "Όνομα",
+            ["Code"] = "Κωδικός",
+            ["Customers"] = "Πελάτες",
+            ["Theme"] = "Θέμα",
+            ["Clear Filter"] = "Καθαρισμός φίλτρου",
+            ["Refresh"] = "Ανανέωση",
+            ["Resource Key"] = "Κλειδί",
+            ["Delete Resource"] = "Διαγραφή πόρου",
+            ["Scope"] = "Εμβέλεια",
+            ["Current Password"] = "Τρέχων κωδικός",
+            ["New Password"] = "Νέος κωδικός",
+            ["Confirm Password"] = "Επιβεβαίωση κωδικού",
+            ["Create User"] = "Δημιουργία χρήστη",
+            ["User Name"] = "Όνομα χρήστη",
+            ["Full Name"] = "Ονοματεπώνυμο",
+            ["Password"] = "Κωδικός πρόσβασης",
+            ["Drag a column header here to create a group"] = "Σύρετε εδώ μια επικεφαλίδα στήλης για ομαδοποίηση",
+            ["Contacts"] = "Επαφές",
+            ["Activities"] = "Δραστηριότητες",
+        };
+        string SqlText = $@"
+insert into {Resources} (Id, LanguageId, ResKey, ResValue)
+values (:Id, :LanguageId, :ResKey, :ResValue)";
+        foreach ((string Key, string Greek) in Captions)
+        {
+            foreach (string Language in new[] { "CRM-EN", "CRM-EL" })
+            {
+                string Id = Key == "Customers" ? Language + "-CUSTOMERS" : Guid.NewGuid().ToString();
+                Store.ExecSql(Transaction, SqlText, new SqlParams()
+                    .Add("Id", Id)
+                    .Add("LanguageId", Language)
+                    .Add("ResKey", Key)
+                    .Add("ResValue", Language == "CRM-EN" ? Key : Greek));
+            }
+        }
     }
 
     // ● static public

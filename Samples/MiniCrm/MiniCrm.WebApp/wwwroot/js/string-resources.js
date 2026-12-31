@@ -11,8 +11,8 @@ app.StringResourcesForm = class extends tp.WebForm {
         const ToolBar = new tp.ToolBar(ToolbarElement);
         ToolBar.NoText = true;
         const IconsUrl = document.getElementById("Workspace").dataset.iconsUrl;
-        const btnReload = app.AddToolBarCommand(ToolBar, IconsUrl, "ReloadResources", "Refresh", "table_refresh.png");
-        const btnDelete = app.AddToolBarCommand(ToolBar, IconsUrl, "DeleteResource", "Delete Resource", "table_delete.png");
+        const btnReload = app.AddToolBarCommand(ToolBar, IconsUrl, "ReloadResources", tp._L("Refresh"), "table_refresh.png");
+        const btnDelete = app.AddToolBarCommand(ToolBar, IconsUrl, "DeleteResource", tp._L("Delete Resource"), "table_delete.png");
         const ReloadButton = tp.GetComponent(btnReload);
         const DeleteButton = tp.GetComponent(btnDelete);
         const Grid = new tp.Grid({
@@ -40,7 +40,7 @@ app.StringResourcesForm = class extends tp.WebForm {
         });
         btnDelete.addEventListener("click", async function () {
             const Row = Source?.Current;
-            if (Row && window.confirm("Delete this resource key and its translations?")) {
+            if (Row && window.confirm(tp._L("Delete this resource key and its translations?"))) {
                 await ChangeResources(async function () {
                     await tp.AjaxRequest.Execute("Translations.Delete", { Key: Row.Get("ResKey") });
                     Row.Remove();
@@ -64,7 +64,7 @@ app.StringResourcesForm = class extends tp.WebForm {
             for (const Column of Grid.Columns) {
                 const Definition = Columns.get(Column.DataColumn?.Name);
                 if (Definition) {
-                    Column.Text = Definition.Caption;
+                    Column.Text = Definition.Name === "ResKey" ? tp._L("Resource Key", Definition.Caption) : Definition.Caption;
                     Column.ReadOnly = Definition.ReadOnly;
                 }
             }
@@ -117,7 +117,7 @@ app.StringResourcesForm = class extends tp.WebForm {
             try {
                 await Execute();
                 if (ReportSuccess && !Grid.IsDisposed) {
-                    Status.Message = "String resources updated.";
+                    Status.Message = tp._L("String resources updated.");
                 }
                 return true;
             } catch (Error) {

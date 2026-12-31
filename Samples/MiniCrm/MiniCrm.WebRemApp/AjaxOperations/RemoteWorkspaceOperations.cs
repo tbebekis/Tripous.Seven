@@ -60,7 +60,8 @@ public sealed class RemoteWorkspaceOperations : AjaxOperation
                     {
                         object Entry = CreateCommand(Command.Name,
                             Command.Name == "Logout" ? "Logout" : Command.Title, Command.ImageFileName, Command.PlaceIn,
-                            fSpecialForms.FirstOrDefault(Form => Form.Name.IsSameText(Command.Form)), Command.DisplayMode);
+                            fSpecialForms.FirstOrDefault(Form => Form.Name.IsSameText(Command.Form)), Command.DisplayMode,
+                            Command.Name == "Logout" ? "Logout" : Command.TitleKey);
                         return Command.Name == "Logout"
                             ? new[] { CreateCommand("About", fAboutForm.Title, "emotion_question.png",
                                 CommandPlace.ToolBar, fAboutForm, fAboutForm.DefaultDisplayMode), Entry }
@@ -185,12 +186,13 @@ public sealed class RemoteWorkspaceOperations : AjaxOperation
     /// <summary>
     /// Creates a command packet for the shared browser workspace.
     /// </summary>
-    static object CreateCommand(string Name, string Title, string Icon, CommandPlace Place, WebFormDef Form = null, CommandDisplayMode Mode = CommandDisplayMode.TabPage)
+    static object CreateCommand(string Name, string Title, string Icon, CommandPlace Place, WebFormDef Form = null, CommandDisplayMode Mode = CommandDisplayMode.TabPage, string TitleKey = null)
     {
         return new
         {
             Name,
             Title,
+            TitleKey = TitleKey ?? Form?.TitleKey ?? Title,
             Group = Form?.Group ?? "General",
             ImageFileName = Icon,
             PlaceIn = (int)Place,

@@ -22,7 +22,7 @@ app.AboutDialog = class extends tp.WebForm {
         this.Workspace = document.getElementById("Workspace");
         this.WorkspaceWasInert = this.Workspace.inert;
         this.Workspace.inert = true;
-        Dialog.CreateFooterButton("Close", "Close", tp.DialogResult.Cancel).Handle.focus();
+        Dialog.CreateFooterButton("Close", tp._L("Close"), tp.DialogResult.Cancel).Handle.focus();
     }
 
     /** Restores access to the workspace when the modal closes. */

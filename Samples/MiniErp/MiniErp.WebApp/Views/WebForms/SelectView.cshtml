@@ -13,7 +13,7 @@
                 <h2>Filters</h2>
                 @foreach (Tripous.Data.SqlFilterDef Filter in Definition.Select.FilterDefs)
                 {
-                    <div data-filter-row data-filter-name="@Filter.Name" data-title="@Filter.Title"
+                    <div data-filter-row data-filter-name="@Filter.Name" data-title="@Filter.Title" data-title-key="@Filter.TitleKey"
                          data-select-name="@Definition.Select.Name" data-filter-type="@Filter.FilterDataType"
                          data-bool-op="@Filter.BoolOp" data-condition-op="@Filter.ConditionOp"></div>
                 }

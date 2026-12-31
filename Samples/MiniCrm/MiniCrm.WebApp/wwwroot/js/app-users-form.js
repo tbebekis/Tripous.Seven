@@ -14,7 +14,7 @@ app.AppUsersForm = class extends tp.WebDataForm {
         this.SetButtonEnabled("Insert", false);
         this.SetButtonEnabled("Delete", false);
         if (this.HomeMenu && !this.mnuCreateUser) {
-            const Item = this.CreateElement("button", "", "Create User");
+            const Item = this.CreateElement("button", "", tp._L("Create User"));
             Item.type = "button";
             Item.setAttribute("role", "menuitem");
             Item.addEventListener("click", () => this.CreateUserAsync());
@@ -44,7 +44,7 @@ app.AppUsersForm = class extends tp.WebDataForm {
             return;
         }
 
-        this.ReportSuccess("User created.");
+        this.ReportSuccess(tp._L("User created."));
         try {
             await this.RefreshListAsync();
         } catch (Error) {
@@ -58,6 +58,7 @@ app.AppUsersForm = class extends tp.WebDataForm {
     async ShowCreateUserDialog() {
         const Template = document.getElementById("CreateUserFormTemplate");
         const Form = Template.content.firstElementChild.cloneNode(true);
+        app.LocalizeDialog(Form);
         const Fields = Form.querySelector("fieldset");
         const Message = Form.querySelector("[role=status]");
         const btnClose = Form.querySelector("[data-cancel]");
@@ -69,7 +70,7 @@ app.AppUsersForm = class extends tp.WebDataForm {
         const Closed = new Promise(Resolve => {
             Dialog = new app.CreateUserDialog({
                 Id: "CreateUserDialog",
-                Text: "Create User",
+                Text: tp.EncodeHtml(tp._L("Create User")),
                 CssClasses: "app-create-user-dialog",
                 Width: Math.min(420, document.documentElement.clientWidth - 24),
                 Height: Math.min(430, document.documentElement.clientHeight - 24),
@@ -101,11 +102,11 @@ app.AppUsersForm = class extends tp.WebDataForm {
             const Values = Object.fromEntries(new FormData(Form));
             Message.hidden = false;
             if (!Values.UserName.trim() || !Values.FullName.trim() || !Values.Password.trim()) {
-                Message.textContent = "Enter a user name, full name and password.";
+                Message.textContent = tp._L("Enter a user name, full name and password.");
                 return;
             }
             if (Values.Password !== Values.ConfirmPassword) {
-                Message.textContent = "The passwords must match.";
+                Message.textContent = tp._L("The passwords must match.");
                 return;
             }
 
@@ -113,7 +114,7 @@ app.AppUsersForm = class extends tp.WebDataForm {
             btnCreate.disabled = true;
             btnClose.disabled = true;
             Dialog.Args.DefaultDialogResult = tp.DialogResult.None;
-            Message.textContent = "Creating user…";
+            Message.textContent = tp._L("Creating user…");
             try {
                 await tp.AjaxRequest.Execute("AppUser.Create", Values);
                 Created = true;
@@ -121,7 +122,7 @@ app.AppUsersForm = class extends tp.WebDataForm {
             } catch {
                 Form.elements.Password.value = "";
                 Form.elements.ConfirmPassword.value = "";
-                Message.textContent = "Could not create the user. Check the user name and try again.";
+                Message.textContent = tp._L("Could not create the user. Check the user name and try again.");
                 Dialog.Args.DefaultDialogResult = tp.DialogResult.Cancel;
                 Fields.disabled = false;
                 btnCreate.disabled = false;

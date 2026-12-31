@@ -16,6 +16,12 @@ From the repository root with the .NET 10 SDK:
 dotnet run --project "Samples/MiniErp/MiniErp.WebApp" --launch-profile MiniErp.WebApp
 ```
 
+## Workspace translations
+
+Sign in with an active language. The workspace loads its captions from the authenticated session on each page load. Administrators can edit **String Resources** and reload the page to see changes. Missing translations fall back to English. The language choice at sign-in takes precedence over the profile for that session.
+
+Fresh sample databases include English and Greek examples. Existing databases keep their translations. To test, translate the `About` key, sign in with that language and check the toolbar tooltip and dialog title.
+
 ## Public web demo
 
 The standard sample starts with `PublicDemo:Enabled` disabled. To build the

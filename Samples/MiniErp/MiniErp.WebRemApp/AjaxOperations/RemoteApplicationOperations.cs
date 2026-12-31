@@ -9,6 +9,7 @@ namespace MiniErp.WebRemApp;
 [AjaxOperation("AppUser.Create")]
 [AjaxOperation("App.ConnectionInfo")]
 [AjaxOperation("App.ToggleLogSql")]
+[AjaxOperation("App.GetStringResources")]
 [AjaxOperation("Translations.Load")]
 [AjaxOperation("Translations.Save")]
 [AjaxOperation("Translations.Delete")]

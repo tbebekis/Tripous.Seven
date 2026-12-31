@@ -12,6 +12,7 @@ internal static class PublicDemo
     static readonly HashSet<string> fAllowedOperations = new(StringComparer.OrdinalIgnoreCase)
     {
         "App.GetCommands",
+        "App.GetStringResources",
         "App.GetWebForm",
         "App.GetWebForms",
         "App.SaveTheme",

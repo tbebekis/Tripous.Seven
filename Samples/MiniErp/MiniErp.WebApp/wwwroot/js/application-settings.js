@@ -5,6 +5,7 @@ app.AppSettingsDialog = class extends tp.WebForm {
     /** Configures the window before the WebDesk launcher shows it. */
     FormInitialize() {
         super.FormInitialize();
+        app.LocalizeDialog(this.Handle);
         const Dialog = this.ParentControl;
         Dialog.Args.Id = "ApplicationSettingsDialog";
         Dialog.Handle.id = Dialog.Args.Id;
@@ -77,7 +78,7 @@ app.AppSettingsDialog = class extends tp.WebForm {
                     cboTheme.value = Values["Ui.Theme"];
                 }
                 if (Status) {
-                    Status.Message = "Application settings saved.";
+                    Status.Message = tp._L("Application settings saved.");
                 }
                 Dialog.Close();
             } catch (Error) {
@@ -141,7 +142,7 @@ app.AppSettingsDialog = class extends tp.WebForm {
             for (const [Group, Entries] of Array.from(Groups).sort(([A], [B]) => A.localeCompare(B))) {
                 const Section = document.createElement("details");
                 const Heading = document.createElement("summary");
-                Heading.textContent = Group;
+                Heading.textContent = tp._L(Group);
                 const GroupFields = document.createElement("div");
                 GroupFields.className = "app-settings-group-fields";
                 for (const Entry of Entries.sort((A, B) => GetSettingTitle(A.Definition).localeCompare(GetSettingTitle(B.Definition)))) {
@@ -154,7 +155,7 @@ app.AppSettingsDialog = class extends tp.WebForm {
 
         /** Gets the display title for a setting. */
         function GetSettingTitle(Definition) {
-            return Definition.TitleKey?.trim() || Definition.Name;
+            return tp._L(Definition.TitleKey?.trim() || Definition.Name);
         }
 
         /** Adds an editor and records its starting value for the save operation. */
@@ -202,7 +203,7 @@ app.AppSettingsDialog = class extends tp.WebForm {
          * @param {string} Text The status message.
          */
         function ShowMessage(Text) {
-            Message.textContent = Text;
+            Message.textContent = tp._L(Text);
             Message.hidden = !Text;
         }
     }

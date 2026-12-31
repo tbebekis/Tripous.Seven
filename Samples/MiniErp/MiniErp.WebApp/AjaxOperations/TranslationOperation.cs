@@ -1,8 +1,9 @@
 namespace MiniErp.WebApp;
 
 /// <summary>
-/// Loads and edits the application string resources for an administrator.
+/// Loads session resources and restricts translation editing to administrators.
 /// </summary>
+[AjaxOperation("App.GetStringResources")]
 [AjaxOperation("Translations.Load")]
 [AjaxOperation("Translations.Save")]
 [AjaxOperation("Translations.Delete")]
@@ -19,6 +20,29 @@ public sealed class TranslationOperation : AjaxOperation
         "Refresh Item", "Save", "Cancel", "Close", "Show FactBox", "Copy FactBox", "OK", "Ready",
         "Scope", "User", "User Role", "Language", "Resource Key", "Refresh", "Delete Resource",
         "Current Password", "New Password", "Confirm Password", "Create User", "User Name", "Full Name", "Password", "Create",
+        "About", "Theme", "ApplicationStarted",
+        "Properties", "Name", "Provider",
+        "Command timeout (sec)", "Info", "Data",
+        "Clear Filter", "No filters", "Loading commands...",
+        "Could not execute", "Delete this resource key and its translations?", "Create an active account with the User role.",
+        "Toggle Filters", "Clear Filters", "Post Document",
+        "Create Document", "User created.", "Enter a user name, full name and password.",
+        "The passwords must match.", "Creating user…", "Could not create the user. Check the user name and try again.",
+        "Loading settings…", "Saving settings…", "Application settings saved.",
+        "Could not save application settings.", "No settings are available.", "Could not load application settings.",
+        "The new passwords must match.", "Changing password…", "Password changed.",
+        "Could not change the password. Check the current password and try again.", "Could not load connection information.", "Loading…",
+        "String resources updated.", "Could not load commands.", "Could not save the theme.",
+        "Drag a column header here to create a group",
+        "Filters",
+        "No results.",
+        "Could not load data.",
+        "Top Customers",
+        "Top Suppliers",
+        "Stock Snapshot",
+        "Posted Invoice Totals by Currency",
+        "Stock Value by Warehouse",
+        "Finance Balances by Currency",
     ];
 
     // ● private
@@ -30,6 +54,12 @@ public sealed class TranslationOperation : AjaxOperation
         foreach (string Key in fWorkspaceResourceKeys)
         {
             yield return Key;
+        }
+
+        foreach (CommandDef Command in WebDeskRegistry.Commands)
+        {
+            yield return Command.TitleKey;
+            yield return Command.Group;
         }
 
         foreach (WebFormDef Form in WebDeskRegistry.Forms)
@@ -54,6 +84,7 @@ public sealed class TranslationOperation : AjaxOperation
 
             foreach (SelectDef Select in Module.SelectList)
             {
+                yield return Select.TitleKey;
                 foreach (SqlFilterDef Filter in Select.FilterDefs)
                 {
                     yield return Filter.TitleKey;
@@ -120,6 +151,20 @@ public sealed class TranslationOperation : AjaxOperation
     public override Task<RemoteResponse> ExecuteAsync(RemoteRequest Request, AjaxOperationContext Context)
     {
         AppUser User = Context.UserContext.CurrentUser;
+        if (User?.IsActive != true)
+        {
+            throw new UnauthorizedAccessException();
+        }
+
+        if (Request.OperationName.IsSameText("App.GetStringResources"))
+        {
+            SysStrResLocalizer Localizer = new(SqlStores.CreateDefaultSqlStore());
+            RemoteResponse Result = new();
+            Result["CultureCode"] = User.CultureCode;
+            Result["StringResources"] = Localizer.GetResources(User.CultureCode);
+            return Task.FromResult(Result);
+        }
+
         if (!(User.IsAdmin || User.IsGod))
         {
             throw new UnauthorizedAccessException();

@@ -5,6 +5,7 @@ app.ChangePasswordDialog = class extends tp.WebForm {
     /** Configures the window before it opens. */
     FormInitialize() {
         super.FormInitialize();
+        app.LocalizeDialog(this.Handle);
         const Dialog = this.ParentControl;
         Dialog.Args.Width = Math.min(420, document.documentElement.clientWidth - 24);
         Dialog.Args.Height = Math.min(340, document.documentElement.clientHeight - 24);
@@ -41,7 +42,7 @@ app.ChangePasswordDialog = class extends tp.WebForm {
 
             const Values = Object.fromEntries(new FormData(Form));
             if (Values.NewPassword !== Values.ConfirmPassword) {
-                Message.textContent = "The new passwords must match.";
+                Message.textContent = tp._L("The new passwords must match.");
                 return;
             }
 
@@ -49,13 +50,13 @@ app.ChangePasswordDialog = class extends tp.WebForm {
             Fields.disabled = true;
             btnSave.disabled = true;
             btnCancel.disabled = true;
-            Message.textContent = "Changing password…";
+            Message.textContent = tp._L("Changing password…");
             try {
                 await tp.AjaxRequest.Execute("AppUser.ChangePassword", Values);
-                Status.Message = "Password changed.";
+                Status.Message = tp._L("Password changed.");
                 Dialog.Close();
             } catch {
-                Message.textContent = "Could not change the password. Check the current password and try again.";
+                Message.textContent = tp._L("Could not change the password. Check the current password and try again.");
             } finally {
                 if (!this.IsDisposed) {
                     Form.reset();

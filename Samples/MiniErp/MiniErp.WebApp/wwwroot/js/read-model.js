@@ -13,6 +13,7 @@ app.ReadModelForm = class extends tp.WebForm {
                 SelectName: Element.dataset.selectName,
                 FilterName: Element.dataset.filterName,
                 Title: Element.dataset.title,
+                TitleKey: Element.dataset.titleKey,
                 FilterDataType: Element.dataset.filterType,
                 BoolOp: Element.dataset.boolOp,
                 ConditionOp: Element.dataset.conditionOp
@@ -31,6 +32,7 @@ app.ReadModelForm = class extends tp.WebForm {
         const ToolBar = new tp.ControlBar(this.Handle.querySelector("[data-read-toolbar]"));
         tp.AddClass(ToolBar.Handle, tp.Classes.WebDataFormToolBar);
         const AddButton = (Name, Title, Image, Action) => {
+            Title = tp._L(Title);
             const Button = ToolBar.AddButton(Title, Name, Action, Title, "", "", "/images/toolbar/" + Image);
             Button.Handle.dataset.command = Name;
             Button.Handle.setAttribute("aria-label", Title);
@@ -40,6 +42,7 @@ app.ReadModelForm = class extends tp.WebForm {
         this.btnRefresh = AddButton("btnRefresh", "Refresh", "table_refresh.png", () => this.LoadDataAsync());
         const Sidebar = this.Handle.querySelector(".read-view-filters");
         if (Sidebar) {
+            Sidebar.querySelector("h2").textContent = tp._L("Filters");
             const Splitter = new tp.Splitter(this.Handle.querySelector("[data-read-splitter]"));
             Splitter.Panel1MinSize = 240;
             Splitter.Panel1MaxSize = 640;
@@ -79,7 +82,7 @@ app.ReadModelForm = class extends tp.WebForm {
         }
 
         Button.Enabled = false;
-        Status.textContent = "Loading…";
+        Status.textContent = tp._L("Loading…");
         try {
             const Packet = await tp.AjaxRequest.Execute(this.ReadModel.dataset.readModel, {
                 ViewName: this.ReadModel.dataset.viewName,
@@ -88,6 +91,9 @@ app.ReadModelForm = class extends tp.WebForm {
             if (!this.IsDisposed) {
                 const Selected = this.Results.querySelector('[data-dashboard-target][aria-pressed="true"]');
                 this.Results.innerHTML = Packet.Html;
+                for (const Label of this.Results.querySelectorAll("th, .read-model-empty, [data-dashboard-target], .read-model-table h2")) {
+                    Label.textContent = tp._L(Label.dataset.titleKey || Label.textContent, Label.textContent);
+                }
                 if (Selected) {
                     this.SelectDashboardPanel(Selected.dataset.dashboardTarget);
                 }
@@ -95,7 +101,7 @@ app.ReadModelForm = class extends tp.WebForm {
             }
         } catch (Error) {
             if (!this.IsDisposed) {
-                Status.textContent = Error.message || "Could not load data.";
+                Status.textContent = Error.message || tp._L("Could not load data.");
             }
         } finally {
             if (!this.IsDisposed) {

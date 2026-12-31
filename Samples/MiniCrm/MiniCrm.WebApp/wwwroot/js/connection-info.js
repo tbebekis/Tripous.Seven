@@ -5,6 +5,7 @@ app.ConnectionInfoDialog = class extends tp.WebForm {
     /** Configures the window and its Close button. */
     FormInitialize() {
         super.FormInitialize();
+        app.LocalizeDialog(this.Handle);
         const Dialog = this.ParentControl;
         Dialog.Args.Width = Math.min(500, document.documentElement.clientWidth - 24);
         Dialog.Args.Height = Math.min(260, document.documentElement.clientHeight - 24);
@@ -32,7 +33,7 @@ app.ConnectionInfoDialog = class extends tp.WebForm {
             }
         } catch {
             if (!this.IsDisposed) {
-                this.Handle.querySelector('[role="status"]').textContent = "Could not load connection information.";
+                this.Handle.querySelector('[role="status"]').textContent = tp._L("Could not load connection information.");
             }
         }
     }

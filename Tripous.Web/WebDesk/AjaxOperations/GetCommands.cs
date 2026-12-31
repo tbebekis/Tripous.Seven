@@ -18,6 +18,7 @@ public sealed class GetCommands : AjaxOperation
             .Select(Definition => new
             {
                 Definition.Name,
+                Definition.TitleKey,
                 Definition.Title,
                 Definition.Group,
                 Definition.ImageFileName,

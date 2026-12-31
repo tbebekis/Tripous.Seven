@@ -5,6 +5,7 @@ app.AppSettingsDialog = class extends tp.WebForm {
     /** Configures the window before the WebDesk launcher shows it. */
     FormInitialize() {
         super.FormInitialize();
+        app.LocalizeDialog(this.Handle);
         const Dialog = this.ParentControl;
         Dialog.Args.Id = "ApplicationSettingsDialog";
         Dialog.Handle.id = Dialog.Args.Id;
@@ -77,7 +78,7 @@ app.AppSettingsDialog = class extends tp.WebForm {
                     cboTheme.value = Values["Ui.Theme"];
                 }
                 if (Status) {
-                    Status.Message = "Application settings saved.";
+                    Status.Message = tp._L("Application settings saved.");
                 }
                 Dialog.Close();
             } catch (Error) {
@@ -162,7 +163,7 @@ app.AppSettingsDialog = class extends tp.WebForm {
 
                 Editor.name = Definition.Name;
                 const Label = document.createElement("label");
-                Label.textContent = Definition.TitleKey;
+                Label.textContent = tp._L(Definition.TitleKey);
                 Label.appendChild(Editor);
                 Fields.appendChild(Label);
                 const InitialValue = Editor.type === "checkbox" ? String(Editor.checked) : Editor.value;
@@ -174,7 +175,7 @@ app.AppSettingsDialog = class extends tp.WebForm {
          * @param {string} Text The status message.
          */
         function ShowMessage(Text) {
-            Message.textContent = Text;
+            Message.textContent = tp._L(Text);
             Message.hidden = !Text;
         }
     }
