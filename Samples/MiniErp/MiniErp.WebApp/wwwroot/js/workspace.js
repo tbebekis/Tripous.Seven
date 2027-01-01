@@ -20,11 +20,19 @@ app.InitializeWorkspace = async function () {
         }
     };
 
+    const LegacyTitles = new Map();
     try {
         const Packet = await tp.AjaxRequest.Execute("App.GetStringResources");
         const Culture = Packet.CultureCode || "en-US";
         const Language = new tp.Language(Culture, Culture.split("-")[0], Culture);
         Language.AddStringList(Packet.StringResources);
+        // Keep translations entered under older generated form titles in existing databases.
+        for (const [Key, Text] of Object.entries(Packet.StringResources || {})) {
+            const Title = Key.replace(/ {2,}/g, " ").replace(/^Salespeoples$/i, "Salespeople");
+            if (Title !== Key && Text && Text !== Key) {
+                LegacyTitles.set(Title.toLowerCase(), Text);
+            }
+        }
         tp.Languages.Current = Language;
         document.documentElement.lang = Culture;
     } catch (Error) {
@@ -33,6 +41,9 @@ app.InitializeWorkspace = async function () {
         console.warn("Could not load translations.", Error);
     }
 
+    for (const Element of [Workspace, ...Workspace.querySelectorAll("[aria-label]")]) {
+        Element.setAttribute("aria-label", tp._L(Element.getAttribute("aria-label")));
+    }
     document.getElementById("CommandsTitle").textContent = tp._L("Commands");
     const Status = app.InitializeWorkspaceStatusBar();
     const ToolBar = new tp.ToolBar({ ElementOrSelector: "#ApplicationToolBar" });
@@ -69,14 +80,19 @@ app.InitializeWorkspace = async function () {
             const Packet = await tp.AjaxRequest.Execute("App.ToggleLogSql");
             LogSql = Packet.Enabled;
             Buttons.get("LogSql").setAttribute("aria-pressed", String(LogSql));
-            tp.LogBox.AppendLine("SQL Statements Logging is now: " + (LogSql ? "ON" : "OFF"));
+            tp.LogBox.AppendLine(tp._L(LogSql ? "SQL Statements Logging is now: ON" : "SQL Statements Logging is now: OFF"));
         }],
     ]);
 
     try {
         const Packet = await tp.AjaxRequest.Execute("App.GetCommands");
         for (const Command of Packet.Commands) {
-            Command.Title = tp._L(Command.TitleKey || Command.Title, Command.Title);
+            const Key = Command.TitleKey || Command.Title;
+            const LegacyTitle = Command.FormName && LegacyTitles.get(Key.toLowerCase());
+            if (LegacyTitle && tp._L(Key) === Key) {
+                tp.Languages.Current.SetLocalizationEntry(Key, LegacyTitle);
+            }
+            Command.Title = tp._L(Key, Command.Title);
             if (!(Command.PlaceIn & tp.CommandPlace.ToolBar)) {
                 continue;
             }

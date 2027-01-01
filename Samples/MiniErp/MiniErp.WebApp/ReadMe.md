@@ -22,7 +22,11 @@ dotnet run --project "Samples/MiniErp/MiniErp.WebApp" --launch-profile MiniErp.W
 
 Sign in with an active language. The workspace loads its captions from the authenticated session on each page load. Administrators can edit **String Resources** and reload the page to see changes. Missing translations fall back to English. The language choice at sign-in takes precedence over the profile for that session.
 
-Fresh sample databases include English and Greek examples. Existing databases keep their translations. To test, translate the `About` key, sign in with that language and check the toolbar tooltip and dialog title.
+Fresh MiniErp sample databases include 357 English and Greek resource pairs, covering all 72 data form titles, command groups, views, accessibility labels and SQL logging messages. Existing databases keep their translations. Reopening the application does not reapply the sample data.
+
+Both web hosts use single spaces in generated titles and recognize `Salespeople` as plural. If a form has only an English fallback, the workspace also checks for a translation saved with doubled spaces or the old `Salespeoples` spelling. A translation under the corrected key takes precedence.
+
+To test, translate the `About` key, sign in with that language and check the toolbar tooltip and dialog title.
 
 ## Public web demo
 

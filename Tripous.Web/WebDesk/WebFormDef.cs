@@ -55,7 +55,9 @@ public class WebFormDef : BaseDef
             return TitleKey;
         }
 
-        return string.Join(" ", TitleKey.ToPlural().SplitToWordList());
+        return string.Join(" ", TitleKey.ToPlural().SplitToWordList()
+            .Select(Word => Word.Trim())
+            .Where(Word => Word.Length > 0));
     }
 
     // ● public

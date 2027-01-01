@@ -131,6 +131,7 @@ public class DesktopHelperTests
         Assert.Equal("Categories", "Category".ToPlural());
         Assert.Equal("Statuses", "Status".ToPlural());
         Assert.Equal("Users", "Users".ToPlural());
+        Assert.Equal("Salespeople", "Salespeople".ToPlural());
     }
     /// <summary>
     /// Verifies default display formats and checkbox metadata.

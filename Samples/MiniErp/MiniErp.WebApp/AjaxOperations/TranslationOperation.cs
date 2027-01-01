@@ -13,6 +13,8 @@ public sealed class TranslationOperation : AjaxOperation
     static readonly object fCatalogLock = new();
     static readonly string[] fWorkspaceResourceKeys =
     [
+        "Workspace", "Application toolbar", "Application commands", "Command tree toolbar", "Open forms", "Application log",
+        "SQL Statements Logging is now: ON", "SQL Statements Logging is now: OFF",
         "Mini ERP", "Commands", "General", "System", "Setup", "People", "Inventory",
         "Application Settings", "Change Password", "Connection Info", "String Resources", "Logout",
         "Log", "Clear Log", "Log SQL", "Expand", "Collapse", "Execute",

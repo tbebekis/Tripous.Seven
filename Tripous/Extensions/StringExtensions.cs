@@ -80,7 +80,8 @@ static public class StringExtensions
 
         // ● Rule 0: If already plural, do nothing
         // Check for -ies (Categories), -es (Boxes), or just -s (Users)
-        if (Word.EndsWith("ies", StringComparison.OrdinalIgnoreCase) ||
+        if (Word.EndsWith("people", StringComparison.OrdinalIgnoreCase) ||
+            Word.EndsWith("ies", StringComparison.OrdinalIgnoreCase) ||
             Word.EndsWith("es", StringComparison.OrdinalIgnoreCase) ||
             (Word.EndsWith("s", StringComparison.OrdinalIgnoreCase) && !Word.EndsWith("ss", StringComparison.OrdinalIgnoreCase)))
         {

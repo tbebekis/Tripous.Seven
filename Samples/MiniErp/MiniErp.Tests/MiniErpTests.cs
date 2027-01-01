@@ -1516,6 +1516,34 @@ select 'case-price', :Product, Id, :Unit, 1, 124, 1 from PriceListType where Cod
         Assert.Equal(0, fStore.IntegerResult("select count(*) from Product", 0));
     }
     /// <summary>
+    /// Checks workspace translations on a fresh installation and preserves user edits on restart.
+    /// </summary>
+    [Fact]
+    public void InstallsWorkspaceTranslationsOnce()
+    {
+        AppUser User = CreateFirstUser();
+        SampleData.Load(fConnection, User.Id);
+        SysStrResLocalizer Localizer = new(fStore);
+        Dictionary<string, string> English = Localizer.GetResources("en-US");
+        Dictionary<string, string> Greek = Localizer.GetResources("el-GR");
+        Assert.Equal(714, fStore.IntegerResult("select count(*) from SYS_STR_RES", 0));
+        Assert.Equal(357, English.Count);
+        Assert.Equal("Finance Balances", English["Finance Balances"]);
+        Assert.Equal("Οικονομικά υπόλοιπα", Greek["Finance Balances"]);
+        Assert.Equal("Πωλητές", Greek["Salespeople"]);
+        Assert.Equal("Χώρος εργασίας", Greek["Workspace"]);
+        Assert.Equal("Καταγραφή", Greek["Log"]);
+        Assert.Equal("Προβολές", Greek["Views"]);
+        Assert.Equal("Η καταγραφή SQL ενεργοποιήθηκε", Greek["SQL Statements Logging is now: ON"]);
+        Assert.Equal("Η καταγραφή SQL απενεργοποιήθηκε", Greek["SQL Statements Logging is now: OFF"]);
+
+        fStore.ExecSql(@"update SYS_STR_RES set ResValue = 'My workspace'
+where ResKey = 'Workspace' and ResValue = 'Workspace'");
+        SampleData.Load(fConnection, User.Id);
+        Localizer.MarkDirty();
+        Assert.Equal("My workspace", Localizer.GetResources("en-US")["Workspace"]);
+    }
+    /// <summary>
     /// Loads sample data once and leaves the sample image payloads empty.
     /// </summary>
     [Fact]
