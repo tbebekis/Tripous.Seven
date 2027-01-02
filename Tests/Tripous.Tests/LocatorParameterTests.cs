@@ -7,6 +7,54 @@ namespace Tripous.Tests;
 public class LocatorParameterTests
 {
     /// <summary>
+    /// Resolves the edited row's parent even if another parent is current and rejects stale replies.
+    /// </summary>
+    [Fact]
+    public void CapturesImmediateMaster()
+    {
+        LocatorDef Definition = new() { Name = "ByPartner" };
+        LocatorParameterDef Parameter = Definition.AddParameter("PartnerId", DataFieldType.String, "PersonId");
+        Parameter.SourceScope = LocatorSourceScope.Master;
+        Definition.AddParameter("Item", DataFieldType.String, "ItemId");
+        string Packet = Json.Serialize(new JsonLocatorDef(Definition));
+        Assert.Contains("\"Master\"", Packet);
+        JsonLocatorDef Parsed = Json.Deserialize<JsonLocatorDef>(Packet);
+        Assert.Equal(LocatorSourceScope.Master, Parsed.Parameters[0].SourceScope);
+        Assert.Equal(LocatorSourceScope.Row, Parsed.Parameters[1].SourceScope);
+        Assert.Equal(LocatorSourceScope.Master, ((LocatorDef)Definition.Clone()).Parameters[0].SourceScope);
+
+        using (MemTable tblMaster = new("Header"))
+        {
+            using (MemTable tblDetail = new("Line") { DetailField = "HeaderId" })
+            {
+                tblMaster.Columns.Add("Id", typeof(string));
+                tblMaster.Columns.Add("PersonId", typeof(string));
+                tblDetail.Columns.Add("Id", typeof(string));
+                tblDetail.Columns.Add("HeaderId", typeof(string));
+                tblDetail.Columns.Add("ItemId", typeof(string));
+                tblMaster.AddDetail(tblDetail);
+                tblMaster.Rows.Add("A", "first");
+                DataRow Parent = tblMaster.Rows.Add("B", "second");
+                DataRow Line = tblDetail.Rows.Add("1", "B", "product");
+                LocatorContext Context = LocatorContext.FromRow(Definition, Line);
+                Assert.Same(Parent, Context.MasterRow);
+                Assert.Equal("second", Context.Parameters["PartnerId"]);
+                Assert.Equal("product", Context.Parameters["Item"]);
+                Assert.True(Context.Matches(Definition, Line));
+                Parent["PersonId"] = "changed";
+                Assert.False(Context.Matches(Definition, Line));
+                tblMaster.Rows.Add("C", "second");
+                Line["HeaderId"] = "C";
+                Assert.False(Context.Matches(Definition, Line));
+                Line["HeaderId"] = "missing";
+                Assert.Null(LocatorContext.FromRow(Definition, Line).Parameters["PartnerId"]);
+            }
+        }
+        Parameter.SourceScope = (LocatorSourceScope)99;
+        Assert.Throws<InvalidOperationException>(Parameter.CheckDescriptor);
+    }
+
+    /// <summary>
     /// Rejects names owned by the runtime even when their case differs.
     /// </summary>
     [Theory]

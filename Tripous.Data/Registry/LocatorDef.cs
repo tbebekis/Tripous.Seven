@@ -125,7 +125,7 @@ public class LocatorDef : BaseDef
             FieldDef.LocatorDef = this;
     }
     /// <summary>
-    /// Declares a scalar parameter supplied by the edited row.
+    /// Declares a scalar parameter supplied by the edited row unless its source scope is changed.
     /// </summary>
     public LocatorParameterDef AddParameter(string Name, DataFieldType DataType, string SourceField)
     {

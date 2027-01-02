@@ -37,7 +37,8 @@ static public class Locators
         if (Definition.Parameters.Count > 0)
         {
             LocatorContext Bound = Request.Context.Bind(Definition);
-            if (Bound.Parameters.Values.Any(Value => Value == null))
+            // A specialized locator may resolve a historical key without a master.
+            if (Definition.Parameters.Any(Item => Item.SourceScope == LocatorSourceScope.Row && Bound.Parameters[Item.Name] == null))
             {
                 return new LocatorResult { Status = LocatorResultStatus.NoResult };
             }

@@ -107,7 +107,7 @@ public class LocatorExecute : LocatorRemoteOperation
     public override RemoteResponse Execute(RemoteRequest Request)
     {
         var (Module, Definition, Plan) = GetLocator(Request);
-        LocatorContext Context = new(Definition.Name);
+        LocatorContext Context = new(Definition.Name) { SourceModule = Module.Name };
         if (!string.IsNullOrWhiteSpace(Module.ConnectionName))
             Context.Params["ConnectionName"] = Module.ConnectionName;
         ReadParameters(Request, Definition, Context);

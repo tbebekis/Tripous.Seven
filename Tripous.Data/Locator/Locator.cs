@@ -62,6 +62,10 @@ public class Locator
     {
         ArgumentNullException.ThrowIfNull(Definition);
         ArgumentNullException.ThrowIfNull(Request);
+        if (Request.Context.Parameters.Values.Any(Value => Value == null))
+        {
+            return new LocatorResult { Status = LocatorResultStatus.NoResult };
+        }
         bool ByKey = Request.KeyValue != null && Request.KeyValue != DBNull.Value;
         string Term = Request.SearchTerm?.Trim();
         List<string> SearchFields = [];

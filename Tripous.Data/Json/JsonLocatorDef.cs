@@ -47,6 +47,7 @@ public class JsonLocatorDef
                 {
                     Name = Parameter.Name,
                     DataType = Parameter.DataType,
+                    SourceScope = Parameter.SourceScope,
                     SourceField = Parameter.SourceField
                 });
             }
@@ -140,7 +141,13 @@ public class JsonLocatorParameter
     public DataFieldType DataType { get; set; }
 
     /// <summary>
-    /// Gets or sets the source field on the edited row.
+    /// Gets or sets the source row. An omitted scope denotes the edited row.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public LocatorSourceScope SourceScope { get; set; }
+
+    /// <summary>
+    /// Gets or sets the source field on the selected row.
     /// </summary>
     public string SourceField { get; set; }
 }

@@ -141,7 +141,8 @@ public class FieldDef : BaseDef
             Definition.CheckDescriptor();
             foreach (LocatorParameterDef Parameter in Definition.Parameters)
             {
-                if (TableDef != null && !TableDef.Fields.Contains(Parameter.SourceField))
+                TableDef Source = Parameter.SourceScope == LocatorSourceScope.Master ? TableDef?.Master : TableDef;
+                if (TableDef != null && Source?.Fields.Contains(Parameter.SourceField) != true)
                 {
                     throw new InvalidOperationException($"Missing locator source field '{Parameter.SourceField}' for '{Name}'.");
                 }

@@ -26,7 +26,7 @@ Declare a referenced table before any dependent table at the same level. In Mini
 
 ## Locator parameters
 
-Declare each input on the locator. The last argument names a field on the edited row.
+Declare each input on the locator. The last argument names a field. The default source is the edited row (`Row`).
 
 ```csharp
 Locator.Source = @"
@@ -36,7 +36,16 @@ Locator.Source = @"
 Locator.AddParameter("CustomerId", DataFieldType.String, "CustomerId");
 ```
 
-The desktop editor and grid use `LocatorContext.FromRow` for each search and key resolution. Missing, null or blank inputs yield `NoResult`. A specialized locator still receives the local row and can supply its own SQL parameters. The names `Row`, `DataRow`, `ConnectionName` and `TripousLocatorValue` are reserved.
+When editing a detail, set `SourceScope` to `Master` to read a field from its immediate parent. For example, a payment settlement searches for invoices using the payment header.
+
+```csharp
+Locator.AddParameter("PartnerId", DataFieldType.String, "PersonId").SourceScope = LocatorSourceScope.Master;
+Locator.AddParameter("CurrencyId", DataFieldType.String, "CurrencyId").SourceScope = LocatorSourceScope.Master;
+```
+
+The desktop editor and grid use `LocatorContext.FromRow` for each search and key resolution. The relation fields identify the parent, including temporary keys on new records. The editor checks the row, parent and captured values again before applying a result. Only the declared scalar values travel in `Locator.Execute`.
+
+Missing, null or blank row inputs yield `NoResult`. A specialized locator can handle missing master values before the default SQL implementation returns `NoResult`. For example, MiniErp returns `InvalidRequest` for a search without a payment partner or currency but still resolves an existing invoice by key. The names `Row`, `DataRow`, `ConnectionName` and `TripousLocatorValue` are reserved.
 
 ## SELECT result columns
 

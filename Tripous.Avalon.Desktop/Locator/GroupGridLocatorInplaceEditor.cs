@@ -24,6 +24,7 @@ public class GroupGridLocatorInplaceEditor: GroupGridDropDownInplaceEditorBase
     bool fIsSettingText;
     readonly Func<LocatorRequest, Task<LocatorResult>> fSearchAsync;
     int fSearchVersion;
+    LocatorContext fResultContext;
 
     // ● private methods
     bool ContainsSearchTrigger(string Term) => !string.IsNullOrWhiteSpace(Term) && Term.TrimEnd().EndsWith("?");
@@ -116,13 +117,20 @@ public class GroupGridLocatorInplaceEditor: GroupGridDropDownInplaceEditorBase
 
         return -1;
     }
-    void SelectDropDownCurrentRow()
+    /// <summary>
+    /// Rechecks the inputs when selecting from an already open list.
+    /// </summary>
+    protected override void CommitDropDownSelection()
     {
-        DataRow Row = GetDropDownCurrentRow();
-        if (Row == null)
+        if (fResultContext == null || !fResultContext.Matches(fLocatorDef, fTargetRowView?.Row))
+        {
+            CancelDropDown();
             return;
-
-        DropDownHost?.CommitDropDownValue(Row);
+        }
+        if (GetDropDownCurrentRow() != null)
+        {
+            base.CommitDropDownSelection();
+        }
     }
     /// <summary>
     /// Searches for rows, discarding a result when the editor or search text changes.
@@ -133,6 +141,7 @@ public class GroupGridLocatorInplaceEditor: GroupGridDropDownInplaceEditorBase
             return;
 
         int Version = ++fSearchVersion;
+        fResultContext = null;
         LogBox.AppendLine($"Grid Locator: Searching for term: {SearchTerm}");
         try
         {
@@ -146,6 +155,7 @@ public class GroupGridLocatorInplaceEditor: GroupGridDropDownInplaceEditorBase
                 return;
             }
 
+            fResultContext = Request.Context;
             if (Result.HasError)
             {
                 throw new InvalidOperationException(Result.Message);
@@ -196,14 +206,14 @@ public class GroupGridLocatorInplaceEditor: GroupGridDropDownInplaceEditorBase
     }
     void DropDownGrid_DoubleTapped(object Sender, TappedEventArgs Args)
     {
-        SelectDropDownCurrentRow();
+        CommitDropDownSelection();
         Args.Handled = true;
     }
     void DropDownGrid_KeyDown(object Sender, KeyEventArgs Args)
     {
         if (Args.Key == Key.Enter)
         {
-            SelectDropDownCurrentRow();
+            CommitDropDownSelection();
             Args.Handled = true;
         }
         else if (Args.Key == Key.Escape)

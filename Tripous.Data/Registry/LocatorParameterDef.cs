@@ -3,7 +3,22 @@ using System.Globalization;
 namespace Tripous.Data;
 
 /// <summary>
-/// Maps a field on the edited row to a scalar locator input.
+/// Selects the row supplying a declared locator parameter.
+/// </summary>
+public enum LocatorSourceScope
+{
+    /// <summary>
+    /// Use the edited row.
+    /// </summary>
+    Row,
+    /// <summary>
+    /// Use the immediate parent of the edited row.
+    /// </summary>
+    Master
+}
+
+/// <summary>
+/// Maps a field to a scalar locator input.
 /// </summary>
 public class LocatorParameterDef : BaseDef
 {
@@ -13,7 +28,12 @@ public class LocatorParameterDef : BaseDef
     public DataFieldType DataType { get; set; } = DataFieldType.String;
 
     /// <summary>
-    /// Gets or sets the field read from the edited row.
+    /// Gets or sets the row supplying the field.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public LocatorSourceScope SourceScope { get; set; }
+    /// <summary>
+    /// Gets or sets the field read from the source row.
     /// </summary>
     public string SourceField { get; set; }
 
@@ -29,7 +49,7 @@ public class LocatorParameterDef : BaseDef
         {
             throw new InvalidOperationException($"Reserved locator parameter '{Name}'.");
         }
-        if (string.IsNullOrWhiteSpace(SourceField) || !Enum.IsDefined(DataType) ||
+        if (string.IsNullOrWhiteSpace(SourceField) || !Enum.IsDefined(SourceScope) || !Enum.IsDefined(DataType) ||
             DataType is DataFieldType.None or DataFieldType.Blob)
         {
             throw new InvalidOperationException($"Locator parameter '{Name}' requires a source field and a scalar type.");

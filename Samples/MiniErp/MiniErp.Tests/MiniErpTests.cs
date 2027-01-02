@@ -233,7 +233,13 @@ where P.StatusId = 2 and P.IsCancelled = 0 and M.SourceTable = 'Trade'
         Assert.Equal(0m, Convert.ToDecimal(fStore.SelectResult(Settled, 0m, Params)));
         Assert.True(Sale ? ((SalesInvoiceDataModule)Invoice).CanCreateCancellation
             : ((PurchaseInvoiceDataModule)Invoice).CanCreateCancellation);
+        LocatorDef Definition = DataRegistry.Locators.Get("PaymentSettlementFinanceMovement");
+        DataRow Line = Payment.GetTable("PaymentSettlement").Rows[0];
+        LocatorRequest Browse = new() { Context = LocatorContext.FromRow(Definition, Line) };
+        string Module = Sale ? "CustomerReceipt" : "SupplierPayment";
+        Assert.Equal("SingleResult", SearchSettlement(Invoice.UserContext, Module, Browse)["Status"]);
         Cancellation.Post();
+        Assert.Equal("NoResult", SearchSettlement(Invoice.UserContext, Module, Browse)["Status"]);
         Assert.True(Invoice.Edit(InvoiceId));
         Assert.Equal(TradeStatus.Cancelled, Invoice.Status);
         Assert.Equal(0m, Convert.ToDecimal(fStore.SelectResult(PartnerBalance)));
@@ -718,6 +724,7 @@ select TotalDebit, TotalCredit from JournalEntry where DocumentCode = :Code", ne
         TypeStore.RegisterLoadedAssemblies();
         Registry.RegisterDescriptors();
         AppSettings.RegisterDesktopPreferences();
+        RemOp.Initialize();
         MiniErpRemoteOps.Initialize();
         RemoteOperations.Register(typeof(MiniErp.WebApi.GetDesktopRegistryOperation));
     }
@@ -3203,6 +3210,94 @@ values (:Id, :CompanyId, 'MAIN-USD', 'USD Account', 'Test Bank', 'TEST-USD', :Cu
     }
 
     /// <summary>
+    /// Sends the same serialized search as the remote editors.
+    /// </summary>
+    static RemoteResponse SearchSettlement(UserContext User, string Module, LocatorRequest Search)
+    {
+        RemoteRequest Request = new() { Id = Guid.NewGuid().ToString(), OperationName = "Locator.Execute" };
+        Request["ModuleName"] = Module;
+        Request["TableName"] = "PaymentSettlement";
+        Request["ReferenceField"] = "FinanceMovementId";
+        LocatorExecute.SetSearchParams(Request, Search);
+        RemoteResponse Response = RemoteOperations.Execute(Json.Deserialize<RemoteRequest>(Json.Serialize(Request)), User);
+        Assert.True(Response.IsSuccess, Response.ErrorText);
+        return Response;
+    }
+
+    /// <summary>
+    /// Browses posted invoices from a manually created payment, without a transformed settlement or key.
+    /// </summary>
+    [Theory]
+    [InlineData("CustomerReceipt", "SupplierPayment")]
+    [InlineData("SupplierPayment", "CustomerReceipt")]
+    public void BrowsesManualSettlement(string Module, string Opposite)
+    {
+        DataModule Invoice = Module == "CustomerReceipt"
+            ? OpenPostedInvoice(OpenPostedDelivery())
+            : OpenPostedPurchaseInvoice(OpenPostedPurchaseDelivery());
+        UserContext User = Invoice.UserContext;
+        DataModule Payment = DataRegistry.CreateModule(Module, User);
+        Payment.Insert();
+        Payment.CurrentRow["PersonId"] = Invoice.CurrentRow["PersonId"];
+        Payment.CurrentRow["CurrencyId"] = Invoice.CurrentRow["CurrencyId"];
+        MemTable tblLines = Payment.GetTable("PaymentSettlement");
+        DataRow Line = tblLines.NewRow();
+        tblLines.Rows.Add(Line);
+        LocatorDef Definition = DataRegistry.Locators.Get("PaymentSettlementFinanceMovement");
+        RemoteRequest Info = new() { Id = Guid.NewGuid().ToString(), OperationName = "Locator.GetInfo" };
+        Info["ModuleName"] = Module;
+        Info["TableName"] = "PaymentSettlement";
+        Info["ReferenceField"] = "FinanceMovementId";
+        RemoteResponse Metadata = RemoteOperations.Execute(Info, User);
+        Assert.True(Metadata.IsSuccess, Metadata.ErrorText);
+        JsonLocatorDef Descriptor = Json.Deserialize<JsonLocatorDef>(Json.Serialize(Metadata["Locator"]));
+        Assert.Equal(new[] { "PersonId", "CurrencyId" }, Descriptor.Parameters.Select(Item => Item.SourceField));
+        foreach (JsonLocatorParameter Parameter in Descriptor.Parameters)
+        {
+            Assert.Equal(LocatorSourceScope.Master, Parameter.SourceScope);
+        }
+        LocatorContext Input = LocatorContext.FromRow(Definition, Line);
+        Assert.Same(Payment.CurrentRow, Input.MasterRow);
+        Assert.Equal(2, Input.Parameters.Count);
+        Assert.Equal(Invoice.CurrentRow["PersonId"], Input.Parameters["PartnerId"]);
+        Assert.Equal(Invoice.CurrentRow["CurrencyId"], Input.Parameters["CurrencyId"]);
+        LocatorRequest Search = new() { Context = Input, IsMultiRow = true };
+        LocatorResult Local = Locators.Execute(Definition, Search);
+        using (MemTable tblMatches = Local.Table)
+        {
+            Assert.True(Local.HasSingleResult, Local.Message);
+            Assert.Equal(Invoice.CurrentRow["Code"], tblMatches.Rows[0]["DocumentCode"]);
+        }
+        Assert.Equal("SingleResult", SearchSettlement(User, Module, Search)["Status"]);
+        Assert.Equal("NoResult", SearchSettlement(User, Opposite, Search)["Status"]);
+        Search.SearchTerm = Invoice.CurrentRow.Field<string>("Code");
+        Search.SearchField = "DocumentCode";
+        Assert.Equal("SingleResult", SearchSettlement(User, Module, Search)["Status"]);
+        Assert.Equal("InvalidRequest", SearchSettlement(User, Module, new LocatorRequest())["Status"]);
+        foreach (string Field in new[] { "PersonId", "CurrencyId" })
+        {
+            object Original = Payment.CurrentRow[Field];
+            Payment.CurrentRow[Field] = "wrong";
+            Assert.False(Input.Matches(Definition, Line));
+            Search.Context = LocatorContext.FromRow(Definition, Line);
+            Assert.Equal("NoResult", SearchSettlement(User, Module, Search)["Status"]);
+            Payment.CurrentRow[Field] = DBNull.Value;
+            Search.Context = LocatorContext.FromRow(Definition, Line);
+            Assert.Equal("InvalidRequest", SearchSettlement(User, Module, Search)["Status"]);
+            Payment.CurrentRow[Field] = Original;
+        }
+        foreach (string Name in new[] { "SourceModule", "ByKey", "Direction", "PartnerTradeType", "Row", "ConnectionName" })
+        {
+            RemoteRequest Forged = new() { Id = Guid.NewGuid().ToString(), OperationName = "Locator.Execute" };
+            Forged["ModuleName"] = Module;
+            Forged["TableName"] = "PaymentSettlement";
+            Forged["ReferenceField"] = "FinanceMovementId";
+            Forged["Parameters"] = new Dictionary<string, object>(Input.Parameters) { [Name] = 1 };
+            Assert.False(RemoteOperations.Execute(Json.Deserialize<RemoteRequest>(Json.Serialize(Forged)), User).IsSuccess);
+        }
+    }
+
+    /// <summary>
     /// Settles an invoice in two receipts and posts both finance movements and the corresponding journal.
     /// </summary>
     [Fact]
@@ -3215,6 +3310,7 @@ values (:Id, :CompanyId, 'MAIN-USD', 'USD Account', 'Test Bank', 'TEST-USD', :Cu
         DataRow Settlement = Assert.Single(First.GetTable("PaymentSettlement").Rows.Cast<DataRow>());
         Assert.Equal(359.72m, Settlement.Field<decimal>("Amount"));
         Assert.Equal(359.72m, First.CurrentRow.Field<decimal>("SettledAmount"));
+        object MovementId = Settlement["FinanceMovementId"];
         Settlement["Amount"] = 100m;
         First.Commit(true);
         object ReceiptId = First.Id;
@@ -3248,6 +3344,8 @@ where L.SourceTable = 'Payment' and A.Code = '10-3000'")));
         LocatorRequest Browse = new();
         Browse.Context.Params["ConnectionName"] = fConnection.Name;
         Browse.Context.Params["Row"] = Assert.Single(Second.GetTable("PaymentSettlement").Rows.Cast<DataRow>());
+        LocatorRequest RemoteBrowse = new() { Context = LocatorContext.FromRow(Definition, (DataRow)Browse.Context.Params["Row"]) };
+        Assert.Equal("SingleResult", SearchSettlement(Invoice.UserContext, "CustomerReceipt", RemoteBrowse)["Status"]);
         Locator Locator = TypeStore.CreateInstance<Locator>(Definition.ClassName);
         LocatorResult Result = Locator.Execute(Definition, Browse);
         Assert.Equal(LocatorResultStatus.SingleResult, Result.Status);
@@ -3261,6 +3359,9 @@ select A.Id from CashAccount A join Currency C on C.Id = A.CurrencyId
 where C.Code = 'EUR' and (A.IsActive is not null and A.IsActive <> 0) order by A.Code");
         Second.Commit(true);
         Assert.EndsWith("-000002", Second.Post());
+        Assert.Equal("NoResult", SearchSettlement(Invoice.UserContext, "CustomerReceipt", RemoteBrowse)["Status"]);
+        LocatorRequest Reload = new() { KeyValue = MovementId };
+        Assert.Equal("SingleResult", SearchSettlement(Invoice.UserContext, "CustomerReceipt", Reload)["Status"]);
         Assert.False(Invoice.CanCreateCustomerReceipt);
         Assert.Throws<InvalidOperationException>(() => Invoice.CreateCustomerReceipt());
         Assert.Equal(0m, Convert.ToDecimal(fStore.SelectResult("select Balance from FinanceBalance where PersonId is not null")));
@@ -3567,6 +3668,8 @@ where L.SourceModule = :Module and A.Code = :Code";
         LocatorRequest Browse = new();
         Browse.Context.Params["ConnectionName"] = fConnection.Name;
         Browse.Context.Params["Row"] = Assert.Single(Rest.GetTable("PaymentSettlement").Rows.Cast<DataRow>());
+        LocatorRequest RemoteBrowse = new() { Context = LocatorContext.FromRow(Definition, (DataRow)Browse.Context.Params["Row"]) };
+        Assert.Equal("SingleResult", SearchSettlement(Invoice.UserContext, "SupplierPayment", RemoteBrowse)["Status"]);
         LocatorResult Result = TypeStore.CreateInstance<Locator>(Definition.ClassName).Execute(Definition, Browse);
         Assert.Equal(LocatorResultStatus.SingleResult, Result.Status);
         using (MemTable tblResult = Result.Table)

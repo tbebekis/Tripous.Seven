@@ -15,6 +15,7 @@ public class LocatorBox: UserControl
 {
     // ● private fields
     int fRemoteSearchVersion;
+    LocatorContext fResultContext;
     /// <summary>
     /// The root panel.
     /// </summary>
@@ -308,7 +309,9 @@ public class LocatorBox: UserControl
         LogBox.AppendLine($"Locator: Searching for term: {LogTerm}");
         try
         {
-            fLastResult = Locators.Execute(LocatorDef, CreateRequest(TextBox));
+            LocatorRequest Request = CreateRequest(TextBox);
+            fLastResult = Locators.Execute(LocatorDef, Request);
+            fResultContext = Request.Context;
             ShowSearchResult(TextBox, LogTerm);
         }
         catch (Exception e)
@@ -371,6 +374,7 @@ public class LocatorBox: UserControl
             }
 
             fLastResult = Result;
+            fResultContext = Request.Context;
             ShowSearchResult(TextBox, Request.SearchTerm);
         }
         catch (Exception Error)
@@ -387,8 +391,11 @@ public class LocatorBox: UserControl
     /// </summary>
     protected virtual void SelectCurrentRow()
     {
-        if (fGrid?.CurrentRow is DataRowView RowView)
+        if (fGrid?.CurrentRow is DataRowView RowView && LocatorDef != null
+            && fResultContext?.Matches(LocatorDef, ContextRowProvider?.CurrentRow) == true)
+        {
             AssignRow(RowView.Row);
+        }
         ClosePopup();
     }
     /// <summary>

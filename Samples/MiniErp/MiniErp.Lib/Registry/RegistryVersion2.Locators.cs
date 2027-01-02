@@ -41,6 +41,8 @@ where (IsActive is not null and IsActive <> 0)";
 
         LocatorDef Locator = DataRegistry.AddLocator("PaymentSettlementFinanceMovement");
         Locator.ClassName = typeof(PaymentSettlementFinanceMovementLocator).FullName;
+        Locator.AddParameter("PartnerId", DataFieldType.String, "PersonId").SourceScope = LocatorSourceScope.Master;
+        Locator.AddParameter("CurrencyId", DataFieldType.String, "CurrencyId").SourceScope = LocatorSourceScope.Master;
         Locator.Source = $@"
 select M.Id, M.DocumentCode, M.DocumentDate, M.Amount, M.Amount - coalesce(S.Paid, 0) as OpenAmount
 from FinanceMovement M
